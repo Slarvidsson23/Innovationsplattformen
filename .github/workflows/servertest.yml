@@ -1,0 +1,47 @@
+# Testar hela kedjan mot en lokal Supabase: databasschemat, inloggning med engångslänk via e-post,
+# delad data mellan tre personer, åtkomstregler, diarium, roller och logg.
+# Körs separat från publiceringen, så att ett fel här inte stoppar GitHub Pages.
+name: Servertest
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  kedja:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: npm ci
+      - name: Starta Supabase lokalt
+        run: supabase start -x studio,imgproxy,storage-api,logflare,vector,edge-runtime,postgres-meta
+      - name: Läs adresser och nycklar
+        run: |
+          supabase status -o env | sed 's/^/SB_/' >> "$GITHUB_ENV"
+          supabase status -o env | cut -d= -f1
+      - name: Bygg mot lokal Supabase
+        run: |
+          KEY="${SB_ANON_KEY:-$SB_PUBLISHABLE_KEY}"
+          KEY="${KEY%\"}"; KEY="${KEY#\"}"; URL="${SB_API_URL%\"}"; URL="${URL#\"}"
+          VITE_SUPABASE_URL="$URL" VITE_SUPABASE_ANON_KEY="$KEY" npm run build
+      - name: Installera Playwright
+        run: |
+          pip install playwright "psycopg[binary]"
+          python -m playwright install --with-deps chromium
+      - name: Spela igenom kedjan
+        run: |
+          npx vite preview --port 4174 --strictPort &
+          sleep 3
+          python e2e/server-kedja.py
+      - name: Loggar från Supabase vid fel
+        if: failure()
+        run: docker ps --format '{{.Names}}' | grep -E 'auth|rest|kong' | xargs -I{} sh -c 'echo "== {}"; docker logs --tail 80 {}'

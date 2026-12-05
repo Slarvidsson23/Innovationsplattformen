@@ -14,7 +14,9 @@ await db.exec(`
   grant usage on schema auth to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
   grant usage on schema public to anon, authenticated;
 `);
-await db.exec(readFileSync(new URL('../migrations/20261205000000_innovationsplattformen.sql', import.meta.url), 'utf8'));
+import { readdirSync } from 'node:fs';
+const dir = new URL('../migrations/', import.meta.url);
+for (const f of readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) await db.exec(readFileSync(new URL(f, dir), 'utf8'));
 
 const U = { lina: '00000000-0000-0000-0000-000000000001', erik: '00000000-0000-0000-0000-000000000002', anna: '00000000-0000-0000-0000-000000000003',
   sara: '00000000-0000-0000-0000-000000000004', david: '00000000-0000-0000-0000-000000000005', elin: '00000000-0000-0000-0000-000000000006' };
@@ -26,7 +28,7 @@ await db.exec(`update profiles set is_coordinator = true, name = 'Erik' where id
 
 async function as(who, fn) {
   await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub', '${who ? U[who] : ''}', false);`);
-  try { return await fn(); } finally { await db.exec('reset role;'); }
+  try { return await fn(); } finally { await db.exec("reset role; select set_config('request.jwt.claim.sub', '', false);"); }
 }
 const q = async (sql, p) => (await db.query(sql, p)).rows;
 let passed = 0; const ok = (name) => { passed++; console.log('✓', name); };
@@ -120,4 +122,42 @@ const r2 = (await as('lina', () => q('select public.save_need($1::jsonb, null) r
 assert.equal(r2.registry.secrecyCheck, true); assert.match(r2.registry.dnr, /-00002$/);
 ok('text som liknar personnummer flaggas för sekretessprövning');
 
-console.log(`\n${passed} av 11 SQL-tester godkända`);
+// 12 Roller ges bara av administratörer, och ändringen loggas.
+await db.exec(`update profiles set is_admin = true where id = '${U.sara}'`);
+await assert.rejects(as('lina', () => q('select public.set_roles($1, true, false)', [U.anna])), /behorighet/);
+await as('sara', () => q('select public.set_roles($1, true, false)', [U.anna]));
+assert.equal((await q('select is_coordinator from profiles where id = $1', [U.anna]))[0].is_coordinator, true);
+const rollLogg = await as('sara', () => q(`select beskrivning from audit_log where tabell = 'profiles' and handling = 'roll' and rad = $1`, [U.anna]));
+assert.match(rollLogg.at(-1).beskrivning, /Fick rollen mottagning/);
+await assert.rejects(as('sara', () => q('select public.set_roles($1, false, false)', [U.sara])), /minst en administratör/);
+ok('roller ges bara av administratörer, loggas och den sista administratören kan inte tas bort');
+
+// 13 Loggen visar vilka fält som ändrats, men bara för administratör och registrator.
+const needLog = await as('sara', () => q(`select handling, falt, beskrivning from audit_log where tabell = 'needs' and rad = 'b1' order by id`));
+assert.equal(needLog[0].handling, 'skapad'); assert.ok(needLog.some((r) => r.falt.includes('handovers')));
+assert.ok(needLog.some((r) => /utkast → inskickat/.test(r.beskrivning)));
+assert.equal((await as('lina', () => q('select * from audit_log'))).length, 0);
+assert.ok((await as('elin', () => q('select * from audit_log'))).length > 0);
+await assert.rejects(as('sara', () => q('delete from audit_log')));
+ok('loggen visar vem som ändrade vilka fält, bara för administratör och registrator, och går inte att radera');
+
+// 14 Registerutdrag och borttaget konto.
+const mine = (await as('lina', () => q('select public.my_data() r')))[0].r;
+assert.equal(mine.profil.id, U.lina); assert.ok(mine.behov.length >= 1); assert.ok(mine.notiser.length >= 1);
+await as('anna', () => q('select public.delete_my_account()'));
+const annaRow = (await q('select name, email from profiles where id = $1', [U.anna]))[0];
+assert.equal(annaRow.name, 'Borttagen användare'); assert.equal(annaRow.email, null);
+assert.equal((await q('select count(*)::int c from auth.users where id = $1', [U.anna]))[0].c, 0);
+assert.ok((await q(`select 1 from needs where id = 'b1'`)).length === 1);
+ok('registerutdrag ger allt om personen, borttaget konto anonymiseras men handlingarna finns kvar');
+
+// 15 Gallring tar gamla utkast och notiser men aldrig inskickade behov.
+await as('lina', () => q('select public.save_need($1::jsonb, null)', [JSON.stringify({ ...draft, id: 'gammal' })]));
+await db.exec(`set session_replication_role = replica; update needs set updated_at = now() - interval '13 months' where id in ('gammal', 'b2'); update events set at = now() - interval '25 months'; set session_replication_role = origin;`);
+await assert.rejects(as('lina', () => q('select public.run_gallring()')), /behorighet/);
+const g = (await as('sara', () => q('select public.run_gallring() r')))[0].r;
+assert.equal(g.utkast, 1); assert.equal(g.notiser, 1);
+assert.equal((await q(`select id from needs where id in ('gammal','b2')`)).map((r) => r.id).join(), 'b2');
+ok('gallring tar bort gamla utkast och notiser men aldrig inskickade behov');
+
+console.log(`\n${passed} av 15 SQL-tester godkända`);

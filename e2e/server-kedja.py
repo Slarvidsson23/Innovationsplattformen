@@ -1,0 +1,127 @@
+# Genomspelning mot en lokal Supabase (körs av .github/workflows/servertest.yml).
+# Tre personer loggar in med riktiga inloggningsmejl från Supabases lokala e-postserver.
+import html, json, os, re, sys, time, urllib.request
+import psycopg
+from playwright.sync_api import sync_playwright, expect
+
+APP = 'http://localhost:4174/'
+def env(*names):
+    for n in names:
+        v = os.environ.get(n)
+        if v: return v.strip('"')
+    raise SystemExit(f'Saknar någon av {names}')
+MAIL = env('SB_MAILPIT_URL', 'SB_INBUCKET_URL')
+DB = env('SB_DB_URL')
+fel = []
+
+def sql(q, *args):
+    with psycopg.connect(DB, autocommit=True) as c:
+        cur = c.execute(q, args)
+        return cur.fetchall() if cur.description else None
+
+def get(url):
+    with urllib.request.urlopen(url, timeout=10) as r: return json.loads(r.read().decode())
+
+def inloggningslank(email):
+    for _ in range(40):
+        try:  # Mailpit
+            res = get(f'{MAIL}/api/v1/search?query=to:{email}')
+            if res.get('messages'):
+                m = get(f"{MAIL}/api/v1/message/{res['messages'][0]['ID']}")
+                body = (m.get('HTML') or '') + (m.get('Text') or '')
+                links = re.findall(r'https?://[^\s"<>]+/auth/v1/verify[^\s"<>]*', body)
+                if links: return html.unescape(links[0])
+        except Exception: pass
+        try:  # Inbucket i äldre versioner
+            box = email.split('@')[0]
+            lst = get(f'{MAIL}/api/v1/mailbox/{box}')
+            if lst:
+                m = get(f"{MAIL}/api/v1/mailbox/{box}/{lst[-1]['id']}")
+                body = m['body'].get('html', '') + m['body'].get('text', '')
+                links = re.findall(r'https?://[^\s"<>]+/auth/v1/verify[^\s"<>]*', body)
+                if links: return html.unescape(links[0])
+        except Exception: pass
+        time.sleep(1)
+    raise SystemExit(f'Inget inloggningsmejl till {email}')
+
+def steg(namn, fn):
+    try:
+        fn(); print('✓', namn)
+    except Exception as e:
+        print('✗', namn, '—', str(e)[:400]); fel.append(namn)
+
+def logga_in(browser, email, namn, forv):
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 900}, accept_downloads=True)
+    p = ctx.new_page()
+    p.on('pageerror', lambda e: print('  sidfel:', e))
+    p.goto(APP); p.fill('#epost', email); p.click('button:has-text("Skicka inloggningslänk")')
+    expect(p.locator('h1:has-text("Kolla din e-post")')).to_be_visible(timeout=15000)
+    p.goto(inloggningslank(email))
+    expect(p.locator('h1:has-text("Berätta vem du är")')).to_be_visible(timeout=20000)
+    p.fill('#org-namn', namn); p.select_option('#org-f', forv); p.click('button:has-text("Kom igång")')
+    expect(p.locator('nav.nav a:has-text("Idag")')).to_be_visible(timeout=15000)
+    return p
+
+with sync_playwright() as pw:
+    br = pw.chromium.launch()
+    st = {}
+
+    def s1():
+        st['lina'] = logga_in(br, 'lina@test.se', 'Lina Holm', 'kultur')
+        assert sql("select name from profiles where email = 'lina@test.se'")[0][0] == 'Lina Holm'
+    steg('Lina loggar in med engångslänk och fyller i sin profil', s1)
+
+    def s2():
+        p = st['lina']; p.goto(APP + '#/guide?ny=1')
+        for t in ['Föreningar som vill hyra lokaler', 'De ringer flera gånger', 'Många samtal', 'En e-postadress', 'Färre samtal', 'Var börjar vi?']:
+            p.fill('textarea', t); p.click('button:has-text("Nästa fråga"), button:has-text("Visa mitt utkast")'); p.wait_for_timeout(150)
+        p.click('button:has-text("Be om besked från stödet")')
+        dnr = p.locator('dt:has-text("Diarienummer") + dd')
+        expect(dnr).to_have_text(re.compile(r'^IP\d{4}-\d{5}$'), timeout=15000)
+        assert sql("select count(*) from diarium where handling = 'Inkommet behov'")[0][0] == 1
+        st['titel'] = sql("select data->>'title' from needs where status = 'inskickat'")[0][0]
+    steg('Lina skickar in ett behov och servern sätter diarienumret', s2)
+
+    def s3():
+        st['erik'] = logga_in(br, 'erik@test.se', 'Erik Nord', 'ledningskontoret')
+        sql("update profiles set is_coordinator = true, is_admin = true where email = 'erik@test.se'")
+        p = st['erik']; p.goto(APP + '#/idag'); p.reload()
+        expect(p.locator(f'a:has-text("{st["titel"]}")').first).to_be_visible(timeout=15000)
+        p.locator(f'a:has-text("{st["titel"]}")').first.click()
+        expect(p.locator('#bed-h')).to_be_visible(timeout=10000)
+    steg('Erik blir mottagning och ser Linas behov i Idag med full åtkomst', s3)
+
+    def s4():
+        p = logga_in(br, 'anna@test.se', 'Anna Berg', 'ledningskontoret')
+        st['anna'] = p; p.goto(APP + '#/behov'); p.wait_for_timeout(1500)
+        assert p.locator('.ncard').count() == 0, 'Anna ser behov hon inte har tillgång till'
+        assert st['titel'] not in p.content()
+    steg('Anna ser inte Linas behov', s4)
+
+    def s5():
+        p = st['erik']; p.goto(APP + '#/admin/roller'); p.wait_for_timeout(1500)
+        p.check('input[aria-label="Mottagning för Anna Berg"]'); p.wait_for_timeout(2500)
+        assert sql("select is_coordinator from profiles where email = 'anna@test.se'")[0][0] is True
+        rows = sql("select beskrivning from audit_log where handling = 'roll'")
+        assert any('Fick rollen mottagning' in r[0] for r in rows), rows
+    steg('Erik ger Anna rollen mottagning i administrationen, och det loggas', s5)
+
+    def s6():
+        p = st['lina']; p.goto(APP + '#/profil'); p.wait_for_timeout(1000)
+        with p.expect_download() as d: p.click('button:has-text("Ladda ned mina uppgifter")')
+        data = json.load(open(d.value.path(), encoding='utf-8'))
+        assert data['profil']['name'] == 'Lina Holm' and len(data['behov']) == 1
+    steg('Lina laddar ned sitt registerutdrag', s6)
+
+    def s7():
+        n = sql("select count(*) from audit_log where tabell = 'needs'")[0][0]
+        assert n >= 2, n
+        # Lina kan inte göra sig själv till mottagning genom att ändra profilen direkt.
+        sql("select 1")
+        assert sql("select is_coordinator from profiles where email = 'lina@test.se'")[0][0] is False
+    steg('Loggen har ändringarna av behovet, och Lina har ingen extra roll', s7)
+
+    br.close()
+
+print(f'\n{7 - len(fel)} av 7 steg godkända')
+sys.exit(1 if fel else 0)

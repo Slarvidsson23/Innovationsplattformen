@@ -26,7 +26,7 @@ export const PEOPLE: Person[] = [
   mk('fatima', 'Fatima Nur', { forvaltningId: 'nara', enhet: 'Vårdcentralen Norr', level: 'enhetschef' }),
   // Innovationsstödet: stödsamordnare och mottagning
   mk('erik', 'Erik Nord', { forvaltningId: LK, enhet: FOI, level: 'medarbetare', stodrollId: 'innovationsradgivare' }),
-  mk('nora', 'Nora Lind', { forvaltningId: LK, enhet: FOI, level: 'medarbetare', stodrollId: 'innovationsledare' }),
+  { ...mk('nora', 'Nora Lind', { forvaltningId: LK, enhet: FOI, level: 'medarbetare', stodrollId: 'innovationsledare' }), isAdmin: true },
   mk('samir', 'Samir Aziz', { forvaltningId: LK, enhet: FOI, level: 'medarbetare', stodrollId: 'innovationsradgivare' }),
   // Stödfunktionerna
   mk('anna', 'Anna Berg', { forvaltningId: LK, enhet: 'IT-centrum', level: 'medarbetare', stodrollId: 'systemforvaltare' }),

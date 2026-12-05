@@ -4,7 +4,7 @@
 // nya händelser, lästa notiser, inställningar, profil och delade poster.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { AppEvent, ColleagueQuestion, Database, DiaryEntry, ExternalSignal, Need, Obstacle, Person, Preferences } from '../domain/types';
+import type { AppEvent, AuditEntry, ColleagueQuestion, Database, DiaryEntry, ExternalSignal, Gallring, Need, Obstacle, Person, Preferences } from '../domain/types';
 import type { Repository } from './repository';
 import { DB_VERSION, DEFAULT_PREFS } from './seed';
 import { SUPPORT_ACTORS } from './people';
@@ -16,7 +16,7 @@ export function personFromRow(r: Row): Person {
     id: String(r.id), name: String(r.name ?? ''), title: String(r.title ?? ''), unit: String(r.unit ?? ''), initials: String(r.initials ?? ''),
     forvaltningId: (r.forvaltning_id as string) ?? undefined, enhet: (r.enhet as string) ?? undefined, jobTitle: (r.job_title as string) ?? undefined,
     level: (r.level as Person['level']) ?? 'medarbetare', stodrollId: (r.stodroll_id as string) ?? undefined,
-    supportActorId: (r.support_actor_id as string) ?? undefined, isCoordinator: !!r.is_coordinator,
+    supportActorId: (r.support_actor_id as string) ?? undefined, isCoordinator: !!r.is_coordinator, isAdmin: !!r.is_admin,
   };
 }
 
@@ -62,7 +62,22 @@ export function changes(prev: Database, next: Database, me: string): Change[] {
     out.push({ kind: 'prefs', run: (sb) => sb.from('preferences').upsert({ person: me, data, updated_at: new Date().toISOString() }) });
   }
   const pm = prev.people.find((p) => p.id === me); const nm = next.people.find((p) => p.id === me);
-  if (nm && pm !== nm) out.push({ kind: 'profile', run: (sb) => sb.from('profiles').update(personToRow(nm)).eq('id', me) });
+  const rolesOf = (x?: Person) => `${!!x?.isCoordinator}:${!!x?.isAdmin}`;
+  if (nm && pm !== nm && (pm?.name !== nm.name || pm?.title !== nm.title || pm?.unit !== nm.unit || pm?.level !== nm.level || pm?.stodrollId !== nm.stodrollId || pm?.enhet !== nm.enhet || pm?.jobTitle !== nm.jobTitle || pm?.forvaltningId !== nm.forvaltningId)) {
+    out.push({ kind: 'profile', run: (sb) => sb.from('profiles').update(personToRow(nm)).eq('id', me) });
+  }
+  // Roller ges av en administratör via set_roles. Databasen kontrollerar behörigheten.
+  const prevPeople = new Map(prev.people.map((p) => [p.id, p]));
+  for (const x of next.people) {
+    const p = prevPeople.get(x.id);
+    if (p && rolesOf(p) !== rolesOf(x)) out.push({ kind: `roles:${x.id}`, run: (sb) => sb.rpc('set_roles', { p_person: x.id, p_coordinator: !!x.isCoordinator, p_admin: !!x.isAdmin }) });
+  }
+  const g0 = prev.gallring; const g1 = next.gallring;
+  if (g1 && g0 !== g1) {
+    for (const [k, v] of [['gallring_utkast_manader', g1.utkastManader], ['gallring_notiser_manader', g1.notiserManader], ['gallring_logg_manader', g1.loggManader]] as const) {
+      out.push({ kind: `setting:${k}`, run: (sb) => sb.from('settings').update({ value: v }).eq('key', k) });
+    }
+  }
 
   const items = (kind: string, a: { id: string }[] = [], b: { id: string }[] = []) => {
     const old = new Map(a.map((x) => [x.id, x]));
@@ -107,9 +122,10 @@ export class RemoteRepository implements Repository {
 
   async refresh(): Promise<void> {
     const sb = this.sb;
-    const [people, needs, events, shared, prefs, diary] = await Promise.all([
+    const [people, needs, events, shared, prefs, diary, audit, settings] = await Promise.all([
       sb.from('profiles').select('*'), sb.rpc('visible_needs'), sb.from('events').select('*').order('at'),
       sb.from('shared_items').select('*'), sb.from('preferences').select('data').eq('person', this.me).maybeSingle(), sb.from('diarium').select('*').order('at'),
+      sb.from('audit_log').select('*').order('at', { ascending: false }).limit(1000), sb.from('settings').select('key, value'),
     ]);
     const err = [people, needs, events, shared, diary].find((r) => r.error);
     if (err?.error) {
@@ -137,6 +153,8 @@ export class RemoteRepository implements Repository {
       externalSignals: of<ExternalSignal>('signal'),
       colleagueQuestions: of<ColleagueQuestion>('colleague_question'),
       themeWatches, signalWatches,
+      audit: (audit.data ?? []).map((r: Row): AuditEntry => ({ id: String(r.id), at: String(r.at), actor: String(r.actor ?? 'system'), tabell: String(r.tabell), rad: String(r.rad), handling: r.handling as AuditEntry['handling'], falt: (r.falt as string[]) ?? [], beskrivning: String(r.beskrivning ?? '') })).reverse(),
+      gallring: settingsToGallring((settings.data ?? []) as { key: string; value: number }[]),
       diarium: (diary.data ?? []).map((r: Row): DiaryEntry => ({ dnr: String(r.dnr), needId: String(r.need_id), at: String(r.at), handling: r.handling as DiaryEntry['handling'], title: String(r.title), unit: String(r.unit ?? ''), by: String(r.by ?? 'system'), secrecyCheck: !!r.secrecy_check })),
     });
   }
@@ -163,12 +181,24 @@ export class RemoteRepository implements Repository {
     });
   }
 
+  async rpc(name: string, args?: Record<string, unknown>): Promise<unknown> {
+    const { data, error } = await this.sb.rpc(name, args ?? {});
+    if (error) throw new Error(error.message);
+    await this.refresh();
+    return data;
+  }
+
   reset(): Database { void this.refresh(); return this.latest; }
   loadDeviceDrafts(): Need[] { return []; }
   saveDeviceDrafts(): void { /* med server sparas utkast i kontot */ }
   loadSession(): string | null { return this.me; }
   saveSession(): void { /* sessionen hanteras av Supabase */ }
   subscribe(cb: (db: Database) => void) { this.listeners.add(cb); return () => { this.listeners.delete(cb); }; }
+}
+
+function settingsToGallring(rows: { key: string; value: number }[]): Gallring {
+  const v = (k: string, d: number) => rows.find((r) => r.key === k)?.value ?? d;
+  return { utkastManader: v('gallring_utkast_manader', 12), notiserManader: v('gallring_notiser_manader', 24), loggManader: v('gallring_logg_manader', 36) };
 }
 
 function empty(): Database {

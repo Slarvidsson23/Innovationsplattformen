@@ -30,6 +30,7 @@ export function CoordinationNav() {
       <NavLink to="/matt"><Icon name="target" size={16} />Mål och mått</NavLink>
       <NavLink to="/diarium"><Icon name="save" size={16} />Diarium</NavLink>
       <NavLink to="/styrdokument"><Icon name="doc" size={16} />Styrdokument</NavLink>
+      {me?.isAdmin && <NavLink to="/admin"><Icon name="shield" size={16} />Administration</NavLink>}
     </nav>
   );
 }

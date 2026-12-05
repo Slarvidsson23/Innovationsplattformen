@@ -72,3 +72,17 @@ utan personuppgifter, under CC0 1.0. Beskrivningen finns i `api/openapi.json` br
 Servern sätter diarienummer i serien `IP<år>-<löpnummer>` när ett behov skickas in, och registrerar besked,
 avslut av stödet och verifierade fall i samma ärende. Registraturen exporterar en ärendeförteckning från sidan Diarium.
 Byt prefix i `app.next_dnr()` när registraturen har bestämt ärendeserie.
+
+## Administration, logg och gallring
+
+Migreringen `20261205020000_admin_logg_gallring.sql` lägger till:
+
+- **Roller.** Administratörer ger och tar bort rollerna mottagning och administratör under Administration → Roller. Det måste alltid finnas minst en administratör. Den första ger ni er själva i SQL Editor:
+  `update public.profiles set is_admin = true, is_coordinator = true where email = 'din.adress@regionuppsala.se';`
+- **Logg.** Varje ändring av behov, profiler och delat material sparas i `audit_log`. Bara administratörer och arkivarier kan läsa den.
+- **Gallring.** Gamla utkast, notiser och loggrader raderas enligt de tider ni anger. Kör den för hand eller schemalägg den med `setup/schemalaggning.sql`.
+- **Dataskydd.** Varje användare kan ladda ned sina uppgifter och ta bort sitt konto under Min profil. Inskickade behov finns kvar, men namnet ersätts med "Borttagen användare".
+
+## Test mot en riktig databas
+
+`.github/workflows/servertest.yml` startar en lokal Supabase i GitHub vid varje push, bygger appen mot den och låter tre personer logga in med riktiga inloggningsmejl. Testet kontrollerar diarienummer, åtkomstregler, roller, logg och registerutdrag. Det körs separat, så ett fel stoppar inte publiceringen.

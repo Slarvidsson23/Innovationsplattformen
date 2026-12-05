@@ -22,6 +22,7 @@ import StyrdokumentPage from './pages/StyrdokumentPage';
 import MeasuresPage from './pages/MeasuresPage';
 import MedalsPage from './pages/MedalsPage';
 import DiariumPage from './pages/DiariumPage';
+import AdminPage from './pages/AdminPage';
 import { canSeeOverview } from './domain/org';
 import { ALL_ORGS_FOR_FORM } from './content/organisation';
 import { OrgForm } from './components/OrgForm';
@@ -144,6 +145,8 @@ export default function App() {
           <Route path="/matt" element={<MeasuresPage />} />
           <Route path="/medaljer" element={<MedalsPage />} />
           <Route path="/diarium" element={<DiariumPage />} />
+          <Route path="/admin" element={<AdminPage />} />
+          <Route path="/admin/:tab" element={<AdminPage />} />
           <Route path="/om" element={<About />} />
           <Route path="*" element={<div className="page"><h1 className="h1">Sidan finns inte</h1><p className="lead"><Link to="/">Till startsidan</Link></p></div>} />
         </Routes>

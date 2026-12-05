@@ -28,7 +28,7 @@ export const DEFAULT_PREFS: Preferences = {
   channel: 'verktyget',
 };
 
-export const DB_VERSION = 9;
+export const DB_VERSION = 10;
 
 export function seed(now: Date = new Date()): Database {
   return backfillDiarium(baseSeed(now));

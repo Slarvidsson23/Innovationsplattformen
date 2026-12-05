@@ -12,8 +12,13 @@ enabled = true
 site_url = "https://slarvidsson23.github.io/Innovationsplattformen/"
 additional_redirect_urls = ["https://slarvidsson23.github.io/Innovationsplattformen/", "http://localhost:5173/", "http://localhost:4174/"]
 
+[auth.rate_limit]
+# Antal e-postmeddelanden per timme. Höjt för att genomspelningarna loggar in flera personer.
+email_sent = 100
+
 [auth.email]
 enable_signup = true
+max_frequency = "1s"
 double_confirm_changes = true
 enable_confirmations = false
 

@@ -306,3 +306,4 @@ button.tag:hover { border-color: var(--tag-dot); }
   :root:not(.light) .promise > div:first-child { background: var(--lilja-tt); }
   :root:not(.light) .lens-tab[aria-selected='true'] { color: #1a0a12; }
 }
+input[type=number] { font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--line-2); background: var(--surface); color: var(--ink); }

@@ -8,6 +8,7 @@ import type { Preferences, RoleLens } from '../domain/types';
 import { METHODS } from '../content/methods';
 import { experiencesOf } from '../domain/colleagues';
 import { OrgForm } from '../components/OrgForm';
+import { MyDataPanel } from '../components/MyDataPanel';
 
 const EXP_LABEL = { ny: 'Ny', nagon: 'Viss erfarenhet', van: 'Van' } as const;
 const KIND_METHOD: Record<string, string> = { test: 'test', aterblick: 'beslutsanteckning', infor: 'oversikt' };
@@ -167,6 +168,7 @@ export default function Profile() {
         <p className="small">Återställ alla behov och personer till utgångsläget. Det påverkar bara den här webbläsaren.</p>
         <ResetButton onReset={resetDemo} />
       </section>
+      <MyDataPanel />
     </div>
   );
 }

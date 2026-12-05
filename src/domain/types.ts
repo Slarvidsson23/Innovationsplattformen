@@ -22,8 +22,10 @@ export interface Person {
   stodrollId?: string;
   /** Satt om personen tar emot frågor för en stödfunktion. */
   supportActorId?: string;
-  /** Satt om personen kan vara mottagning och stödsamordnare. */
+  /** Satt om personen kan vara mottagning och stödsamordnare. Ges av en administratör. */
   isCoordinator?: boolean;
+  /** Administratör: ger roller, ser loggen och styr gallringen. */
+  isAdmin?: boolean;
 }
 
 export interface SupportActor {
@@ -371,6 +373,10 @@ export interface Database {
   themeWatches?: Record<string, string[]>;
   /** Diariet: registrerade handlingar med diarienummer. */
   diarium?: DiaryEntry[];
+  /** Logg över ändringar: vem gjorde vad och när. Innehållet loggas inte, bara vilka fält som ändrades. */
+  audit?: AuditEntry[];
+  /** Gallringsregler i månader. */
+  gallring?: Gallring;
 }
 
 export type CriterionVerdict = 'starkt' | 'klarlaggas' | 'svagt';
@@ -395,3 +401,16 @@ export interface ExternalSignal {
 }
 
 export interface ColleagueQuestion { id: string; fromId: string; toId: string; about: string; text: string; at: ISODate; answer?: string; answeredAt?: ISODate }
+
+export interface AuditEntry {
+  id: string;
+  at: ISODate;
+  actor: string;
+  tabell: string;
+  rad: string;
+  handling: 'skapad' | 'andrad' | 'borttagen' | 'gallrad' | 'roll' | 'konto_borttaget' | 'export';
+  falt: string[];
+  beskrivning: string;
+}
+
+export interface Gallring { utkastManader: number; notiserManader: number; loggManader: number }

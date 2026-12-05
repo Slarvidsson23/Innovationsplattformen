@@ -27,3 +27,7 @@ create trigger notify_webhook after insert on public.events for each row execute
 
 -- Ge en person rollen mottagning och stödsamordnare (görs av administratör):
 -- update public.profiles set is_coordinator = true where email = 'namn@regionuppsala.se';
+
+-- Gallring varje natt kl. 02.15: raderar gamla utkast, notiser och loggrader enligt inställningarna
+-- under Administration → Gallring. Inskickade behov och diariet gallras aldrig automatiskt.
+select cron.schedule('innovationsplattformen-gallring', '15 2 * * *', $$ select public.run_gallring(); $$);

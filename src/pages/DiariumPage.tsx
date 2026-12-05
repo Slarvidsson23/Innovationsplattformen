@@ -46,7 +46,7 @@ export default function DiariumPage() {
       <PageHeader eyebrow="Diarium" icon="doc" title={`${cases} ärenden, ${entries.length} handlingar`}
         lead={<>Ett inskickat behov kan vara en allmän handling och registreras därför med diarienummer. Besked, avslut av stödet och verifierade fall registreras i samma ärende. Ärendeserien heter <b>{DNR_PREFIX}</b> i demonstrationen. Registraturen avgör den riktiga serien.</>}
         primary={<button className="btn btn-primary" onClick={() => download('arendeforteckning.csv', '﻿' + diaryCsv(shown, nameOf), 'text/csv;charset=utf-8')}><Icon name="save" size={18} /> Exportera för diariet (CSV)</button>}
-        secondary={<button className="btn" onClick={() => download('arendeforteckning.json', JSON.stringify(shown, null, 2), 'application/json')}>JSON</button>} />
+        secondary={<><Link to="/admin/logg" className="btn btn-ghost">Logg över ändringar</Link><button className="btn" onClick={() => download('arendeforteckning.json', JSON.stringify(shown, null, 2), 'application/json')}>JSON</button></>} />
       <FilterBar label="Sök i diariet" state={state} set={set} facets={facets} total={entries.length} shown={shown.length} placeholder="Sök på diarienummer, rubrik eller förvaltning"
         sorts={[['nyast', 'Senast registrerad'], ['dnr', 'Diarienummer']]} />
       {shown.length === 0 ? <p className="tertiary">Inga handlingar matchar. Handlingar registreras när ett behov skickas in.</p> : (

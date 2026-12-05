@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { AppEvent, BeskedType, Commitment, Database, DecisionNote, Need, OwnerChoice, Person, Preferences } from '../domain/types';
+import type { AppEvent, BeskedType, Commitment, Database, DecisionNote, Gallring, Need, OwnerChoice, Person, Preferences } from '../domain/types';
 import { applyHandoverAction, createHandover, type HandoverAction } from '../domain/handover';
 import { confirmClosure, decideMoreSupport, proposeClosure, requestMoreSupport } from '../domain/closure';
 import { beskedDef } from '../domain/besked';
@@ -16,6 +16,7 @@ import { suggestTheme } from '../domain/ai';
 import { diaryHooks } from '../domain/diarium';
 import { approveCase, requestReview, returnCase } from '../domain/verification';
 import { dueReminders, toEvents } from '../domain/reminders';
+import { deleteAccount, exportMyData, gallra, setRolesLocal, withAudit } from '../domain/audit';
 
 interface Toast { id: number; text: string; kind: 'ok' | 'fel' }
 
@@ -61,6 +62,11 @@ interface Store {
   ackBesked: (needId: string, asCommitment: boolean) => void;
   watchSignal: (signalId: string, w: { trigger: string; decision: string } | null) => void;
   setPrefs: (p: Partial<Preferences>) => void;
+  setRoles: (personId: string, roles: { isCoordinator: boolean; isAdmin: boolean }) => void;
+  setGallring: (g: Gallring) => void;
+  runGallring: () => Promise<void>;
+  exportMyData: () => Promise<unknown>;
+  deleteMyAccount: () => Promise<void>;
   caseReview: (needId: string, a: { type: 'begar' } | { type: 'godkann'; facts: boolean; noPersonalData: boolean; openData: boolean; note?: string } | { type: 'atervisa'; note: string }) => void;
   /** Ändrar förvaltning, enhet, nivå och stödroll i den egna profilen. */
   setOrg: (c: OrgChoice) => void;
@@ -81,6 +87,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
   const repo = useRef<Repository>(repository ?? new LocalRepository()).current;
   const [db, setDb] = useState<Database>(() => repo.load());
   const [meId, setMeId] = useState<string | null>(() => repo.loadSession());
+  const meIdRef = useRef(meId); meIdRef.current = meId;
   const [deviceDrafts, setDeviceDrafts] = useState<Need[]>(() => repo.loadDeviceDrafts());
   const [toasts, setToasts] = useState<Toast[]>([]);
 
@@ -104,7 +111,9 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
     return () => window.removeEventListener('innov-fel', onErr);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const commit = useCallback((next: Database) => { setDb((prev) => { repo.save(next, prev); return next; }); }, [repo]);
+  // Med server loggar databasen ändringarna. I demonstrationen görs det här.
+  const audited = (prev: Database, next: Database) => (repo.kind === 'lokal' ? withAudit(prev, next, meIdRef.current ?? 'system') : next);
+  const commit = useCallback((next0: Database) => { setDb((prev) => { const next = audited(prev, next0); repo.save(next, prev); return next; }); }, [repo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Kör en ändring på ett behov. Domänfel visas som begripliga meddelanden. */
   const mutateNeed = useCallback(
@@ -120,7 +129,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
           const events = res.event
             ? [...cur.events, { id: uid('h'), at: new Date().toISOString(), actorId: meId ?? 'okand', needId, read: [], ...res.event }]
             : cur.events;
-          const next = { ...reg.db, needs: cur.needs.map((x) => (x.id === needId ? res.need : x)), events };
+          const next = audited(cur, { ...reg.db, needs: cur.needs.map((x) => (x.id === needId ? res.need : x)), events });
           repo.save(next, cur);
           if (res.ok) window.setTimeout(() => toast(res.ok!), 0);
           // Små vinster: en ny milstolpe visas för den som har spelinslag på.
@@ -562,9 +571,39 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
           return { need: next, event: { text: `${m.name} har återvisat fallet ”${n.title}”: ${a.note}`, notify: [next.caseInfo!.review!.requestedBy], href: `/fall/${n.id}` }, ok: 'Fallet är återvisat med din kommentar.' };
         }),
 
+      setRoles: (personId, roles) => {
+        if (!me) return;
+        try { commit(setRolesLocal(db, me.id, personId, roles)); toast('Rollerna är ändrade.'); } catch (e) { toast(e instanceof DomainError ? e.message : 'Något gick fel.', 'fel'); }
+      },
+      setGallring: (g) => { if (me?.isAdmin) { commit({ ...db, gallring: g }); toast('Gallringsreglerna är sparade.'); } },
+      runGallring: async () => {
+        if (!me?.isAdmin) return;
+        if (repo.kind === 'server') {
+          try { const c = (await repo.rpc!('run_gallring')) as { utkast: number; notiser: number; logg: number }; toast(`Gallrat: ${c.utkast} utkast, ${c.notiser} notiser och ${c.logg} loggrader.`); } catch (e) { toast((e as Error).message, 'fel'); }
+          return;
+        }
+        const r = gallra(db, me.id);
+        setDb((prev) => { repo.save(r.db, prev); return r.db; });
+        toast(`Gallrat: ${r.counts.utkast} utkast, ${r.counts.notiser} notiser och ${r.counts.logg} loggrader.`);
+      },
+      exportMyData: async () => {
+        if (!me) return null;
+        return repo.kind === 'server' ? repo.rpc!('my_data') : exportMyData(db, me.id);
+      },
+      deleteMyAccount: async () => {
+        if (!me) return;
+        if (repo.kind === 'server') {
+          try { await repo.rpc!('delete_my_account'); const { supabase } = await import('./supabase'); await supabase?.auth.signOut(); } catch (e) { toast((e as Error).message, 'fel'); }
+          return;
+        }
+        try { const next = deleteAccount(db, me.id); setDb((prev) => { repo.save(next, prev); return next; }); setMeId(null); repo.saveSession(null); toast('Kontot är borttaget. Inskickade behov finns kvar utan ditt namn.'); } catch (e) { toast(e instanceof DomainError ? e.message : 'Något gick fel.', 'fel'); }
+      },
+
       setOrg: (c) => {
         if (!me) return;
-        const next = withOrg(me, c);
+        // Med server ges rollerna mottagning och administratör av en administratör, inte av personen själv.
+        const next0 = withOrg(me, c);
+        const next = repo.kind === 'server' ? { ...next0, isCoordinator: me.isCoordinator, isAdmin: me.isAdmin } : { ...next0, isAdmin: me.isAdmin };
         commit({ ...db, people: db.people.map((p) => (p.id === me.id ? next : p)) });
         toast(next.isCoordinator && !me.isCoordinator ? 'Din plats i regionen är sparad. Du är nu också mottagning för nya behov.' : 'Din plats i regionen är sparad.');
       },
