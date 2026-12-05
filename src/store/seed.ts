@@ -1,4 +1,5 @@
 // Exempeldata för demonstration. Alla personer och behov är påhittade.
+import { withWorkers } from '../domain/access';
 import type { Database, Need, Preferences } from '../domain/types';
 import { addDays, todayISO } from '../domain/util';
 import { extraNeeds, extraPeople } from './seedExtra';
@@ -145,7 +146,7 @@ function baseSeed(now: Date, withScale: boolean): Database {
     version: DB_VERSION,
     people,
     supportActors: SUPPORT_ACTORS,
-    needs: allNeeds,
+    needs: allNeeds.map(withWorkers),
     events: scaleEvents(scale, iso),
     challenges: fs.challenges,
     scenarios: fs.scenarios,

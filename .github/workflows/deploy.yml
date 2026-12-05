@@ -29,6 +29,15 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run test:sql
+      # Rollflöden: varje demopersons Gör först ska öppna rätt uppgift, eller visa ett begripligt tomt läge.
+      - name: Rollflöden i webbläsare
+        run: |
+          VITE_DEMO=1 npx vite build --outDir dist-demo
+          npx vite preview --outDir dist-demo --port 4174 --strictPort &
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          sleep 3
+          python e2e/rollfloden.py
       # Med variablerna satta under Settings → Secrets and variables → Actions → Variables
       # byggs verktyget mot Supabase med inloggning och delad data. Utan dem byggs demonstrationen.
       - run: npm run build

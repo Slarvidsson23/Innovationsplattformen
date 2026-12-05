@@ -32,5 +32,5 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.ai]
-# Kräver inloggning: funktionen kontrollerar själv användaren.
-verify_jwt = true
+# Inbyggt i webbplatsen: kräver ingen inloggning. Funktionen begränsar själv ursprung och antal anrop.
+verify_jwt = false

@@ -1,16 +1,16 @@
-// AI-stöd med tre vägar, i den här ordningen:
-// 1. I demonstrationen i Claude: Claude via plattformens förmåga sample.
-// 2. Med server: regionens egen AI-tjänst via funktionen ai, om den är påslagen (SERVER.ai). Regionen väljer
-//    modell och leverantör efter konsekvensbedömning enligt Policy för digitalisering och AI.
-// 3. Annars: verktygets egna regler, som aldrig skickar text någonstans.
+// AI-stöd som är inbyggt i plattformen. Ingen behöver ett eget konto hos någon AI-tjänst.
+// 1. Med server: regionens AI-tjänst via plattformens egen funktion ai, om den är påslagen (SERVER.ai).
+//    Regionen väljer modell och leverantör efter konsekvensbedömning enligt Policy för digitalisering och AI.
+//    Funktionen fungerar för alla som använder webbplatsen, inloggade eller inte.
+// 2. Annars, och alltid i demonstrationen: plattformens egna regler, som körs i webbläsaren och aldrig skickar text någonstans.
 // Text som ser ut att innehålla personnummer skickas aldrig. Personen avgör alltid vad som används.
 
 import { QUESTIONS, looksLikePersonalId } from './guide';
 import { solutionLanguage } from './ai';
 
 export type AiTask = 'problemformulering' | 'foljdfragor' | 'guidesvar' | 'utkast' | 'bedomning' | 'overlamningsfraga' | 'lattlast' | 'scenarier' | 'veckobrev';
-export interface AiResult { text: string; source: 'claude' | 'server' | 'regler' }
-export const SOURCE_LABEL: Record<AiResult['source'], string> = { claude: 'Förslag från Claude', server: 'Förslag från regionens AI-tjänst', regler: 'Förslag från verktygets regler' };
+export interface AiResult { text: string; source: 'server' | 'regler' }
+export const SOURCE_LABEL: Record<AiResult['source'], string> = { server: 'Förslag från plattformens AI-stöd', regler: 'Förslag från plattformens inbyggda regler' };
 
 const BASE = 'Du är ett stöd i Region Uppsalas innovationsplattform. Skriv på svensk klarspråk, kort och konkret. Hitta aldrig på fakta om personer eller regionen. Skriv inga personuppgifter. Föreslå, bestäm inte.';
 const PROMPTS: Record<AiTask, string> = {
@@ -25,18 +25,8 @@ const PROMPTS: Record<AiTask, string> = {
   veckobrev: 'Skriv ett kort veckobrev till ledningen om läget i stödet: vad som kommit in, vad som väntar, vad som behöver beslut. Högst sex meningar.',
 };
 
-type Sample = (input: string, opts?: { modelTier?: 'quick' | 'default' | 'complex' }) => Promise<{ text: string }>;
-let sampleRef: Promise<Sample | null> | undefined;
-async function claudeSample(): Promise<Sample | null> {
-  const c = (window as unknown as { claude?: { use: (n: string) => Promise<unknown> } }).claude;
-  if (!c?.use) return null;
-  sampleRef ??= Promise.race([c.use('sample') as Promise<Sample | null>, new Promise<null>((r) => window.setTimeout(() => r(null), 4000))]).catch(() => null);
-  return sampleRef;
-}
-
 /** Om AI-tjänsten finns här. Används för att visa vad källan blir. */
 export async function aiAvailable(): Promise<AiResult['source']> {
-  if (await claudeSample()) return 'claude';
   const { SERVER } = await import('../store/serverConfig');
   const { supabase } = await import('../store/supabase');
   return SERVER.ai && supabase ? 'server' : 'regler';
@@ -45,10 +35,6 @@ export async function aiAvailable(): Promise<AiResult['source']> {
 export async function askAI(task: AiTask, input: string): Promise<AiResult> {
   if (looksLikePersonalId(input)) return { text: 'Texten ser ut att innehålla ett personnummer och skickas inte. Ta bort det och försök igen.', source: 'regler' };
   const prompt = `${BASE}\n\nUppgift: ${PROMPTS[task]}\n\nText:\n"""\n${input.slice(0, 6000)}\n"""`;
-  const sample = await claudeSample();
-  if (sample) {
-    try { const r = await sample(prompt, { modelTier: 'quick' }); if (r?.text?.trim()) return { text: r.text.trim(), source: 'claude' }; } catch { /* reserv */ }
-  }
   try {
     const { SERVER } = await import('../store/serverConfig');
     const { supabase } = await import('../store/supabase');

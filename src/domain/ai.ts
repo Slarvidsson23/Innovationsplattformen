@@ -5,7 +5,7 @@
 import type { Database, Need } from './types';
 import { similarity, tokens } from './insights';
 
-export interface ThemeGuess { theme: string; why: string[] }
+export interface ThemeGuess { theme: string; why: string[]; /** Säkert när flera ord pekar åt samma håll och inget annat tema ligger nära. */ sure: boolean }
 
 const THEMES: { theme: string; words: string[] }[] = [
   { theme: 'Tillgänglighet', words: ['boka', 'bokning', 'hitta', 'tid', 'telefon', 'kö', 'köer', 'information', 'digital', 'ombokning', 'byte', 'resenär', 'invånare', 'nå', 'kontakt'] },
@@ -21,8 +21,11 @@ const text = (n: Pick<Need, 'title' | 'answers'>) => [n.title, ...Object.values(
 /** Föreslår tema utifrån orden i beskrivningen, med de ord som gav förslaget. */
 export function suggestTheme(n: Pick<Need, 'title' | 'answers'>): ThemeGuess[] {
   const t = text(n);
-  return THEMES.map((x) => ({ theme: x.theme, why: x.words.filter((w) => t.includes(w)) }))
-    .filter((x) => x.why.length > 0).sort((a, b) => b.why.length - a.why.length).slice(0, 2);
+  // Hela ord eller ordbörjan, så att till exempel ”fel” inte träffar ”felfri” mitt i en mening och ”tid” inte träffar ”betid”.
+  const words = t.split(/[^a-zåäöé0-9-]+/).filter(Boolean);
+  const hit = (w: string) => (w.includes(' ') ? t.includes(w) : words.some((x) => x === w || (w.length >= 4 && x.startsWith(w))));
+  const list = THEMES.map((x) => ({ theme: x.theme, why: x.words.filter(hit) })).filter((x) => x.why.length > 0).sort((a, b) => b.why.length - a.why.length).slice(0, 2);
+  return list.map((x, i) => ({ ...x, sure: i === 0 && x.why.length >= 2 && x.why.length - (list[1]?.why.length ?? 0) >= 1 }));
 }
 
 /** Känner igen när ett behov beskrivs som en lösning, till exempel en app eller ett system. */
@@ -50,5 +53,5 @@ export function beskedSummary(n: Need): string[] {
   ].filter(Boolean);
 }
 
-export const AI_NOTE = 'Tema, förvaltning och liknande behov räknas fram med regler i verktyget. Knapparna med AI använder Claude i demonstrationen, eller regionens godkända AI-tjänst. Text med personnummer skickas aldrig. Du avgör alltid.';
+export const AI_NOTE = 'Tema, förvaltning och liknande behov räknas fram med regler i verktyget. Knapparna med AI är inbyggda i plattformen och kräver inget eget konto. De använder regionens godkända AI-tjänst när den är påslagen, annars plattformens egna regler. Text med personnummer skickas aldrig. Du avgör alltid.';
 export { tokens };

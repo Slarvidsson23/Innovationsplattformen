@@ -7,7 +7,7 @@ import { coordinatorId } from '../domain/access';
 import { situation } from '../domain/situation';
 import { formatDateTime } from '../domain/util';
 import { Empty, Icon } from '../components/ui';
-import { CRITERIA, VERDICT_LABEL, capacity, obstacleCandidates, verdictSummary } from '../domain/coordination';
+import { CRITERIA, VERDICT_LABEL, capacity, capacityLevers, obstacleCandidates, verdictSummary } from '../domain/coordination';
 import { BESKED } from '../domain/besked';
 import { formatDate } from '../domain/util';
 import { FOLLOW_LABEL, followUpQueue, inflowQueue, escalationTarget, type FollowItem, type InflowItem } from '../domain/queue';
@@ -199,6 +199,7 @@ function Capacity() {
   const cands = obstacleCandidates(db);
   return (
     <section className="stack" aria-labelledby="kapacitet">
+      <CapacityLevers />
       <h2 id="kapacitet" className="h2">Stöd vi har lovat</h2>
       <p className="small">{c.activeCount} pågående uppdrag{c.cap ? ` av ett tak på ${c.cap}` : ''}, sammanlagt {c.total} timmar i veckan från stödteamet. {c.inflow} behov väntar på besked.{c.cap && c.activeCount >= c.cap ? ' Taket är nått: svara med vägledning, vägvisning eller paus tills ett uppdrag lämnas tillbaka.' : ''}</p>
       <div className="grid">
@@ -281,8 +282,10 @@ function WeeklyReview({ inflow, follow }: { inflow: InflowItem[]; follow: Follow
   const obstacles = (db.obstacles ?? []).filter((o) => o.status === 'nytt' || (o.level === 'regionledning' && !o.decision));
   const signals = (db.externalSignals ?? []).filter((x) => x.at >= weekAgo);
   const escalate = follow.filter((f) => f.escalate);
+  const lev = capacityLevers(db, today);
   const sections: { title: string; items: { text: string; href: string }[] }[] = [
     { title: `Nya behov: ${inflow.length} väntar på besked, ${inflow.filter((x) => x.daysLeft < 0).length} efter fristen`, items: inflow.filter((x) => x.daysLeft <= 2).slice(0, 8).map((x) => ({ text: `${x.need.title} (${x.need.unit}) · ${x.claimedBy ? person(x.claimedBy)?.name : 'ingen ansvarig'}`, href: `/behov/${x.need.id}` })) },
+    ...(lev.cap ? [{ title: `Kapacitet: ${lev.activeCount} uppdrag mot taket ${lev.cap}${lev.over ? `, ${lev.over} över` : ''}. ${lev.handBack.length} kan lämnas tillbaka, ${lev.direct.length} kan få vägledning direkt`, items: lev.handBack.slice(0, 4).map((x) => ({ text: `Lämna tillbaka: ${x.need.title}. ${x.why}`, href: `/behov/${x.need.id}?till=uppdrag` })) }] : []),
     { title: `Frågor att lyfta: ${escalate.length}`, items: escalate.map((f) => ({ text: `${f.text} · ${person(f.personId)?.name}, ${f.daysLate} dagar`, href: `/behov/${f.need.id}` })) },
     { title: `Beslut inom två veckor: ${decisions.length}`, items: decisions.map((n) => ({ text: `${n.nextDecision!.what} · ${person(n.nextDecision!.byId)?.name}, ${n.nextDecision!.due}`, href: `/behov/${n.id}` })) },
     { title: `Uppdrag som slutar inom två veckor: ${ending.length}`, items: ending.map((n) => ({ text: `${n.title} · slutar ${n.assignment!.endDate}`, href: `/behov/${n.id}` })) },
@@ -308,6 +311,39 @@ function WeeklyReview({ inflow, follow }: { inflow: InflowItem[]; follow: Follow
           </li>
         ))}
       </ol>
+    </section>
+  );
+}
+
+/** När det är fullt: vad teamet kan göra med kapacitetsbeskedet, som underlag i veckans genomgång. */
+function CapacityLevers() {
+  const { db } = useStore();
+  const l = capacityLevers(db);
+  if (!l.cap || (l.over === 0 && !l.handBack.length && !l.direct.length)) return null;
+  return (
+    <section className="card card-accent stack" aria-labelledby="lev-h">
+      <h2 id="lev-h" className="h2">{l.over > 0 ? `Ni har ${l.over} uppdrag över taket` : 'Så håller ni er under taket'}</h2>
+      <p className="small">{l.activeCount} pågående uppdrag mot ett tak på {l.cap}, {l.total} stödtimmar i veckan och {l.inflow} behov som väntar på besked. Här är det ni kan göra. Ta det i <Link to="/samordning/genomgang">veckans genomgång</Link> och besluta tillsammans.</p>
+      <div className="lever-grid">
+        <section className="stack" aria-labelledby="lev1">
+          <h3 id="lev1" className="eyebrow">Kan lämnas tillbaka · {l.handBack.length}</h3>
+          <p className="xs muted">Frigör ungefär {l.freed} timmar i veckan. Föreslå avslut i uppdraget.</p>
+          {l.handBack.slice(0, 5).map((x) => <Link key={x.need.id} to={`/behov/${x.need.id}?till=uppdrag`} className="lever"><b className="small">{x.need.title}</b><span className="xs muted">{x.why} {x.hours ? `${x.hours} tim/v.` : ''}</span></Link>)}
+          {l.handBack.length === 0 && <p className="xs muted">Inga uppdrag är redo att lämnas tillbaka.</p>}
+        </section>
+        <section className="stack" aria-labelledby="lev2">
+          <h3 id="lev2" className="eyebrow">Kan få vägledning direkt · {l.direct.length}</h3>
+          <p className="xs muted">Ett kort besked utan uppdrag. Tar inget av taket.</p>
+          {l.direct.slice(0, 5).map((x) => <Link key={x.need.id} to={`/behov/${x.need.id}?till=besked&mal=besked-form`} className="lever"><b className="small">{x.need.title}</b><span className="xs muted">{x.why}</span></Link>)}
+          {l.direct.length === 0 && <p className="xs muted">Inga nya behov pekar tydligt mot vägledning.</p>}
+        </section>
+        <section className="stack" aria-labelledby="lev3">
+          <h3 id="lev3" className="eyebrow">Kräver ett gemensamt beslut · {l.lateSupport.length}</h3>
+          <p className="xs muted">Stödteamets åtaganden som slutar inom en vecka eller redan passerat. Bestäm vad som flyttas.</p>
+          {l.lateSupport.slice(0, 5).map((x) => <Link key={x.commitment.id} to={`/behov/${x.need.id}?till=atagande&mal=at-${x.commitment.id}`} className="lever"><b className="small">{x.commitment.what}</b><span className="xs muted">{x.need.title} · senast {formatDate(x.commitment.due)}</span></Link>)}
+          {l.lateSupport.length === 0 && <p className="xs muted">Inga åtaganden krockar just nu.</p>}
+        </section>
+      </div>
     </section>
   );
 }

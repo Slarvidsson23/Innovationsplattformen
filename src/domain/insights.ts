@@ -1,7 +1,7 @@
 // Översikt, signaler och mätning. Allt härleds ur behoven och lagras aldrig.
 // Måtten gäller flödet och lärandet, aldrig enskilda medarbetare.
 
-import type { Database, Need, Person } from './types';
+import type { Database, ExternalSignal, Need, Person } from './types';
 import { supportCatalog } from './content';
 import { risksFor } from './risks';
 import { isUnanswered } from './handover';
@@ -273,4 +273,23 @@ export function visibleInOverview(n: Need, me: Person | null): boolean {
   if (!me) return false;
   if (me.isCoordinator) return true;
   return n.authorId === me.id || n.participants.some((p) => p.personId === me.id) || n.handovers.some((h) => h.toId === me.id);
+}
+
+/** Vad en signal har lett till, så att den som delade den ser att bidraget gjorde skillnad. Bara sådant som faktiskt hänt. */
+export function signalOutcomes(db: Database, sig: ExternalSignal): string[] {
+  const out: string[] = [];
+  if (sig.supporters.length) out.push(sig.supporters.length === 1 ? 'En kollega har sett samma mönster.' : `${sig.supporters.length} kollegor har sett samma mönster.`);
+  const ch = (db.challenges ?? []).find((c) => c.id === sig.challengeId);
+  if (ch) out.push(`Den belyser ledningens fråga: ${ch.question}`);
+  const scen = (db.scenarios ?? []).filter((s) => s.signalIds.includes(sig.id));
+  for (const s of scen) out.push(`Den blev underlag till scenariot ”${s.title}”.`);
+  const fromScen = db.needs.filter((n) => n.status !== 'utkast' && (n.origin?.signalId === sig.id || scen.some((s) => s.id === n.origin?.scenarioId)));
+  const linked = db.needs.find((n) => n.id === sig.linkedNeedId);
+  const needs = [...new Set([...fromScen, ...(linked ? [linked] : [])])];
+  const testing = needs.filter((n) => (n.tests ?? []).some((t) => t.status === 'pagar' || t.status === 'klart' || t.status === 'beslutat'));
+  const units = [...new Set(testing.map((n) => n.unit))];
+  if (testing.length) out.push(units.length > 1 ? `${units.length} verksamheter prövar nu något utifrån den.` : `${units[0]} prövar nu något utifrån den.`);
+  else if (needs.length) out.push(needs.length === 1 ? 'Den är kopplad till ett behov som stödet arbetar med.' : `Den är kopplad till ${needs.length} behov.`);
+  for (const f of sig.feedback ?? []) out.push(f.text);
+  return out;
 }

@@ -17,8 +17,10 @@ with sync_playwright() as pw:
 
     # 2 Mottagningen ser inflödet i Idag, sorterat med besked senast
     login(p,'erik'); p.goto(B+'/idag'); p.wait_for_timeout(300)
-    expect(p.locator('text=Lämna besked').first).to_be_visible()
-    expect(p.locator('a:has-text("Invånare kan inte boka om sin tid digitalt")')).to_contain_text('besked senast'); print('2 inflöde i Idag')
+    # Behov som ingen tagit blir ett gemensamt kort, inte samma uppgift hos alla i mottagningen.
+    expect(p.locator('text=har ingen som håller i beskedet').first).to_be_visible()
+    p.goto(B+'/samordning/tur'); p.wait_for_timeout(300)
+    expect(p.locator('text=Invånare kan inte boka om sin tid digitalt').first).to_be_visible(); print('2 inflöde i Idag')
 
     # 3 Blind bedömning: Nora ser inte Eriks omdömen innan hon gjort sin egen
     # Exempeldatan har redan en bedömning från Nora. Samir har inte gjort sin.
@@ -47,7 +49,7 @@ with sync_playwright() as pw:
     login(p,'anna'); p.goto(B+'/behov'); p.wait_for_timeout(300)
     expect(p.locator('.ncard >> text=En fråga till mig').first).to_be_visible()
     p.fill('.fbar input[type=search]','visningslägen'); p.wait_for_timeout(200); expect(p.locator('.ncard')).to_have_count(1)
-    p.fill('.fbar input[type=search]','resenärer'); p.wait_for_timeout(200); expect(p.locator('text=Inga behov matchar sökningen')).to_be_visible()
+    p.fill('.fbar input[type=search]','kundservice efter störningar'); p.wait_for_timeout(200); expect(p.locator('text=Inga behov matchar sökningen')).to_be_visible()
     p.fill('.fbar input[type=search]',''); print('7 sökning följer åtkomst')
 
     # 8 Personnummer stoppar inskick

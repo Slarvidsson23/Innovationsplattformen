@@ -26,7 +26,7 @@ const STEPS: Step[] = [
   { who: 'lina', whoLabel: 'Lina Holm, evenemangsvärd på Wiks slott', route: () => '/guide?ny=1', target: '.page textarea',
     title: 'Lina beskriver ett behov',
     body: <>Lina märker att föreningar ringer flera gånger för att få veta om en lokal är ledig. Hon beskriver det i behovsguiden: <b>sex frågor</b> om vem som berörs, vad som händer i dag och vad de redan prövat. <i>Det vet vi inte ännu</i> är ett bra svar. Knappen <i>Hjälp mig göra svaret tydligare</i> ger AI-förslag.</>,
-    task: 'Svara på frågorna och välj Be om besked från stödet, eller låt handledningen göra det.',
+    task: 'Svara på frågorna, välj Be om besked från stödet och kontrollera det som skickas. Eller låt handledningen göra det.',
     done: (_db, n) => !!n,
     auto: (s, _n, nav) => {
       const draft: Need = { id: `behov-tur-${Date.now().toString(36)}`, title: TITLE, status: 'utkast', authorId: 'lina', unit: 'Kultur och bildning', theme: 'Tillgänglighet', createdAt: new Date().toISOString(),
@@ -54,7 +54,7 @@ const STEPS: Step[] = [
     body: <>Frågan om bokningssystemet ägs av IT-centrum. Erik gör en <b>överlämning</b>: en konkret fråga till en namngiven person, med önskat besked och datum. Han skickar med <b>de fyra fälten</b>: vad vi har sett, hur vi tolkar det, vad vi inte vet och vad vi föreslår.</>,
     task: 'Låt handledningen fylla i de fyra fälten och lämna över frågan.',
     done: (_db, n) => !!n?.handovers.length,
-    auto: (s, n) => { if (!n) return; s.summarize(n.id, { seen: 'Omkring tio samtal i veckan om samma lediga tider.', interpret: 'Föreningarna ser inte vad som är ledigt, därför ringer de.', unknown: 'Om befintliga system kan visa lediga tider.', propose: 'Fråga IT och pröva en delad kalender först.' }); window.setTimeout(() => s.sendHandover(n.id, 'anna', 'Kan någon av regionens befintliga system visa lediga lokaltider för föreningar?', 'Ja eller nej, och vad som krävs', new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10), true), 80); } },
+    auto: (s, n) => { if (!n) return; s.summarize(n.id, { seen: 'Omkring tio samtal i veckan om samma lediga tider.', interpret: 'Föreningarna ser inte vad som är ledigt, därför ringer de.', unknown: 'Om befintliga system kan visa lediga tider.', propose: 'Fråga IT och pröva en delad kalender först.' }); window.setTimeout(() => s.sendHandover(n.id, 'anna', 'Kan någon av regionens befintliga system visa lediga lokaltider för föreningar?', 'Ja eller nej, och vad som krävs', new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10), true, { affects: 'Om vi prövar en delad kalender i befintliga system eller behöver något nytt', basis: 'Omkring tio samtal i veckan om samma lediga tider.' }), 80); } },
   { who: 'anna', whoLabel: 'Anna Berg, systemförvaltare på IT-centrum', route: (n) => (n ? `/behov/${n.id}` : '/inkorg'), target: '.page article, .page .card',
     title: 'Anna ser bara sin fråga',
     body: <>Anna ser <b>frågan och bakgrunden</b>, men inte resten av behovet. Hon kan bekräfta och svara, säga <i>inte nu</i> med ett datum, säga <i>inte vi</i> med ett förslag, eller lämna frågan till en kollega. Om hon inte svarar påminner verktyget, och efter två påminnelser kan mottagningen lyfta frågan.</>,

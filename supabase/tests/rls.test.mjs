@@ -193,4 +193,15 @@ await as('elin', () => q('select public.log_disclosure($1, $2)', ['b1', 'IP2026-
 assert.equal((await as('elin', () => q(`select count(*)::int c from audit_log where handling = 'utlamnad' and rad = 'b1'`)))[0].c, 1);
 ok('registratorn ser bara den diarieförda delen, och varje utlämnande loggas');
 
-console.log(`\n${passed} av 18 SQL-tester godkända`);
+// 19 Beslutsmandat för hinder: verksamhetschefen kan skicka och begära komplettering, men bara direktören i rätt förvaltning beslutar.
+await db.exec(`update profiles set level = 'direktor', forvaltning_id = 'trafik' where id = '${U.david}'; update profiles set level = 'verksamhetschef' where id = '${U.lina}';`);
+const hinder = { id: 'h1', description: 'Biljettsystemet saknar stöd för byten', owningFunction: 'IT-centrum', level: 'forvaltning', forvaltningId: 'trafik', status: 'nytt', needIds: ['b1'], createdBy: U.erik, at: new Date().toISOString() };
+await as('erik', () => q(`insert into shared_items (kind, id, data) values ('obstacle', 'h1', $1::jsonb)`, [JSON.stringify(hinder)]));
+await assert.rejects(as('lina', () => q(`update shared_items set data = data || $1::jsonb where kind = 'obstacle' and id = 'h1'`, [JSON.stringify({ decision: { text: 'Vi gör så', at: 'x', by: U.lina } })])), /mandat/);
+await as('lina', () => q(`update shared_items set data = data || $1::jsonb where kind = 'obstacle' and id = 'h1'`, [JSON.stringify({ requests: [{ kind: 'komplettering', text: 'Hur många berörs?', by: U.lina, at: 'x' }] })]));
+await as('david', () => q(`update shared_items set data = data || $1::jsonb where kind = 'obstacle' and id = 'h1'`, [JSON.stringify({ decision: { text: 'IT prioriterar byten i nästa version', at: 'x', by: U.david } })]));
+assert.equal((await q(`select data->'decision'->>'by' b from shared_items where id = 'h1'`))[0].b, U.david);
+await assert.rejects(as('lina', () => q(`update shared_items set data = data || $1::jsonb where kind = 'obstacle' and id = 'h1'`, [JSON.stringify({ deciderId: U.lina })])), /stödteamet/);
+ok('bara den som har mandat sparar ett beslut om ett hinder, andra kan begära komplettering');
+
+console.log(`\n${passed} av 19 SQL-tester godkända`);

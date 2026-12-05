@@ -5,7 +5,8 @@ import { useStore } from '../store/StoreContext';
 import type { ExternalSignal, Scenario } from '../domain/types';
 import { FORESIGHT_FLOW, NEXT_LABEL, canAskChallenge, challengeReach, scenarioStep } from '../domain/foresight';
 import { roleOf } from '../domain/access';
-import { visibleInOverview } from '../domain/insights';
+import { signalOutcomes, visibleInOverview } from '../domain/insights';
+import { isLedning } from '../domain/org';
 import { formatDate } from '../domain/util';
 import { Icon } from '../components/ui';
 import { FilterBar, PageHeader, useFacets, useViewState, type ViewState } from '../components/kit';
@@ -161,7 +162,10 @@ function Signals() {
               <p className="small"><b>Vi agerar om:</b> {x.trigger}</p>
               {ch && <p className="small"><b>Belyser:</b> <Link to="/framsyn/fragor">{ch.question}</Link></p>}
               {(linked || x.linkedQuestion) && <p className="small"><b>Kopplad till:</b> {linked ? (canSee ? <Link to={`/behov/${linked.id}`}>{linked.title}</Link> : `ett behov i ${linked.unit}`) : x.linkedQuestion}</p>}
-              <p className="xs muted">{x.supporters.length ? `${x.supporters.length} ${x.supporters.length === 1 ? 'kollega ser' : 'kollegor ser'} också det här.` : 'Ingen har anslutit ännu.'}</p>
+              {(() => { const res = signalOutcomes(db, x); return res.length ? (
+                <div className="card card-tight card-good stack" style={{ gap: 4 }}><p className="eyebrow">{x.by === me?.id ? 'Det här ledde ditt bidrag till' : 'Det här har signalen lett till'}</p><ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{res.map((t) => <li key={t}>{t}</li>)}</ul></div>
+              ) : <p className="xs muted">Ingen har anslutit ännu. Du får besked här och i Idag när någon ser samma sak eller ledningen tar upp den.</p>; })()}
+              {me && (me.isCoordinator || isLedning(me)) && <SignalFeedback id={x.id} />}
               {me && (
                 <div className="row">
                   <button className="btn btn-small" aria-pressed={with_} onClick={() => externalSignal({ type: 'stod', id: x.id })}>{with_ ? '✓ Jag ser också det här' : 'Jag ser också det här'}</button>
@@ -278,5 +282,19 @@ function ScenarioCard({ s }: { s: Scenario }) {
         </div>
       )}
     </article>
+  );
+}
+
+/** Ledningen och stödteamet återkopplar vad en signal ledde till, så att Idékraft-ambassadören har något att sprida tillbaka. */
+function SignalFeedback({ id }: { id: string }) {
+  const { externalSignal } = useStore();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  if (!open) return <button className="btn btn-small btn-ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(true)}>Återkoppla vad den ledde till</button>;
+  return (
+    <div className="row" style={{ alignItems: 'flex-end' }}>
+      <div className="field" style={{ flex: '1 1 240px' }}><label htmlFor={`aterk-${id}`}>Vad ledde den till?</label><input id={`aterk-${id}`} type="text" value={text} onChange={(e) => setText(e.target.value)} placeholder="Till exempel: ledningen tog upp frågan på förvaltningsledningens möte" /></div>
+      <button className="btn btn-small btn-primary" onClick={() => { if (externalSignal({ type: 'aterkoppla', id, text })) { setOpen(false); setText(''); } }}>Skicka</button>
+    </div>
   );
 }

@@ -97,13 +97,17 @@ Migreringen `20261206000000_redaktor_framsyn_utlamnande.sql` lägger till:
 
 Kör migreringen i SQL Editor efter de två tidigare, i datumordning.
 
+## Beslutsmandat för hinder
+
+Migreringen `20261207000000_beslutsmandat.sql` ser till att bara den som har mandat kan spara ett beslut om ett hinder: en namngiven beslutsfattare, annars direktören i den förvaltning hindret gäller, eller regiondirektören (direktör på ledningskontoret) när nivån är regionledning. Alla med överblick kan fortfarande se hindret, begära komplettering och skicka det till rätt nivå. Bara stödteamet kan ändra vem som beslutar. Kör den efter de tidigare migreringarna.
+
 ## AI-funktionen
 
-Funktionen `ai` ger förslag i behovsguiden, verktygen och samordningen när plattformen körs med server. Den kräver inloggning, vägrar text som ser ut som ett personnummer och anropar en modell med ett OpenAI-kompatibelt gränssnitt som regionen har godkänt.
+Funktionen `ai` ger förslag i behovsguiden, verktygen och samordningen när plattformen körs med server. Den är inbyggd i webbplatsen: medarbetarna behöver inget konto hos någon AI-tjänst och behöver inte vara inloggade. Funktionen tar bara emot anrop från `SITE_URL`, begränsar antalet anrop per adress, vägrar text som ser ut som ett personnummer och anropar en modell med ett OpenAI-kompatibelt gränssnitt som regionen har godkänt.
 
 ```bash
 npm run sync:functions
-supabase functions deploy ai
+supabase functions deploy ai --no-verify-jwt
 supabase secrets set AI_URL=https://<regionens-modell>/v1/chat/completions AI_KEY=<nyckel> AI_MODEL=<modellnamn>
 ```
 

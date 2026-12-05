@@ -683,3 +683,11 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 3
 .cal-day.out { opacity: 1; background: var(--sunk); }
 .cal-day.out .cal-n { color: var(--muted); font-weight: 400; }
 @media (prefers-color-scheme: dark) { :root:not(.light) .inv-vid_behov { background: var(--surface); } }
+/* Uppgiften som länken från Idag gällde */
+.is-target { outline: 3px solid var(--lilja); outline-offset: 3px; border-radius: 10px; transition: outline-color .6s; }
+tr.is-target td { background: var(--lilja-tt); }
+.first-why { color: #fff; background: rgba(255,255,255,.12); padding: 6px 10px; border-radius: 8px; }
+.check-list { display: grid; gap: 10px; margin: 0; } .check-list > div { display: grid; grid-template-columns: 150px 1fr; gap: 12px; } .check-list dt { font-weight: 700; font-size: .9rem; } .check-list dd { margin: 0; } @media (max-width: 600px) { .check-list > div { grid-template-columns: 1fr; gap: 2px; } }
+.lever-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+.lever { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; color: inherit; }
+.lever:hover { border-color: var(--lilja); }

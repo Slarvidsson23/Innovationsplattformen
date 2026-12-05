@@ -33,9 +33,12 @@ function AiSuggestions({ draft, setDraft }: { draft: Need; setDraft: (f: (d: Nee
           <span className="small" style={{ fontWeight: 600 }}>Tema</span>
           <div className="row" style={{ gap: 6 }}>
             {THEME_OPTIONS.map((t) => <Tag key={t} value={t} onClick={() => setDraft((d) => ({ ...d, theme: d.theme === t ? '' : t }))} pressed={draft.theme === t}
-              label={<>{t}{themes[0]?.theme === t && !draft.theme ? ' · föreslås' : ''}{draft.theme === t ? ' ✓' : ''}</>} />)}
+              label={<>{t}{themes[0]?.theme === t && !draft.theme ? (themes[0].sure ? ' · föreslås' : ' · kanske') : ''}{draft.theme === t ? ' ✓' : ''}</>} />)}
           </div>
-          {themes[0] && <span className="xs muted">Föreslås för att du skrev <i>{themes[0].why.slice(0, 3).join(', ')}</i>.</span>}
+          {!draft.theme && themes[0] && (themes[0].sure
+            ? <span className="xs muted">Föreslås för att du skrev <i>{themes[0].why.slice(0, 3).join(', ')}</i>. Välj ett tema för att bekräfta.</span>
+            : <span className="xs muted"><b>Osäkert förslag.</b> Bygger bara på {themes[0].why.length === 1 ? 'ordet' : 'orden'} <i>{themes[0].why.join(', ')}</i>{themes[1] ? `, och ${themes[1].theme.toLowerCase()} ligger nära` : ''}. Välj det tema som passar, eller Övrigt.</span>)}
+          {!draft.theme && !themes[0] && <span className="xs muted">Inget tema går att föreslå utifrån texten. Välj det som passar, eller Övrigt.</span>}
         </div>
         <div className="field" style={{ flex: '1 1 220px' }}>
           <label htmlFor="g-forv" className="small">Förvaltning</label>
@@ -66,6 +69,14 @@ function AiSuggestions({ draft, setDraft }: { draft: Need; setDraft: (f: (d: Nee
   );
 }
 
+const STEP_KEY = 'innovationsplattformen.guidesteg';
+function readStep(id: string): number | undefined {
+  try { const v = JSON.parse(localStorage.getItem(STEP_KEY) ?? '{}')[id]; return typeof v === 'number' ? v : undefined; } catch { return undefined; }
+}
+function writeStep(id: string, step: number) {
+  try { const all = JSON.parse(localStorage.getItem(STEP_KEY) ?? '{}'); all[id] = step; localStorage.setItem(STEP_KEY, JSON.stringify(all)); } catch { /* inget */ }
+}
+
 function newDraft(authorId: string): Need {
   return {
     id: uid('behov'), title: '', status: 'utkast', authorId, unit: '', theme: '', createdAt: new Date().toISOString(),
@@ -79,7 +90,7 @@ export default function Guide() {
   const { me, saveDraft, submitNeed, shareDraft, db } = store;
   const nav = useNavigate();
   const [params] = useSearchParams();
-  const existing = id ? store.need(id) : undefined;
+  const existing = id ? (store.need(id) ?? store.deviceDrafts.find((d) => d.id === id)) : undefined;
   // Utan adress till ett visst utkast fortsätter guiden där personen slutade, om hen inte bett om ett nytt.
   const resumed = !id && params.get('ny') !== '1'
     ? (me ? db.needs.filter((n) => n.status === 'utkast' && n.authorId === me.id) : store.deviceDrafts).slice().sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0]
@@ -89,13 +100,18 @@ export default function Guide() {
   const [draft, setDraft] = useState<Need>(() => existing ?? resumed ?? (fromScenario
     ? { ...newDraft(me?.id ?? 'enhet'), origin: { scenarioId: fromScenario.id }, answers: { vem: { text: fromScenario.affected, unknown: false }, idag: { text: fromScenario.consequence, unknown: false } } }
     : newDraft(me?.id ?? 'enhet')));
-  const [step, setStep] = useState(() => {
+  const [step, setStep0] = useState(() => {
     const d = existing ?? resumed;
     if (!d) return 0;
+    // Där personen var senast, om det finns sparat. Annars första obesvarade frågan, eller utkastet om allt är besvarat.
+    const saved = readStep(d.id);
+    if (saved !== undefined) return Math.min(saved, QUESTIONS.length);
     const i = QUESTIONS.findIndex((q) => !d.answers[q.id]?.text.trim() && !d.answers[q.id]?.unknown);
-    return existing || i < 0 ? QUESTIONS.length : i;
+    return i < 0 ? QUESTIONS.length : i;
   });
-  const [showResumed, setShowResumed] = useState(!!resumed);
+  const setStep = (n: number) => { setStep0(n); writeStep(draft.id, n); window.scrollTo(0, 0); };
+  const [confirming, setConfirming] = useState(false);
+  const [showResumed, setShowResumed] = useState(!!resumed || (!!existing && existing.status === 'utkast' && readStep(existing.id) !== undefined));
   const [submitted, setSubmitted] = useState<Need | null>(null);
   const [shareWith, setShareWith] = useState('');
   const first = useRef(true);
@@ -105,7 +121,12 @@ export default function Guide() {
     if (first.current) { first.current = false; return; }
     if (submitted) return;
     const hasText = Object.values(draft.answers).some((a) => a.text.trim() || a.unknown);
-    if (hasText) saveDraft({ ...draft, title: draft.title || suggestTitle(draft.answers) });
+    if (hasText) {
+      saveDraft({ ...draft, title: draft.title || suggestTitle(draft.answers) });
+      writeStep(draft.id, step);
+      // Adressen pekar på utkastet, så att en omladdning öppnar samma utkast på samma ställe.
+      if (!id && !window.location.hash.includes(draft.id)) window.history.replaceState(window.history.state, '', `#/guide/${draft.id}`);
+    }
   }, [draft]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const q = QUESTIONS[Math.min(step, QUESTIONS.length - 1)];
@@ -223,10 +244,12 @@ export default function Guide() {
         {me ? (
           <>
             {Object.values(draft.answers).some((a) => looksLikePersonalId(a.text)) && <p className="small card card-tight card-wait" role="alert">Utkastet ser ut att innehålla ett personnummer. Ta bort det innan du skickar. Ett inskickat behov kan bli en allmän handling.</p>}
-            <button className="btn btn-primary btn-block" disabled={Object.values(draft.answers).some((a) => looksLikePersonalId(a.text))} onClick={() => {
-              const s = submitNeed({ ...draft, title });
-              if (s) setSubmitted(s);
-            }}>Be om besked från stödet</button>
+            {!confirming ? (
+              <button className="btn btn-primary btn-block" disabled={Object.values(draft.answers).some((a) => looksLikePersonalId(a.text))} onClick={() => { setConfirming(true); window.setTimeout(() => document.getElementById('kontroll')?.focus(), 50); }}>Be om besked från stödet</button>
+            ) : (
+              <SubmitCheck draft={draft} title={title} onCancel={() => setConfirming(false)} onTheme={(t) => setDraft((d) => ({ ...d, theme: t }))}
+                onSend={() => { const s = submitNeed({ ...draft, title }); if (s) setSubmitted(s); }} />
+            )}
           </>
         ) : (
           <div className="card card-tight card-wait">
@@ -249,5 +272,38 @@ export default function Guide() {
         <button className="btn btn-ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setStep(0)}>Gå igenom frågorna igen</button>
       </section>
     </div>
+  );
+}
+
+/** Sista kontrollen före inskick: vem som får behovet, vad som skickas och vad som händer sedan. */
+function SubmitCheck({ draft, title, onCancel, onSend, onTheme }: { draft: Need; title: string; onCancel: () => void; onSend: () => void; onTheme: (t: string) => void }) {
+  const { db, me } = useStore();
+  const coords = db.people.filter((p) => p.isCoordinator && p.supportActorId === 'innovation').slice(0, 4);
+  const due = formatDate(beskedDue({ ...draft, submittedAt: new Date().toISOString() }), true);
+  const unknown = QUESTIONS.filter((q) => draft.answers[q.id]?.unknown).length;
+  const empty = QUESTIONS.filter((q) => !draft.answers[q.id]?.unknown && !draft.answers[q.id]?.text.trim()).length;
+  const guess = suggestTheme(draft)[0];
+  return (
+    <section id="kontroll" tabIndex={-1} className="card card-accent stack" aria-labelledby="kontroll-h">
+      <h2 id="kontroll-h" className="h2">Kontrollera innan du skickar</h2>
+      <dl className="check-list">
+        <div><dt>Det skickas till</dt><dd>Mottagningen på Region Uppsala Innovation{coords.length ? `: ${coords.map((p) => p.name).join(', ')}` : ''}. En av dem håller i ditt besked.</dd></div>
+        <div><dt>Rubrik</dt><dd>{title || 'Ingen rubrik ännu'}</dd></div>
+        <div><dt>Förvaltning</dt><dd>{draft.unit || me?.unit || 'Inte vald'}</dd></div>
+        <div><dt>Tema</dt><dd>{draft.theme ? draft.theme : (
+          <span className="stack" style={{ gap: 6 }}>
+            <span className="small">Inget tema valt.{guess ? ` Verktyget gissar ${guess.theme.toLowerCase()}${guess.sure ? '' : ', men är osäkert'}.` : ''} Välj det som passar:</span>
+            <span className="row" style={{ gap: 6 }}>{THEME_OPTIONS.map((t) => <button key={t} className="btn btn-small" onClick={() => onTheme(t)}>{t}</button>)}</span>
+          </span>
+        )}</dd></div>
+        <div><dt>Innehåll</dt><dd>{QUESTIONS.length - unknown - empty} av {QUESTIONS.length} frågor besvarade{unknown ? `, ${unknown} med ”det vet vi inte ännu”` : ''}{empty ? `, ${empty} tomma` : ''}. Det går bra, mottagningen hjälper er med det som är öppet.</dd></div>
+        <div><dt>Sedan</dt><dd>Du får ett besked senast <b>{due}</b> med en namngiven mottagare och vem som äger nästa steg. Tills dess äger du behovet och kan ändra det. Behovet diarieförs och kan bli en allmän handling, så det får inte innehålla patient- eller personuppgifter.</dd></div>
+      </dl>
+      <div className="row">
+        <button className="btn btn-primary" disabled={!draft.theme} onClick={onSend}>Skicka till mottagningen</button>
+        <button className="btn" onClick={onCancel}>Jag vill ändra något först</button>
+      </div>
+      {!draft.theme && <p className="xs muted">Välj ett tema för att skicka. Välj Övrigt om inget passar.</p>}
+    </section>
   );
 }

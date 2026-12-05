@@ -35,7 +35,7 @@ export default function About() {
       <section id="ai" className="card stack" style={{ scrollMarginTop: 20 }}>
         <span className="eyebrow"><Icon name="ai" size={16} /> AI i verktyget</span>
         <h2 className="h2">Så kan AI hjälpa, och var gränsen går</h2>
-        <p className="small">Tema, förvaltning och liknande behov räknas fram med regler i webbläsaren. Knapparna märkta med AI använder <b>Claude</b> när demonstrationen körs i Claude, och annars samma regler. Text som ser ut att innehålla personnummer skickas aldrig. I drift kan samma ställen använda en språkmodell som regionen godkänt enligt Policy för digitalisering och AI.</p>
+        <p className="small">Tema, förvaltning och liknande behov räknas fram med regler i webbläsaren. Knapparna märkta med AI är <b>inbyggda i plattformen</b>. Ingen behöver logga in på någon AI-tjänst eller ha ett eget konto. I demonstrationen svarar plattformens egna regler, som körs i webbläsaren och aldrig skickar text någonstans. I drift kan samma knappar använda en språkmodell som regionen godkänt enligt Policy för digitalisering och AI, via plattformens egen server. Text som ser ut att innehålla personnummer skickas aldrig.</p>
         <div className="grid">
           {[
             ['pen', 'Beskriva behovet', 'Förslag på tema och förvaltning. Varning när ett behov beskrivs som en lösning, och när texten ser ut att innehålla personnummer.'],

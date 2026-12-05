@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
 import { answerExercise, INTERVALS, learningPaths, nextStep, pickExercise } from '../domain/learning';
 import { lensFor } from '../domain/adapt';
-import { allActions, type Action } from '../domain/actions';
+import { actionHref, allActions, type Action } from '../domain/actions';
 import { badgesOf } from '../domain/engagement';
 import { METHODS, methodById } from '../content/methods';
 import { formatDate } from '../domain/util';
@@ -35,7 +35,7 @@ export default function Learning() {
               <p className="eyebrow">Ditt nästa steg i arbetet · {work.kind}</p>
               <h2 id="nasta" className="h2" style={{ fontSize: 22, color: '#fff' }}>{work.title}</h2>
               <p className="small" style={{ color: '#D5DEE8' }}>{work.needTitle}. {TOPIC_PATH[work.topic ?? ''] ? `Det bygger erfarenhet i ”${TOPIC_PATH[work.topic ?? '']}”.` : 'Lärresan nedan visar vad du har gjort hittills.'}</p>
-              <Link to={work.href ?? `/behov/${work.needId}?till=${work.anchor}`} className="btn" style={{ alignSelf: 'flex-start' }}>Gör det nu</Link>
+              <Link to={actionHref(work)} className="btn" style={{ alignSelf: 'flex-start' }}>Gör det nu</Link>
             </section>
           ) : next && (
             <section className="card card-dark stack" aria-labelledby="nasta">
@@ -121,6 +121,8 @@ export function Exercise({ compact, topic }: { compact?: boolean; topic?: Action
     return pickExercise(fromWork, prefs) ?? pickExercise(forRole, prefs);
   });
   const [chosen, setChosen] = useState<number | null>(null);
+  const [tries, setTries] = useState(0);
+  const [own, setOwn] = useState('');
   const m = picked ? methodById(picked) : undefined;
   if (!me) return null;
   if (!prefs.exercises) return compact ? null : <section className="card card-tight stack"><p className="eyebrow">Dagens övning</p><p className="small">Övningarna är avstängda. Du kan slå på dem i <Link to="/profil">din profil</Link>.</p></section>;
@@ -144,7 +146,7 @@ export function Exercise({ compact, topic }: { compact?: boolean; topic?: Action
       <div className="stack" style={{ gap: 8 }}>
         {m.quiz.options.map((o, i) => (
           <button key={i} className={`btn quiz-opt ${answered && i === m.quiz.correct ? 'quiz-right' : ''} ${answered && i === chosen && !right ? 'quiz-wrong' : ''}`} disabled={answered}
-            onClick={() => { setChosen(i); setPrefs({ practice: answerExercise(prefs, m.id, i === m.quiz.correct) }); }}>
+            onClick={() => { setChosen(i); if (tries === 0) setPrefs({ practice: answerExercise(prefs, m.id, i === m.quiz.correct) }); }}>
             {o}
           </button>
         ))}
@@ -153,10 +155,36 @@ export function Exercise({ compact, topic }: { compact?: boolean; topic?: Action
         <div className="stack" style={{ gap: 6 }} aria-live="polite">
           <p className="small" style={{ fontWeight: 600 }}>{right ? 'Rätt.' : 'Inte riktigt.'}</p>
           <p className="small">{m.quiz.explain}</p>
-          <p className="xs muted">{right ? `Frågan kommer tillbaka om ${INTERVALS[Math.min(box + 1, INTERVALS.length - 1)]} dagar.` : 'Frågan kommer tillbaka i morgon.'} <Link to={`/metod/${m.id}`}>Metodkortet</Link></p>
+          <p className="xs muted">{tries > 0 ? 'Bara första svaret räknas för repetitionen.' : right ? `Frågan kommer tillbaka om ${INTERVALS[Math.min(box + 1, INTERVALS.length - 1)]} dagar.` : 'Frågan kommer tillbaka i morgon.'} <Link to={`/metod/${m.id}`}>Metodkortet</Link></p>
+          {!right && <button className="btn btn-small" style={{ alignSelf: 'flex-start' }} onClick={() => { setChosen(null); setTries(tries + 1); }}>Försök igen</button>}
+        </div>
+      )}
+      {answered && right && PRACTICE[m.id] && (
+        <div className="stack" style={{ gap: 6, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+          <label htmlFor="egen-ovning" className="small" style={{ fontWeight: 600 }}>{PRACTICE[m.id].prompt}</label>
+          <textarea id="egen-ovning" rows={2} value={own} onChange={(e) => setOwn(e.target.value)} placeholder={PRACTICE[m.id].placeholder} />
+          {own.trim().length > 8 && <ul className="small" style={{ margin: 0, paddingLeft: 18 }} aria-live="polite">{PRACTICE[m.id].check(own).map((x) => <li key={x}>{x}</li>)}</ul>}
+          <p className="xs muted">Det du skriver sparas inte. Använd det i nästa samtal.</p>
         </div>
       )}
       {!compact && <details className="xs muted"><summary>Varför övningar?</summary><p style={{ marginTop: 6 }}>Att plocka fram kunskap ur minnet befäster den bättre än att läsa om (Roediger och Karpicke 2006). Repetition med ökande mellanrum gör att den sitter längre (Cepeda m.fl. 2006).</p></details>}
     </section>
   );
 }
+
+/** Öva själv efter frågan: skriv något du kan använda direkt, och få en enkel återkoppling. */
+const interviewCheck = (t: string): string[] => {
+  const x = t.trim().toLowerCase();
+  const out: string[] = [];
+  if (/^(tycker|tror|skulle|är|vill|kan|har|finns|brukar)\b/.test(x)) out.push('Frågan kan besvaras med ja eller nej. Börja med vad, hur eller berätta, så får du en händelse i stället.');
+  if (/\b(senast|senaste gången|förra gången|berätta om)\b/.test(x)) out.push('Bra: frågan pekar på en konkret händelse. Det ger svar om vad som faktiskt hände.');
+  else out.push('Pröva att fråga om senaste gången det hände. Då berättar personen vad som hände i stället för vad hen brukar tycka.');
+  if (/\b(app|system|lösning|bättre om)\b/.test(x)) out.push('Frågan leder mot en lösning. Fråga om problemet först.');
+  if (x.split(/\s+/).length > 25) out.push('Frågan är lång. En kort fråga är lättare att svara på.');
+  return out;
+};
+const PRACTICE: Record<string, { prompt: string; placeholder: string; check: (t: string) => string[] }> = {
+  intervju: { prompt: 'Skriv en egen intervjufråga till nästa samtal', placeholder: 'Till exempel: Berätta om senaste gången du …', check: interviewCheck },
+  observation: { prompt: 'Skriv en fråga du vill ställa efter att du har observerat', placeholder: 'Till exempel: Vad hände precis innan du …', check: interviewCheck },
+  anvandarresa: { prompt: 'Skriv en fråga om ett steg i resan', placeholder: 'Till exempel: Hur gjorde du förra gången när …', check: interviewCheck },
+};

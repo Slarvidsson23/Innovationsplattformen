@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
-import { allActions } from '../domain/actions';
+import { actionHref, allActions } from '../domain/actions';
 import { Icon } from './ui';
 
 interface PageTip { key: string; match: (p: string) => boolean; tip: string; links: { to: string; label: string }[] }
@@ -50,7 +50,7 @@ export function Coach() {
           {next.length > 0 && (
             <div className="stack" style={{ gap: 6 }}>
               <p className="xs muted" style={{ fontWeight: 700 }}>Väntar på dig</p>
-              {next.map((a) => <Link key={a.key} to={a.href ?? `/behov/${a.needId}?till=${a.anchor}`} className="coach-link" onClick={close}><span className="xs" style={{ color: 'var(--action-ink)', fontWeight: 700 }}>{a.kind}</span><span className="small">{a.title}</span></Link>)}
+              {next.map((a) => <Link key={a.key} to={actionHref(a)} className="coach-link" onClick={close}><span className="xs" style={{ color: 'var(--action-ink)', fontWeight: 700 }}>{a.kind}</span><span className="small">{a.title}</span></Link>)}
             </div>
           )}
           {page && (

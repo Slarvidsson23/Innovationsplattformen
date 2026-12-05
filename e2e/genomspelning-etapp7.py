@@ -15,6 +15,9 @@ with sync_playwright() as pw:
     for t in ['Patienter som ringer om provsvar','De ringer flera gånger','Många samtal','Inget','Färre samtal','Var börjar vi?']:
         p.fill('textarea', t); p.click('button:has-text("Nästa fråga"), button:has-text("Visa mitt utkast")'); p.wait_for_timeout(120)
     p.click('button:has-text("Be om besked från stödet")'); p.wait_for_timeout(300)
+    k=p.locator('#kontroll')
+    if k.locator('button:has-text("Övrigt")').count(): k.locator('button:has-text("Övrigt")').click()
+    p.click('button:has-text("Skicka till mottagningen")'); p.wait_for_timeout(300)
     dnr=p.locator('dt:has-text("Diarienummer") + dd').inner_text(); assert dnr.startswith('IP'), dnr
     expect(p.locator('text=kan bli en allmän handling')).to_be_visible(); print('1 diarienummer', dnr)
 

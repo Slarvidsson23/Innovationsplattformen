@@ -105,7 +105,7 @@ function TestCard({ need: n, t, index, onPlanNext }: { need: Need; t: Test; inde
   const cur = STEPS.findIndex((s) => s.id === t.status);
   const shift = shiftDetected(t);
   return (
-    <article className={`card card-tight stack test-card ${t.previousTestId && t.status !== 'beslutat' ? 'card-accent' : ''}`} aria-label={`Test ${index}`}>
+    <article id={`test-${t.id}`} tabIndex={-1} className={`card card-tight stack test-card ${t.previousTestId && t.status !== 'beslutat' ? 'card-accent' : ''}`} aria-label={`Test ${index}`}>
       {t.previousTestId && t.status !== 'beslutat' && <p className="eyebrow" style={{ color: 'var(--action-ink)' }}>Det beslutade nästa testet</p>}
       <div className="row between"><h3 className="h2" style={{ fontSize: 18 }}>Test {index}: {t.change}</h3><span className="xs muted">Leds av {person(t.ownerId)?.name}</span></div>
       <ol className="loop" aria-label="Testslingan">

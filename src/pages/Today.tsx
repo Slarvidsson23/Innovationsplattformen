@@ -9,12 +9,13 @@ import { TodayNav } from '../components/SubNav';
 import { LENS_LABEL, answerSuggestion, lensFor, pendingSuggestions } from '../domain/adapt';
 import { networkGoal } from '../domain/engagement';
 import { learningPaths, nextStep } from '../domain/learning';
-import { allActions, type Action } from '../domain/actions';
+import { actionHref, allActions, orderActions, type Action } from '../domain/actions';
 import { signals, STAGES, stageOf } from '../domain/insights';
 import { risksFor } from '../domain/risks';
 import { Exercise } from './Learning';
 import type { RoleLens } from '../domain/types';
 import { canSeeOverview } from '../domain/org';
+import { canDecideObstacle, obstacleForvaltning } from '../domain/coordination';
 import { Tag, MedalSvg } from '../components/kit';
 import { TIER_LABEL, medalsFor, unseen } from '../domain/achievements';
 
@@ -46,19 +47,10 @@ export default function Today() {
 
   const lens = lensFor(db, me.id, prefs);
   const actions = allActions(db, me.id);
-  const order: Record<RoleLens, Action['tone'][]> = {
-    chef: ['progress', 'action', 'wait'], samordnare: ['wait', 'action', 'progress'], specialist: ['action', 'wait', 'progress'],
-    ledare: ['action', 'progress', 'wait'], medarbetare: ['action', 'progress', 'wait'],
-  };
-  // Gör först väljs efter roll och brådska. Resten sorteras på datum, det som saknar datum sist (spec 7).
-  const rank = (a: Action) => order[lens].indexOf(a.tone) - (a.urgent ? 10 : 0);
-  const byDate = (a: Action, b: Action) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || rank(a) - rank(b);
-  const waiting = actions.filter((a) => a.group === 'svar').sort(byDate);
-  const mine = actions.filter((a) => a.group === 'atagande').sort(byDate);
-  const first = [...waiting, ...mine].sort((a, b) => rank(a) - rank(b) || byDate(a, b) || (a.group === 'svar' ? -1 : 1))[0];
+  const { waiting, mine, first } = orderActions(actions, lens);
   const rest = waiting.filter((a) => a !== first);
   const mineRest = mine.filter((a) => a !== first);
-  const href = (a: Action) => a.href ?? `/behov/${a.needId}?till=${a.anchor}`;
+  const href = actionHref;
   const myNeeds = db.needs.filter((n) => { const a = accessTo(n, me.id); return a.kind === 'deltagare' || a.kind === 'forfattare'; });
   // Automatiska påminnelser samlas på en rad, så att de inte tränger undan det andra har gjort.
   const mineEv = db.events.filter((e) => e.notify.includes(me.id));
@@ -68,6 +60,8 @@ export default function Today() {
   const tone = { action: 'chip-action', progress: 'chip-progress', wait: 'chip-wait' } as const;
 
   const total = waiting.length + mine.length;
+  // Förvaltningsledning och politik börjar i det som kräver ställningstagande, inte i en tom lista.
+  const leadership = ['direktor', 'politiker', 'politiskt_stod'].includes(me.level ?? '');
   return (
     <div className="page stack-lg">
       <TodayNav />
@@ -87,18 +81,23 @@ export default function Today() {
                 <span className="eyebrow" style={{ color: '#A9C4E6' }}>Gör först · {first.kind}</span>
                 <span className="first-title">{first.title}</span>
                 <span className="small" style={{ color: '#D5DEE8' }}>{first.meta}</span>
+                {first.detail && <span className="small" style={{ color: '#fff' }}>{first.detail}</span>}
+                {first.unlocks && <span className="small first-why"><b>Därför först:</b> {first.unlocks}</span>}
                 <span className="btn" style={{ alignSelf: 'flex-start', marginTop: 6 }}>Gå dit och gör det <Icon name="arrow" size={18} /></span>
               </Link>
             </section>
-          ) : <Empty>Inget väntar på dig. <Link to="/larande">Se din lärresa</Link></Empty>}
+          ) : !leadership && <Empty>Inget väntar på dig. <Link to="/larande">Se din lärresa</Link></Empty>}
+
+          {leadership && <LeadershipPanel />}
 
           {rest.length > 0 && (
-            <Section title="Behöver ditt svar">
+            <Section title={lens === 'chef' ? 'Det här behöver du avgöra' : 'Behöver ditt svar'}>
               {rest.map((w) => (
                 <Link key={w.key} to={href(w)} className="card card-tight card-link">
                   <div className="row"><span className={`chip ${tone[w.tone]}`}>{w.kind}</span></div>
                   <p style={{ fontWeight: 600, fontSize: 17, marginTop: 8 }}>{w.title}</p>
                   <p className="small muted" style={{ marginTop: 4 }}>{w.meta}</p>
+                  {w.waitsFor && <p className="xs" style={{ marginTop: 4, color: 'var(--wait-ink)' }}><b>Gör efter:</b> {w.waitsFor}</p>}
                 </Link>
               ))}
             </Section>
@@ -107,7 +106,7 @@ export default function Today() {
           <Section title="Dina åtaganden">
             {mineRest.length === 0 ? <Empty>{mine.length ? 'Det enda åtagandet ligger överst.' : 'Du har inga öppna åtaganden.'}</Empty> : mineRest.map((a) => (
               <Link key={a.key} to={href(a)} className="card card-tight card-link row between">
-                <div><p className="xs" style={{ fontWeight: 600, color: 'var(--action-ink)' }}>{a.kind}</p><p style={{ fontWeight: 600 }}>{a.title}</p><p className="small muted">{a.meta}</p></div>
+                <div><p className="xs" style={{ fontWeight: 600, color: 'var(--action-ink)' }}>{a.kind}</p><p style={{ fontWeight: 600 }}>{a.title}</p>{a.detail && <p className="small">{a.detail}</p>}<p className="small muted">{a.meta}</p></div>
               </Link>
             ))}
           </Section>
@@ -237,9 +236,11 @@ function LensWidget({ lens }: { lens: RoleLens }) {
   }
   if (lens === 'chef') {
     const mine = db.needs.filter((n) => n.participants.some((p) => p.personId === me.id && p.role === 'helhetsagare') && n.status !== 'avslutad');
+    if (!mine.length) return null;
     return (
       <section className="card card-tight stack" aria-label="Dina behov">
-        <p className="eyebrow">Dina behov, var i arbetet</p>
+        <p className="eyebrow">Det här pågår i ditt team</p>
+        <p className="xs muted" style={{ marginTop: -4 }}>Inget här väntar på ditt beslut. Det som gör det står till vänster.</p>
         {mine.map((n) => {
           const i = STAGES.findIndex((s) => s.id === stageOf(n));
           const offPath = i >= 5;
@@ -248,6 +249,7 @@ function LensWidget({ lens }: { lens: RoleLens }) {
               <span className="small" style={{ fontWeight: 600 }}>{n.title}</span>
               {!offPath && <span className="dots" role="img" aria-label={`${STAGES[i].label}, steg ${i + 1} av 5`}>{STAGES.slice(0, 5).map((s, j) => <span key={s.id} className={j <= i ? 'on' : ''} />)}</span>}
               <span className="xs muted">{STAGES[i].label}{risksFor(n).length ? ' · något behöver besked' : ''}</span>
+              {n.assignment?.capabilityStatus && (() => { const xs = Object.values(n.assignment!.capabilityStatus!); const self = xs.filter((x) => x.state === 'sjalva').length; return <span className="xs">Klarar själva: {self} av {xs.length} förmågor</span>; })()}
             </Link>
           );
         })}
@@ -277,6 +279,57 @@ function LensWidget({ lens }: { lens: RoleLens }) {
       <p style={{ fontWeight: 600 }}>{next.step.text}</p>
       <p className="small muted">{next.step.how}</p>
       <Link to="/larande" className="small">Hela lärresan</Link>
+    </section>
+  );
+}
+
+/** Startsidan för förvaltningsledning och politik: det som kräver ett ställningstagande, återkommande hinder och vad verksamheterna har lärt sig. */
+function LeadershipPanel() {
+  const { db, me, person } = useStore();
+  if (!me) return null;
+  const political = me.level === 'politiker' || me.level === 'politiskt_stod';
+  const open = (db.obstacles ?? []).filter((o) => o.status !== 'lost' && !o.decision);
+  const mineToDecide = open.filter((o) => canDecideObstacle(db, o, me.id));
+  const atMyLevel = political ? open.filter((o) => o.level === 'regionledning') : open.filter((o) => !canDecideObstacle(db, o, me.id) && (o.forvaltningId ?? obstacleForvaltning(db, o)) === me.forvaltningId);
+  const challenges = (db.challenges ?? []).filter((c) => c.by === me.id);
+  const learned = db.needs.flatMap((n) => n.decisions.filter((d) => d.saw && d.changed).map((d) => ({ n, d }))).sort((a, b) => b.d.at.localeCompare(a.d.at)).slice(0, 3);
+  return (
+    <section className="stack" aria-labelledby="ledning-h">
+      <div>
+        <h2 id="ledning-h" className="h2">{political ? 'Det som kan behöva ett politiskt ställningstagande' : 'Det som kräver ditt ställningstagande'}</h2>
+        <p className="small muted">Från <Link to="/oversikt">Översikt</Link>. Enskilda behov sköts i verksamheterna. Här ser du det som går över flera.</p>
+      </div>
+      <div className="grid">
+        <Link to="/oversikt/hinder" className="card card-link stack" style={{ gap: 6 }}>
+          <span className="eyebrow">{political ? 'Hinder på regionnivå' : 'Hinder du beslutar om'}</span>
+          <b style={{ fontSize: 28 }}>{political ? atMyLevel.length : mineToDecide.length}</b>
+          <span className="small">{political ? 'Hinder som regionledningen beslutar om. Du kan följa dem och begära komplettering.' : mineToDecide.length ? 'Du har mandat att besluta om dem.' : 'Inga hinder väntar på ditt beslut.'}</span>
+        </Link>
+        {!political && (
+          <Link to="/oversikt/hinder" className="card card-link stack" style={{ gap: 6 }}>
+            <span className="eyebrow">Hinder i din förvaltning</span>
+            <b style={{ fontSize: 28 }}>{atMyLevel.length}</b>
+            <span className="small">Som andra beslutar om men som berör era verksamheter.</span>
+          </Link>
+        )}
+        <Link to="/framsyn" className="card card-link stack" style={{ gap: 6 }}>
+          <span className="eyebrow">Dina utmaningsfrågor</span>
+          <b style={{ fontSize: 28 }}>{challenges.length}</b>
+          <span className="small">{challenges.length ? 'Se vad verksamheterna har svarat och prövat.' : 'Ställ en fråga som verksamheterna kan pröva idéer mot.'}</span>
+        </Link>
+      </div>
+      {learned.length > 0 && (
+        <section className="card stack" aria-labelledby="lart-h">
+          <h3 id="lart-h" className="eyebrow">Det verksamheterna har lärt sig nyligen</h3>
+          {learned.map(({ n, d }) => (
+            <div key={d.id} className="stack" style={{ gap: 2 }}>
+              <span className="small"><b>{n.unit}:</b> {d.saw}</span>
+              <span className="xs muted">Det ändrade de: {d.changed} · {person(d.by)?.name}</span>
+            </div>
+          ))}
+          <Link to="/fall" className="small">Alla fall och lärdomar</Link>
+        </section>
+      )}
     </section>
   );
 }

@@ -50,7 +50,7 @@ with sync_playwright() as pw:
     p.click('#sammanfattning summary:has-text("Vad utforskningen tillförde")'); expect(p.locator('#sammanfattning .diff-new')).to_contain_text('vem de ska ringa'); shot(p,'03-utforska')
     p.click('role=tab[name="Helheten"]'); p.wait_for_timeout(300)
     if not p.locator('#overlamningar[open]').count(): p.click('#overlamningar > summary')
-    p.click('button:has-text("+ Lämna över en fråga")'); p.select_option('#ov-till', 'maria'); p.fill('#ov-q', 'Får vi skicka ombokningslänken med sms?'); p.fill('#ov-w', 'Ja eller nej')
+    p.click('button:has-text("+ Lämna över en fråga")'); p.select_option('#ov-till', 'maria'); p.fill('#ov-q', 'Får vi skicka ombokningslänken med sms?'); p.fill('#ov-w', 'Ja eller nej'); p.fill('#ov-a', 'Om vi testar sms med länk eller ringer upp')
     expect(p.locator('label.check:has-text("Skicka med de fyra fälten") input')).to_be_checked(); p.click('button:text-is("Lämna över")'); p.wait_for_timeout(300)
     login(p,'maria'); p.goto(B+'/behov/behov-kallelser'); p.wait_for_timeout(400)
     expect(p.locator('text=Bakgrund från teamet')).to_be_visible(); expect(p.locator('text=vem de ska ringa')).to_be_visible()

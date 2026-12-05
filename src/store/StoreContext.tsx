@@ -3,15 +3,15 @@ import type { AppEvent, BeskedType, Commitment, Database, DecisionNote, Gallring
 import { applyHandoverAction, createHandover, type HandoverAction } from '../domain/handover';
 import { confirmClosure, decideMoreSupport, proposeClosure, requestMoreSupport } from '../domain/closure';
 import { beskedDef } from '../domain/besked';
-import { coordinatorId, ownerId, roleOf } from '../domain/access';
+import { coordinatorId, ownerId, roleOf, withWorkers } from '../domain/access';
 import { DomainError, addDays, todayISO, uid } from '../domain/util';
 import { LocalRepository, type Repository } from './repository';
 import { chooseChallenge, completeChallenge, milestonesOf, thank } from '../domain/engagement';
 import { ackBesked, addPoint, afterClosure, createTest, decideTest, finishTest, implementationBlockers, setCapability, startImplementation, startTest } from '../domain/stage2';
 import type { Assessment, CapabilityState, Obstacle, TestDecision, TestPoint } from '../domain/types';
-import { addAssessment, createObstacle } from '../domain/coordination';
+import { addAssessment, canDecideObstacle, createObstacle, obstacleDecider, obstacleForvaltning } from '../domain/coordination';
 import { DEFAULT_PREFS } from './seed';
-import { withOrg, type OrgChoice } from '../domain/org';
+import { isLedning, withOrg, type OrgChoice } from '../domain/org';
 import { suggestTheme } from '../domain/ai';
 import { diaryHooks } from '../domain/diarium';
 import { approveCase, requestReview, returnCase } from '../domain/verification';
@@ -43,7 +43,7 @@ interface Store {
   shareDraft: (needId: string, personId: string) => void;
   submitNeed: (draft: Need) => Need | undefined;
   giveBesked: (needId: string, type: BeskedType, reason: string, nextStep: string, iTakeNextStep?: boolean, pause?: { ownerId: string; condition: string; until: string }) => void;
-  sendHandover: (needId: string, toId: string, question: string, wantedAnswer: string, due: string, withSummary?: boolean) => void;
+  sendHandover: (needId: string, toId: string, question: string, wantedAnswer: string, due: string, withSummary?: boolean, extra?: { affects?: string; basis?: string }) => void;
   /** De fem frågorna före första test. */
   prepareTest: (needId: string, answers: Partial<Record<PrepQuestionId, string>>, deciderId: string) => void;
   /** Överlämningens fyra fält. */
@@ -65,15 +65,15 @@ interface Store {
   logDisclosure: (needId: string, note: string) => void;
   handoverAction: (needId: string, handoverId: string, action: HandoverAction) => void;
   ownerChoose: (needId: string, handoverId: string, choice: Omit<OwnerChoice, 'at'>) => void;
-  proposeCommitment: (needId: string, c: { what: string; proposedOwnerId?: string; due?: string; prepares?: string }) => void;
+  proposeCommitment: (needId: string, c: { what: string; proposedOwnerId?: string; due?: string; prepares?: string; detail?: string }) => void;
   commitmentAction: (needId: string, cid: string, action: 'bekrafta' | 'pagar' | 'klart' | 'avbrutet' | 'datum' | 'foresla', value?: string) => void;
   askColleague: (toId: string, about: string, text: string) => void;
   thank: (needId: string, toId: string, forWhat: string) => void;
   assess: (needId: string, a: Omit<Assessment, 'id' | 'by' | 'at'>) => void;
   setBackup: (needId: string, personId: string) => void;
   explore: (needId: string, a: { type: 'omprova'; seen: string; alternative: string; wouldChange: string } | { type: 'motexempel'; text: string } | { type: 'be_om_motexempel' }) => void;
-  obstacle: (a: { type: 'skapa'; description: string; owningFunction: string; level: Obstacle['level']; needIds: string[] } | { type: 'koppla'; id: string; needId: string } | { type: 'status'; id: string; status: Obstacle['status']; ownerId?: string } | { type: 'besluta'; id: string; text: string }) => void;
-  externalSignal: (a: { type: 'skapa'; seen: string; source: string; decision: string; trigger: string; linkedNeedId?: string; linkedQuestion?: string; affected?: string; uncertain?: string; against?: string; challengeId?: string } | { type: 'stod'; id: string }) => boolean | void;
+  obstacle: (a: { type: 'skapa'; description: string; owningFunction: string; level: Obstacle['level']; needIds: string[] } | { type: 'koppla'; id: string; needId: string } | { type: 'status'; id: string; status: Obstacle['status']; ownerId?: string } | { type: 'besluta'; id: string; text: string } | { type: 'komplettering'; id: string; text: string } | { type: 'skicka'; id: string; text: string }) => void;
+  externalSignal: (a: { type: 'skapa'; seen: string; source: string; decision: string; trigger: string; linkedNeedId?: string; linkedQuestion?: string; affected?: string; uncertain?: string; against?: string; challengeId?: string } | { type: 'stod'; id: string } | { type: 'aterkoppla'; id: string; text: string }) => boolean | void;
   watchTheme: (theme: string, on: boolean) => void;
   challenge: (needId: string, a: { type: 'valj'; text: string } | { type: 'klar'; id: string }) => void;
   answerColleague: (qid: string, answer: string) => void;
@@ -160,7 +160,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
           const res0 = fn(n);
           // Diariet: inskick, besked, avslut och verifierade fall registreras som handlingar.
           const reg = diaryHooks(cur, n, res0.need, meId ?? 'okand');
-          const res = { ...res0, need: reg.need };
+          const res = { ...res0, need: withWorkers(reg.need) };
           const events = res.event
             ? [...cur.events, { id: uid('h'), at: new Date().toISOString(), actorId: meId ?? 'okand', needId, read: [], ...res.event }]
             : cur.events;
@@ -243,7 +243,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         const coords = db.people.filter((p) => p.isCoordinator).map((p) => p.id);
         const updated: Need = {
           ...draft, authorId: m.id, status: 'inskickat', submittedAt: new Date().toISOString(),
-          unit: draft.unit || m.unit, theme: draft.theme || suggestTheme(draft)[0]?.theme || 'Övrigt',
+          unit: draft.unit || m.unit, theme: draft.theme || suggestTheme(draft).find((x) => x.sure)?.theme || 'Övrigt',
           formulations: draft.formulations.length ? draft.formulations : [{ text: draft.title, at: new Date().toISOString(), by: m.id }],
           participants: draft.participants.length ? draft.participants : [{ personId: m.id, role: 'helhetsagare' }],
         };
@@ -286,13 +286,13 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
           };
         }),
 
-      sendHandover: (needId, toId, question, wantedAnswer, due, withSummary) =>
+      sendHandover: (needId, toId, question, wantedAnswer, due, withSummary, extra) =>
         mutateNeed(needId, (n) => {
           const m = require();
           if (coordinatorId(n) !== m.id) throw new DomainError('Bara stödsamordnaren kan lämna över en fråga.');
           const h0 = createHandover({ fromId: m.id, toId, question, wantedAnswer, due });
           const ctx = withSummary ? latestSummary(n) : undefined;
-          const h = ctx ? { ...h0, context: ctx } : h0;
+          const h = { ...h0, ...(ctx ? { context: ctx } : {}), ...(extra?.affects?.trim() ? { affects: extra.affects.trim() } : {}), ...(extra?.basis?.trim() ? { basis: extra.basis.trim() } : {}) };
           return {
             need: { ...n, handovers: [...n.handovers, h] },
             event: { text: `${m.name} lämnar över en fråga till dig: ”${h.question}”. Svar önskas senast ${due}.`, notify: [toId] },
@@ -345,7 +345,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
           if (!roleOf(n, m.id)) throw new DomainError('Du deltar inte i behovet.');
           if (!c.what.trim()) throw new DomainError('Beskriv åtagandet.');
           const selfOwned = c.proposedOwnerId === m.id;
-          const item: Commitment = { id: uid('c'), what: c.what.trim(), due: c.due, prepares: c.prepares, status: selfOwned ? 'bekraftat' : 'foreslaget', ownerId: selfOwned ? m.id : undefined, proposedOwnerId: selfOwned ? undefined : c.proposedOwnerId };
+          const item: Commitment = { id: uid('c'), what: c.what.trim(), due: c.due, prepares: c.prepares?.trim() || undefined, detail: c.detail?.trim() || undefined, status: selfOwned ? 'bekraftat' : 'foreslaget', ownerId: selfOwned ? m.id : undefined, proposedOwnerId: selfOwned ? undefined : c.proposedOwnerId };
           return {
             need: { ...n, commitments: [...n.commitments, item] },
             event: c.proposedOwnerId && !selfOwned ? { text: `${m.name} föreslår att du tar: ”${item.what}”.`, notify: [c.proposedOwnerId] } : undefined,
@@ -668,9 +668,20 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
               if (!m.isCoordinator && o.ownerId !== m.id) throw new DomainError('Stödteamet eller hindrets ägare uppdaterar status.');
               next = list.map((x) => (x.id === a.id ? { ...x, status: a.status, ownerId: a.ownerId ?? x.ownerId } : x)); msg = 'Status är uppdaterad.';
             }
+            if (a.type === 'komplettering' || a.type === 'skicka') {
+              if (a.text.trim().length < 5) throw new DomainError(a.type === 'komplettering' ? 'Skriv vad som behöver kompletteras.' : 'Skriv en rad om vad beslutet gäller.');
+              const dec = obstacleDecider(db, o);
+              const to = a.type === 'komplettering' ? [o.createdBy, o.ownerId].filter((x): x is string => !!x && x !== m.id) : dec.personIds.filter((x) => x !== m.id);
+              next = list.map((x) => (x.id === a.id ? { ...x, requests: [...(x.requests ?? []), { at: new Date().toISOString(), by: m.id, kind: a.type === 'komplettering' ? 'komplettering' : 'skickad', text: a.text.trim() }] } : x));
+              const ev = { id: uid('h'), at: new Date().toISOString(), actorId: m.id, needId: o.needIds[0] ?? '', read: [], notify: to, text: a.type === 'komplettering' ? `${m.name} ber om komplettering av hindret ”${o.description.slice(0, 60)}”: ${a.text.trim()}` : `${m.name} har skickat hindret ”${o.description.slice(0, 60)}” till dig för beslut: ${a.text.trim()}` };
+              commit({ ...db, obstacles: next, events: to.length ? [...db.events, ev] : db.events });
+              toast(a.type === 'komplettering' ? 'Begäran om komplettering är skickad till den som registrerade hindret.' : `Hindret är skickat till ${dec.label}.`);
+              return;
+            }
             if (a.type === 'besluta') {
+              if (!canDecideObstacle(db, o, m.id)) throw new DomainError(`Beslutet fattas av ${obstacleDecider(db, o).label}.`);
               if (a.text.trim().length < 5) throw new DomainError('Skriv vad som beslutades.');
-              next = list.map((x) => (x.id === a.id ? { ...x, decision: { text: a.text.trim(), at: new Date().toISOString(), by: m.id }, status: x.status === 'nytt' ? 'agt' : x.status } : x)); msg = 'Beslutet är sparat med hindret.';
+              next = list.map((x) => (x.id === a.id ? { ...x, forvaltningId: x.forvaltningId ?? obstacleForvaltning(db, x), decision: { text: a.text.trim(), at: new Date().toISOString(), by: m.id }, status: x.status === 'nytt' ? 'agt' : x.status } : x)); msg = 'Beslutet är sparat med hindret.';
             }
           }
           commit({ ...db, obstacles: next });
@@ -689,7 +700,19 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
           toast('Signalen är delad. Kollegor kan nu se den och ansluta.');
           return true;
         }
-        commit({ ...db, externalSignals: list.map((x) => (x.id === a.id ? { ...x, supporters: x.supporters.includes(m.id) ? x.supporters.filter((y) => y !== m.id) : [...x.supporters, m.id] } : x)) });
+        const sig = list.find((x) => x.id === a.id);
+        if (!sig) return;
+        if (a.type === 'aterkoppla') {
+          if (!m.isCoordinator && !isLedning(m)) { toast('Återkoppling ges av ledningen eller stödteamet.', 'fel'); return false; }
+          if (a.text.trim().length < 5) { toast('Skriv vad signalen ledde till.', 'fel'); return false; }
+          const ev = { id: uid('h'), at: new Date().toISOString(), actorId: m.id, needId: '', href: '/framsyn/signaler', read: [], notify: [sig.by, ...sig.supporters].filter((x) => x !== m.id), text: `${m.name} återkopplar om signalen du delade: ${a.text.trim()}` };
+          commit({ ...db, externalSignals: list.map((x) => (x.id === a.id ? { ...x, feedback: [...(x.feedback ?? []), { at: ev.at, by: m.id, text: a.text.trim() }] } : x)), events: ev.notify.length ? [...db.events, ev] : db.events });
+          toast('Återkopplingen är skickad till den som delade signalen och de som ser samma sak.');
+          return true;
+        }
+        const adding = !sig.supporters.includes(m.id);
+        const ev = adding && sig.by !== m.id ? [{ id: uid('h'), at: new Date().toISOString(), actorId: m.id, needId: '', href: '/framsyn/signaler', read: [], notify: [sig.by], text: `${m.name} ser samma sak som du: ”${sig.seen.slice(0, 70)}”` }] : [];
+        commit({ ...db, externalSignals: list.map((x) => (x.id === a.id ? { ...x, supporters: adding ? [...x.supporters, m.id] : x.supporters.filter((y) => y !== m.id) } : x)), events: [...db.events, ...ev] });
       },
 
       watchTheme: (theme, on) => {

@@ -6,9 +6,8 @@ import { metrics, signals, visibleInOverview, waitingBySupport, weeklySeries, ty
 import { Landscape, MetricTiles, RepToggle, Tabs, WaitBars, WeekBars, useRepresentation } from '../components/viz';
 import { Icon } from '../components/ui';
 import { networkGoal } from '../domain/engagement';
-import { OBSTACLE_STATUS } from '../domain/coordination';
-import { roleOf } from '../domain/access';
-import { canSeeOverview, isLedning } from '../domain/org';
+import { OBSTACLE_STATUS, canDecideObstacle, obstacleDecider } from '../domain/coordination';
+import { canSeeOverview } from '../domain/org';
 import type { Obstacle } from '../domain/types';
 import { formatDate } from '../domain/util';
 import { tests } from '../domain/stage2';
@@ -250,7 +249,7 @@ function Obstacles() {
   const [dec, setDec] = useState<Record<string, string>>({});
   const [link, setLink] = useState<Record<string, string>>({});
   const visible = db.needs.filter((n) => n.status !== 'utkast' && visibleInOverview(n, me));
-  const canDecide = !!me && (me.isCoordinator || isLedning(me) || db.needs.some((n) => roleOf(n, me.id) === 'helhetsagare'));
+  const [req, setReq] = useState<Record<string, { kind: 'komplettering' | 'skicka'; text: string } | undefined>>({});
   const list = db.obstacles ?? [];
   return (
     <section className="stack" aria-labelledby="hinder-h">
@@ -276,7 +275,8 @@ function Obstacles() {
         <article key={o.id} className="card stack">
           <div className="row between"><span className={`chip ${o.status === 'lost' ? 'chip-good' : o.status === 'nytt' ? 'chip-wait' : 'chip-action'}`}>{OBSTACLE_STATUS[o.status]}</span><span className="xs muted">Registrerat av {person(o.createdBy)?.name}, {formatDate(o.at)}</span></div>
           <p style={{ fontWeight: 600 }}>{o.description}</p>
-          <p className="small"><b>Ägs av:</b> {o.owningFunction}{o.ownerId ? `, ${person(o.ownerId)?.name}` : ''} · <b>Beslutas av:</b> {o.level === 'regionledning' ? 'regionledningen' : 'förvaltningen'}</p>
+          <p className="small"><b>Ägs av:</b> {o.owningFunction}{o.ownerId ? `, ${person(o.ownerId)?.name}` : ''} · <b>Beslutas av:</b> {obstacleDecider(db, o).label}{canDecideObstacle(db, o, me?.id) && <span className="chip chip-action" style={{ marginLeft: 6 }}>Du har mandat</span>}</p>
+          {(o.requests ?? []).map((r, i) => <p key={i} className="xs muted">{r.kind === 'skickad' ? 'Skickad för beslut' : 'Komplettering begärd'} av {person(r.by)?.name}, {formatDate(r.at)}: {r.text}</p>)}
           <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{o.needIds.map((id) => { const n = db.needs.find((x) => x.id === id); return n ? <li key={id}>{visibleInOverview(n, me) ? <Link to={`/behov/${id}`}>{n.title}</Link> : `Ett behov i ${n.unit}`}</li> : null; })}</ul>
           {o.decision && <p className="small card card-tight card-good"><b>Beslut:</b> {o.decision.text} <span className="xs muted">· {person(o.decision.by)?.name}, {formatDate(o.decision.at)}</span></p>}
           {me?.isCoordinator && o.status !== 'lost' && (
@@ -290,7 +290,22 @@ function Obstacles() {
               <button className="btn btn-small" disabled={!link[o.id]} onClick={() => obstacle({ type: 'koppla', id: o.id, needId: link[o.id] })}>Koppla</button>
             </div>
           )}
-          {canDecide && !o.decision && o.status !== 'lost' && (
+          {me && !o.decision && o.status !== 'lost' && !canDecideObstacle(db, o, me.id) && (
+            <div className="stack" style={{ gap: 8 }}>
+              <p className="xs muted">Du kan följa hindret och läsa underlaget i behoven ovan. Beslutet fattas av {obstacleDecider(db, o).label}.</p>
+              <div className="row" style={{ gap: 6 }}>
+                <button className="btn btn-small" aria-pressed={req[o.id]?.kind === 'komplettering'} onClick={() => setReq({ ...req, [o.id]: req[o.id]?.kind === 'komplettering' ? undefined : { kind: 'komplettering', text: '' } })}>Begär komplettering</button>
+                {(me.isCoordinator || o.createdBy === me.id || o.ownerId === me.id) && obstacleDecider(db, o).personIds.length > 0 && <button className="btn btn-small" aria-pressed={req[o.id]?.kind === 'skicka'} onClick={() => setReq({ ...req, [o.id]: req[o.id]?.kind === 'skicka' ? undefined : { kind: 'skicka', text: '' } })}>Skicka till den som beslutar</button>}
+              </div>
+              {req[o.id] && (
+                <div className="row" style={{ alignItems: 'flex-end' }}>
+                  <div className="field" style={{ flex: '1 1 300px' }}><label htmlFor={`hr-${o.id}`}>{req[o.id]!.kind === 'komplettering' ? 'Vad behöver du veta mer om?' : 'Vad ska beslutet gälla?'}</label><input id={`hr-${o.id}`} type="text" value={req[o.id]!.text} onChange={(e) => setReq({ ...req, [o.id]: { ...req[o.id]!, text: e.target.value } })} /></div>
+                  <button className="btn btn-small btn-primary" onClick={() => { obstacle({ type: req[o.id]!.kind, id: o.id, text: req[o.id]!.text }); setReq({ ...req, [o.id]: undefined }); }}>Skicka</button>
+                </div>
+              )}
+            </div>
+          )}
+          {canDecideObstacle(db, o, me?.id) && !o.decision && o.status !== 'lost' && (
             <div className="row" style={{ alignItems: 'flex-end' }}>
               <div className="field" style={{ flex: '1 1 300px' }}><label htmlFor={`hb-${o.id}`}>Beslut i {o.level === 'regionledning' ? 'regionledningen' : 'förvaltningen'}</label><input id={`hb-${o.id}`} type="text" value={dec[o.id] ?? ''} onChange={(e) => setDec({ ...dec, [o.id]: e.target.value })} /></div>
               <button className="btn btn-small btn-primary" onClick={() => obstacle({ type: 'besluta', id: o.id, text: dec[o.id] ?? '' })}>Spara beslutet</button>

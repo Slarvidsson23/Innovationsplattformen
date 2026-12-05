@@ -76,6 +76,9 @@ with sync_playwright() as pw:
         for t in ['Föreningar som vill hyra lokaler', 'De ringer flera gånger', 'Många samtal', 'En e-postadress', 'Färre samtal', 'Var börjar vi?']:
             p.fill('textarea', t); p.click('button:has-text("Nästa fråga"), button:has-text("Visa mitt utkast")'); p.wait_for_timeout(150)
         p.click('button:has-text("Be om besked från stödet")')
+        k=p.locator('#kontroll')
+        if k.locator('button:has-text("Övrigt")').count(): k.locator('button:has-text("Övrigt")').click()
+        p.click('button:has-text("Skicka till mottagningen")'); p.wait_for_timeout(300)
         dnr = p.locator('dt:has-text("Diarienummer") + dd')
         expect(dnr).to_have_text(re.compile(r'^IP\d{4}-\d{5}$'), timeout=15000)
         rader = []

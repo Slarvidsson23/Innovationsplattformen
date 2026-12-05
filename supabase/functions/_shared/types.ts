@@ -96,7 +96,10 @@ export interface Commitment {
   proposedOwnerId?: string;
   status: CommitmentStatus;
   due?: ISODate;
+  /** Vilket beslut åtagandet ger underlag till. */
   prepares?: string;
+  /** Vad som ingår, till exempel vilka data och varifrån. */
+  detail?: string;
   reason?: string;
   /** Steg i vägvalet för införandebeslut, eller återkoppling efter stödet. */
   kind?: 'moment' | 'infor' | 'uppfoljning';
@@ -140,6 +143,10 @@ export interface Handover {
   history: HandoverEvent[];
   /** Utforskningens sammanfattning, om avsändaren valde att skicka med den. Mottagaren ser bara det här, inte hela behovet. */
   context?: ExplorationSummary;
+  /** Vilket vägval specialistens besked ska påverka. */
+  affects?: string;
+  /** Underlag som redan finns, så att mottagaren inte börjar om. */
+  basis?: string;
 }
 
 /** Överlämningens fyra fält. Den första versionen sparas, så att skillnaden mot den senaste visar vad utforskningen tillförde. */
@@ -438,6 +445,12 @@ export interface Obstacle {
   id: string; description: string; owningFunction: string; level: 'forvaltning' | 'regionledning';
   status: 'nytt' | 'agt' | 'pagar' | 'lost'; needIds: string[]; createdBy: string; at: ISODate;
   ownerId?: string; decision?: { text: string; at: ISODate; by: string };
+  /** Förvaltningen som beslutar när nivån är förvaltning. Räknas fram ur behoven om den saknas. */
+  forvaltningId?: string;
+  /** Namngiven person med mandat. Annars direktören på rätt nivå. */
+  deciderId?: string;
+  /** Begäran om komplettering och när frågan skickats till den som beslutar. */
+  requests?: { at: ISODate; by: string; kind: 'komplettering' | 'skickad'; text: string }[];
 }
 
 /** En observation utifrån, till exempel från en Idékraft-ambassadör. Signalkortet. */
@@ -448,6 +461,8 @@ export interface ExternalSignal {
   affected?: string;
   /** Vad som är osäkert i tolkningen. */
   uncertain?: string;
+  /** Återkoppling från ledningen eller stödteamet om vad signalen ledde till. */
+  feedback?: { at: ISODate; by: string; text: string }[];
   /** Vad som skulle tala emot tolkningen. */
   against?: string;
   /** Utmaningsfrågan från ledningen som signalen kan belysa. */

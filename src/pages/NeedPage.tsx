@@ -4,7 +4,7 @@ import { useStore } from '../store/StoreContext';
 import { answerSuggestion, pendingSuggestions, preferredView, rememberChoice } from '../domain/adapt';
 import { needText, similarNeeds, visibleInOverview, wordFor } from '../domain/insights';
 import { NeedJourney } from '../components/viz';
-import { actionsFor, beskedDue, type Anchor } from '../domain/actions';
+import { actionsFor, beskedDue, commitmentDetail, type Anchor } from '../domain/actions';
 import { ProcessMap, Tag } from '../components/kit';
 import { processStepOf } from '../content/process';
 import { needsBeskedAction } from '../domain/stage2';
@@ -62,18 +62,42 @@ export default function NeedPage() {
 
 function RecipientView({ need: n, handovers }: { need: Need; handovers: Handover[] }) {
   const { me, person } = useStore();
+  const [params] = useSearchParams();
+  const mal = params.get('mal');
+  // Den fråga länken gällde visas först.
+  const list = [...handovers].sort((a, b) => Number(`ov-${b.id}` === mal) - Number(`ov-${a.id}` === mal));
+  useFocusTarget(mal);
   return (
     <div className="page page-narrow stack-lg">
       <div>
         <p className="eyebrow">Du ser bara det som gäller din fråga</p>
         <p className="small muted" style={{ marginTop: 4 }}>Behov: {n.title} · ägs av {person(ownerId(n))?.name}, {n.unit}</p>
       </div>
-      {handovers.map((h) => <RecipientHandover key={h.id} need={n} h={h} meId={me!.id} />)}
+      {list.map((h) => <RecipientHandover key={h.id} need={n} h={h} meId={me!.id} />)}
     </div>
   );
 }
 
-function RecipientHandover({ need: n, h, meId }: { need: Need; h: Handover; meId: string }) {
+/** Flyttar fokus till den uppgift länken gällde och markerar den en stund. */
+function useFocusTarget(mal: string | null, deps: unknown[] = []) {
+  useEffect(() => {
+    if (!mal) return;
+    const h = window.setTimeout(() => {
+      const el = document.getElementById(mal);
+      if (!el) return;
+      if (el.tagName === 'DETAILS') (el as HTMLDetailsElement).open = true;
+      el.closest('details')?.setAttribute('open', '');
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('is-target');
+      if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+      el.focus({ preventScroll: true });
+      window.setTimeout(() => el.classList.remove('is-target'), 4000);
+    }, 160);
+    return () => window.clearTimeout(h);
+  }, [mal, ...deps]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+function RecipientHandover({ need: n, h, meId, embedded = false }: { need: Need; h: Handover; meId: string; embedded?: boolean }) {
   const { handoverAction, person, db } = useStore();
   const [date, setDate] = useState(h.due);
   const [mode, setMode] = useState<'' | 'inte_nu' | 'inte_vi' | 'kollega'>('');
@@ -86,11 +110,14 @@ function RecipientHandover({ need: n, h, meId }: { need: Need; h: Handover; meId
   const colleagues = db.people.filter((p) => p.supportActorId && p.supportActorId === me?.supportActorId && p.id !== meId);
 
   return (
-    <article className="stack">
+    <article id={`ov-${h.id}`} tabIndex={-1} className="stack">
       <div className="card stack">
         <div className="row"><HandoverChip h={h} /><span className="small muted">Från {person(h.fromId)?.name} · svar önskas senast {formatDate(h.due, true)}</span></div>
-        <h1 className="h1" style={{ fontSize: 26 }}>{h.question}</h1>
+        {embedded ? <h3 className="h2" style={{ fontSize: 22 }}>{h.question}</h3> : <h1 className="h1" style={{ fontSize: 26 }}>{h.question}</h1>}
         <div><p className="eyebrow">Önskat besked</p><p style={{ marginTop: 4 }}>{h.wantedAnswer}</p></div>
+        {h.affects && <div><p className="eyebrow">Ditt besked påverkar</p><p style={{ marginTop: 4 }}>{h.affects}</p></div>}
+        {h.basis && <div><p className="eyebrow">Underlag som redan finns</p><p style={{ marginTop: 4 }}>{h.basis}</p></div>}
+        {!h.affects && <p className="xs muted">Avsändaren har inte skrivit vilket vägval beskedet ska påverka. Du kan fråga {person(h.fromId)?.name} innan du bekräftar, eller svara på det du kan.</p>}
         {h.toId !== meId && <p className="small muted">Du lämnade frågan till {person(h.toId)?.name}.</p>}
       </div>
       {h.context && <HandoverContext context={h.context} />}
@@ -158,7 +185,7 @@ function RecipientHandover({ need: n, h, meId }: { need: Need; h: Handover; meId
 
 type Lens = 'nasta' | 'helheten' | 'testa' | 'risk' | 'larande';
 
-const ANCHOR_ID: Record<Anchor, string> = { besked: 'besked-sek', val: 'val-sek', atagande: 'atagande', overlamningar: 'overlamningar', tester: 'tester', aterblick: 'larande-sek', uppdrag: 'uppdrag', mottagare: 'atagande', inforande: 'inforande' };
+const ANCHOR_ID: Record<Anchor, string> = { besked: 'besked-sek', val: 'val-sek', atagande: 'atagande', overlamningar: 'overlamningar', tester: 'tester', aterblick: 'larande-sek', uppdrag: 'uppdrag', mottagare: 'fragor-till-dig', inforande: 'inforande' };
 
 function FullView({ need: n }: { need: Need }) {
   const { me, person, db, ackBesked } = useStore();
@@ -176,11 +203,14 @@ function FullView({ need: n }: { need: Need }) {
     window.setTimeout(() => document.getElementById(ANCHOR_ID[a])?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   };
   const till = params.get('till');
+  const [mal] = useState(params.get('mal'));
+  useFocusTarget(mal, [lens]);
   useEffect(() => {
     const t = till as Anchor | null;
-    if (t && ANCHOR_ID[t]) { go(t, actions.find((x) => x.anchor === t)?.key); params.delete('till'); setParams(params, { replace: true }); }
+    if (t && ANCHOR_ID[t]) { go(t, actions.find((x) => x.anchor === t && (!mal || x.target === mal))?.key ?? actions.find((x) => x.anchor === t)?.key); params.delete('till'); setParams(params, { replace: true }); }
   }, [till]); // eslint-disable-line react-hooks/exhaustive-deps
   const waitingOn = n.handovers.filter((h) => ['skickad', 'bekraftad', 'inte_nu', 'inte_vi'].includes(h.status));
+  const myQuestions = n.handovers.filter((h) => h.toId === me?.id && (h.status === 'skickad' || h.status === 'bekraftad'));
   const choiceNeeded = n.handovers.find((h) => h.status === 'tillbakalamnad' && !h.ownerChoice);
   const iAmOwner = ownerId(n) === me?.id;
   const iAmCoord = coordinatorId(n) === me?.id;
@@ -209,6 +239,14 @@ function FullView({ need: n }: { need: Need }) {
           <button key={k} role="tab" aria-selected={lens === k} className="lens-tab" onClick={() => setLens(k)}>{l}{k === 'testa' && openTests > 0 && <><span className="badge" aria-hidden="true">{openTests}</span><span className="sr-only"> ({openTests} pågående)</span></>}</button>
         ))}
       </div>
+
+      {myQuestions.length > 0 && lens !== 'larande' && (
+        <section id="fragor-till-dig" tabIndex={-1} className="stack" aria-labelledby="fragor-h">
+          <h2 id="fragor-h" className="h2">{myQuestions.length === 1 ? 'En fråga till dig' : `${myQuestions.length} frågor till dig`}</h2>
+          <p className="small muted" style={{ marginTop: -6 }}>Du deltar i behovet och har också fått en fråga som specialist. Här svarar du på den.</p>
+          {myQuestions.map((h) => <RecipientHandover key={h.id} need={n} h={h} meId={me!.id} embedded />)}
+        </section>
+      )}
 
       {n.status === 'inskickat' && me?.isCoordinator && <AssessmentPanel need={n} />}
       {n.status === 'inskickat' && (me?.isCoordinator ? <BeskedForm need={n} /> : <div className="card card-wait"><p><strong>Skickat till mottagningen.</strong> Du får ett besked med en namngiven mottagare senast {formatDate(beskedDue(n), true)}.</p></div>)}
@@ -364,7 +402,7 @@ function BeskedForm({ need: n }: { need: Need }) {
   const pick = (t: BeskedType) => { setType(t); setITake(SUPPORT_OWNS.includes(t)); };
   const doer = type === 'paus' ? pause.ownerId : iTake ? me?.id : owner;
   return (
-    <section className="card card-accent stack" aria-labelledby="besked">
+    <section id="besked-form" tabIndex={-1} className="card card-accent stack" aria-labelledby="besked">
       <h2 id="besked" className="h2">Lämna besked</h2>
       <p className="small muted">Inskickat {formatDateTime(n.submittedAt)}. Beskedet avgör vem som äger nästa steg.</p>
       <div className="field"><label htmlFor="typ">Besked</label>
@@ -476,6 +514,8 @@ function Commitments({ need: n, onlyMine }: { need: Need; onlyMine?: boolean }) 
   const end = dated.length ? dated.map((c) => c.due!).sort().at(-1)! : addDays(start, 28);
   const span = Math.max(14, (new Date(end).getTime() - new Date(start).getTime()) / 86400000 + 3);
 
+  const [detail, setDetail] = useState('');
+  const [prepares, setPrepares] = useState('');
   const form = adding && (
     <div className="card card-tight stack">
       <div className="field"><label htmlFor="ny-vad">Vad behöver göras?</label><input id="ny-vad" type="text" value={what} onChange={(e) => setWhat(e.target.value)} /></div>
@@ -483,8 +523,10 @@ function Commitments({ need: n, onlyMine }: { need: Need; onlyMine?: boolean }) 
         <div className="field" style={{ flex: '1 1 220px' }}><label htmlFor="ny-vem">Vem äger det?</label><select id="ny-vem" className="input" value={who} onChange={(e) => setWho(e.target.value)}>{db.people.filter((p) => n.participants.some((x) => x.personId === p.id)).map((p) => <option key={p.id} value={p.id}>{p.id === me?.id ? 'Jag' : `Föreslå ${p.name}`}</option>)}<option value="">Ingen ännu</option></select></div>
         <div className="field" style={{ flex: '1 1 160px' }}><label htmlFor="ny-nar">Klart senast</label><input id="ny-nar" type="date" value={due} onChange={(e) => setDue(e.target.value)} /></div>
       </div>
+      <div className="field"><label htmlFor="ny-ingar">Vad ingår? <span className="muted">(valfritt)</span></label><input id="ny-ingar" type="text" value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="Till exempel: antal samtal per vecka ur telefonistatistiken" /></div>
+      <div className="field"><label htmlFor="ny-beslut">Vilket beslut ger det underlag till? <span className="muted">(valfritt)</span></label><input id="ny-beslut" type="text" value={prepares} onChange={(e) => setPrepares(e.target.value)} placeholder="Till exempel: vad det första testet ska gälla" /></div>
       <p className="xs muted">Registrera bara det som någon annan behöver för att kunna agera eller besluta. Teamets egna uppgifter kan ligga där ni redan arbetar.</p>
-      <button className="btn btn-primary" disabled={!what.trim()} onClick={() => { proposeCommitment(n.id, { what, proposedOwnerId: who || undefined, due: due || undefined }); setWhat(''); setAdding(false); }}>Lägg till</button>
+      <button className="btn btn-primary" disabled={!what.trim()} onClick={() => { proposeCommitment(n.id, { what, proposedOwnerId: who || undefined, due: due || undefined, prepares: prepares || undefined, detail: detail || undefined }); setWhat(''); setDetail(''); setPrepares(''); setAdding(false); }}>Lägg till</button>
     </div>
   );
   // Progressiv visning: inga tomma tabeller. Den som deltar kan ändå lägga till ett åtagande.
@@ -515,8 +557,8 @@ function Commitments({ need: n, onlyMine }: { need: Need; onlyMine?: boolean }) 
                   const mineOwned = c.ownerId === me?.id;
                   const canDate = mineOwned || role === 'helhetsagare';
                   return (
-                    <tr key={c.id}>
-                      <td data-label="Åtagande"><strong>{c.what}</strong>{c.reason && <div className="xs muted">Motivering: {c.reason}</div>}</td>
+                    <tr key={c.id} id={`at-${c.id}`} tabIndex={-1}>
+                      <td data-label="Åtagande"><strong>{c.what}</strong>{commitmentDetail(c) && <div className="xs">{commitmentDetail(c)}</div>}{c.reason && <div className="xs muted">Motivering: {c.reason}</div>}</td>
                       <td data-label="Ägare">{c.ownerId ? <PersonLine id={c.ownerId} /> : c.proposedOwnerId ? <span className="small">Föreslagen: {person(c.proposedOwnerId)?.name}</span> : <span className="muted small">Ingen ännu</span>}</td>
                       <td data-label="Status"><CommitmentChip c={c} /></td>
                       <td data-label="Klart senast">{canDate && c.status !== 'klart' ? <input type="date" aria-label={`Ändra datum för ${c.what}`} value={c.due ?? ''} onChange={(e) => commitmentAction(n.id, c.id, 'datum', e.target.value)} style={{ padding: '6px 8px', fontSize: 14 }} /> : <span className="small">{formatDate(c.due) || '–'}</span>}</td>
@@ -548,7 +590,7 @@ function Commitments({ need: n, onlyMine }: { need: Need; onlyMine?: boolean }) 
               const at = c.due ? Math.max(0, (new Date(c.due).getTime() - new Date(start).getTime()) / 86400000) : 0;
               const left = Math.min(92, (at / span) * 100);
               return (
-                <div key={c.id} className="row" style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
+                <div key={c.id} id={`at-${c.id}`} tabIndex={-1} className="row" style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
                   <div style={{ width: 200, flex: 'none' }} className="small"><strong>{c.what}</strong><div className="xs muted">{person(c.ownerId ?? c.proposedOwnerId)?.name ?? 'Ingen ägare'}</div></div>
                   <div style={{ position: 'relative', flex: 1, height: 28, background: 'var(--sunk)', borderRadius: 8 }}>
                     <div style={{ position: 'absolute', left: 0, width: `${Math.max(left, 4)}%`, height: '100%', borderRadius: 8, background: c.ownerId ? 'var(--action-tint)' : '#fff', border: c.ownerId ? '1.5px solid var(--action)' : '1.5px dashed #8A96A3' }} />
@@ -573,6 +615,8 @@ function Handovers({ need: n, iAmCoord, detailed }: { need: Need; iAmCoord: bool
   const [open, setOpen] = useState(false);
   const [to, setTo] = useState('');
   const [q, setQ] = useState('');
+  const [affects, setAffects] = useState('');
+  const [basis, setBasis] = useState('');
   const [w, setW] = useState('');
   const [due, setDue] = useState(addDays(todayISO(), 10));
   const [ret, setRet] = useState<Record<string, string>>({});
@@ -590,7 +634,7 @@ function Handovers({ need: n, iAmCoord, detailed }: { need: Need; iAmCoord: bool
       <summary>Överlämningar <span className="row xs muted" style={{ fontWeight: 400 }}>{n.handovers.length} st <span className="chev" aria-hidden="true">›</span></span></summary>
       <div className="fold-body stack">
         {n.handovers.map((h) => (
-          <div key={h.id} className="card card-tight stack">
+          <div key={h.id} id={`ret-${h.id}`} tabIndex={-1} className="card card-tight stack">
             <div className="row between"><strong>{h.question}</strong><HandoverChip h={h} /></div>
             <p className="small muted">Till {person(h.toId)?.name} · från {person(h.fromId)?.name} · {h.confirmedDue ? `svarar senast ${formatDate(h.confirmedDue)}` : `svar önskas senast ${formatDate(h.due)}`}</p>
             {h.answer && <p className="small"><strong>Besked:</strong> {h.answer}</p>}
@@ -613,14 +657,18 @@ function Handovers({ need: n, iAmCoord, detailed }: { need: Need; iAmCoord: bool
               <div className="card card-tight stack">
                 <div className="field"><label htmlFor="ov-till">Mottagare</label><select id="ov-till" className="input" value={to} onChange={(e) => setTo(e.target.value)}><option value="">Välj …</option>{recipients.map((p) => <option key={p.id} value={p.id}>{p.name} – {supportCatalog(db, true).find((s) => s.id === p.supportActorId)?.name}</option>)}</select></div>
                 <div className="field"><label htmlFor="ov-q">Konkret fråga</label><input id="ov-q" type="text" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-                <div className="field"><label htmlFor="ov-w">Önskat besked</label><input id="ov-w" type="text" value={w} onChange={(e) => setW(e.target.value)} /></div>
+                {broadQuestion(q) && <p className="small card card-tight card-wait" role="status"><b>Frågan är bred.</b> En specialist kan svara snabbare om frågan gäller ett vägval. Skriv vilket beslut svaret ska påverka, och vad ni redan vet.</p>}
+                <div className="field"><label htmlFor="ov-w">Önskat besked</label><input id="ov-w" type="text" value={w} onChange={(e) => setW(e.target.value)} placeholder="Till exempel: ja, nej eller vad som krävs" /></div>
+                <div className="field"><label htmlFor="ov-a">Vilket vägval ska beskedet påverka?</label><input id="ov-a" type="text" value={affects} onChange={(e) => setAffects(e.target.value)} placeholder="Till exempel: om vi testar sms-påminnelser eller ringer upp" /><span className="xs muted">Då vet mottagaren vad som räcker som svar, och får inte ett helt projekt i knät.</span></div>
+                <div className="field"><label htmlFor="ov-u">Underlag som redan finns</label><textarea id="ov-u" rows={2} value={basis} onChange={(e) => setBasis(e.target.value)} placeholder="Till exempel: tio samtal i veckan om samma sak, en tidigare bedömning från juridik" /></div>
                 <AiButton label="Föreslå fråga och önskat besked" task="overlamningsfraga" input={`${n.title}\n${draftText(n.answers)}${to ? `\nMottagare: ${supportCatalog(db, true).find((s) => s.id === db.people.find((p) => p.id === to)?.supportActorId)?.name ?? ''}` : ''}`} onResult={(r) => { const fq = r.match(/Fråga:\s*(.+)/)?.[1]; const fw = r.match(/Önskat besked:\s*(.+)/)?.[1]; if (fq) setQ(fq.trim()); if (fw) setW(fw.trim()); }} />
                 <div className="field"><label htmlFor="ov-d">Svar senast</label><input id="ov-d" type="date" value={due} onChange={(e) => setDue(e.target.value)} /></div>
                 {hasSummary
                   ? <label className="check small"><input type="checkbox" checked={withSummary} onChange={(e) => setWithSummary(e.target.checked)} /> Skicka med de fyra fälten: vad vi har sett, hur vi tolkar det, vad vi inte vet och vad vi föreslår. Mottagaren ser dem, men inte resten av behovet.</label>
                   : <p className="xs muted">Tips: fyll i de fyra fälten under Utforska och testa, så kan mottagaren få bakgrunden.</p>}
                 <p className="xs muted">Du äger överlämningen tills mottagaren bekräftat. Du äger aldrig själva sakfrågan.</p>
-                <button className="btn btn-primary" disabled={!to || !q} onClick={() => { sendHandover(n.id, to, q, w, due, hasSummary && withSummary); setOpen(false); setQ(''); setW(''); }}>Lämna över</button>
+                <button className="btn btn-primary" disabled={!to || !q || !affects.trim()} onClick={() => { sendHandover(n.id, to, q, w, due, hasSummary && withSummary, { affects, basis }); setOpen(false); setQ(''); setW(''); setAffects(''); setBasis(''); }}>Lämna över</button>
+                {(!to || !q || !affects.trim()) && <p className="xs muted">Välj mottagare, skriv frågan och vilket vägval beskedet ska påverka.</p>}
               </div>
             )}
           </>
@@ -680,7 +728,7 @@ function AssignmentPanel({ need: n }: { need: Need }) {
   const isLocal = role === 'lokal' || role === 'helhetsagare';
   const [obs, setObs] = useState('');
   const [nextTime, setNextTime] = useState(a.nextTimeAnswer ?? '');
-  const [ans, setAns] = useState({ selfLead: '', nextStepBy: a.localLeadId, returnWhen: '' });
+  const [ans, setAns] = useState({ selfLead: a.capabilities.filter((c) => a.capabilityStatus?.[c]?.state === 'sjalva').join(', '), nextStepBy: a.localLeadId, returnWhen: '' });
   const [more, setMore] = useState('');
   const [askMore, setAskMore] = useState(false);
   const [reply, setReply] = useState('');
@@ -713,6 +761,7 @@ function AssignmentPanel({ need: n }: { need: Need }) {
       {a.closure === 'pagar' && isCoord && (
         <div className="card card-tight stack">
           <strong>Föreslå avslut av stödet</strong>
+          <SelfLeadEvidence need={n} />
           {blockers.length ? <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{blockers.map((b) => <li key={b}>{b}</li>)}</ul> : <p className="small">Alla öppna åtaganden har bekräftad ägare.</p>}
           <button className="btn" disabled={blockers.length > 0} onClick={() => closure(n.id, 'foresla')}>Föreslå avslut</button>
         </div>
@@ -721,6 +770,7 @@ function AssignmentPanel({ need: n }: { need: Need }) {
       {a.closure === 'foreslaget' && isLocal && a.moreSupport?.status !== 'vantar' && (
         <div className="card card-good stack">
           <h3 className="h2" style={{ fontSize: 20 }}>Är ni redo att fortsätta själva?</h3>
+          <SelfLeadEvidence need={n} />
           <div className="grid small">
             <div><p className="eyebrow">Det här avslutas</p><ul style={{ paddingLeft: 18, margin: '6px 0 0' }}><li>Coachningen från Region Uppsala Innovation</li><li>{person(coordinatorId(n))?.name}s samordning</li></ul></div>
             <div><p className="eyebrow">Det här finns kvar</p><ul style={{ paddingLeft: 18, margin: '6px 0 0' }}>{leftOpen.length ? leftOpen.map((x) => <li key={x}>{x}</li>) : <li>Inga öppna åtaganden</li>}</ul></div>
@@ -778,4 +828,30 @@ function AssignmentSummary({ need: n, inline }: { need: Need; inline?: boolean }
     </div>
   );
   return inline ? body : <section className="card">{body}</section>;
+}
+
+/** Frågor som ber specialisten om allt på en gång. */
+function broadQuestion(q: string): boolean {
+  return q.trim().length > 0 && (/^finns det något|något i det här|allt vi behöver|vad tycker ni|är det okej\??$/i.test(q.trim()) || q.trim().split(/\s+/).length < 4);
+}
+
+/** Vilka uppgifter verksamheten nu leder själv, och vilket underlag som visar det. */
+function SelfLeadEvidence({ need: n }: { need: Need }) {
+  const { person } = useStore();
+  const st = n.assignment?.capabilityStatus ?? {};
+  const caps = n.assignment?.capabilities ?? [];
+  if (!caps.length) return null;
+  const self = caps.filter((c) => st[c]?.state === 'sjalva');
+  const rest = caps.filter((c) => st[c]?.state !== 'sjalva');
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <p className="eyebrow">Det här leder ni själva nu · {self.length} av {caps.length}</p>
+      {self.length ? (
+        <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+          {self.map((c) => <li key={c}><b>{c}.</b> {st[c]?.evidence ? <>Underlag: {st[c]!.evidence}</> : <span className="muted">Inget underlag skrivet ännu.</span>}{st[c]?.ledBy ? ` Leds av ${person(st[c]!.ledBy)?.name}.` : ''}</li>)}
+        </ul>
+      ) : <p className="small muted">Ingen förmåga är markerad som något ni gör själva ännu.</p>}
+      {rest.length > 0 && <p className="small"><b>Behöver fortfarande stöd:</b> {rest.join(', ')}. Säg det om ni vill ha stöd lite till.</p>}
+    </div>
+  );
 }

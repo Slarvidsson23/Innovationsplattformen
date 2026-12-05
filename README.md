@@ -15,6 +15,20 @@ Det här är en **fungerande demonstrationsversion**. Den bygger på design- och
 | Lokal arbetsledare | Ta på sig föreslagna steg, registrera ett eget test med observation, bekräfta avslut eller be om mer stöd |
 | Alla | Idag-vy med det som väntar på ens svar, notiser, beslutsanteckningar, hur bilden av problemet ändrats, metodkort med tipstrappa och en profil med egna inställningar |
 
+### Efter användartestet med alla 70 demopersoner
+
+- **Gör först öppnar rätt uppgift.** Länken går till just det åtagande, den fråga eller det test som kortet lovar, och fokus hamnar där. Den som får ett åtagande blir deltagare i behovet, så att ingen länk leder till *Du har inte tillgång*. Den som både deltar och har fått en specialistfråga ser frågan i behovet. `e2e/rollfloden.py` klickar på varje demopersons Gör först och körs före varje publicering.
+- **Det som låser upp arbetet först.** Ett val efter ett specialistbesked går före beslutet det påverkar, och kortet säger varför. Nya behov som ingen i mottagningen tagit visas som ett gemensamt kort. Den som tagit ett behov får det som sin uppgift.
+- **Beslutsmandat för hinder.** Bara den som har mandat sparar ett beslut: direktören i rätt förvaltning, regiondirektören eller en namngiven beslutsfattare. Andra kan läsa underlaget, begära komplettering och skicka frågan till rätt nivå. Samma regel gäller i databasen.
+- **Startsida för ledning och politik** med det som kräver ett ställningstagande, återkommande hinder och vad verksamheterna har lärt sig. Chefer ser skillnad på *det här behöver du avgöra* och *det här pågår i ditt team*.
+- **Behovsguiden** återupptar på den fråga man var på, även efter omladdning. Osäkra temaförslag är tydligt märkta och förklarade. En kontroll före inskick visar mottagare, innehåll och vad som händer sedan.
+- **Kapacitet** visar vad teamet kan göra när det är fullt: uppdrag som kan lämnas tillbaka, behov som kan få vägledning direkt och åtaganden som kräver ett gemensamt beslut. Det kommer också med i veckans genomgång.
+- **Specialistfrågor** anger vilket vägval beskedet ska påverka och vilket underlag som finns. Breda frågor flaggas.
+- **Åtaganden** visar vad som ingår och vilket beslut de ger underlag till.
+- **Övningar** går att göra om, och efter rätt svar kan man skriva en egen intervjufråga och få återkoppling.
+- **Signaler** visar vad de har lett till, och ledningen kan återkoppla till den som delade dem.
+- **Avslut av coachning** visar vilka förmågor verksamheten leder själv och vilket underlag som visar det.
+
 ### Lära, planera och komma igång
 
 - **Stödformer och begrepp** (`/stodformer`): de åtta stödformerna från samtal till uppdrag, när de passar, vem som äger nästa steg och hur länge, en jämförelse av vägledning, vägvisning och överlämning, och en sökbar ordlista med cirka 40 begrepp. Begreppen har också **tooltips** där de används (håll muspekaren över eller tabba till ordet).
@@ -28,7 +42,7 @@ Det här är en **fungerande demonstrationsversion**. Den bygger på design- och
 - **Starthandledning** (frågetecknet i sidhuvudet): elva steg där man följer ett behov från idé till första test i fem roller. Varje steg kan göras själv eller med *Gör det åt mig*.
 - **Nästa steg**: en knapp nere till vänster med tips för sidan och vad som väntar på en.
 - **Arton medaljer.**
-- **AI i flera steg** (`src/domain/aiService.ts`): hjälp att göra svaren i behovsguiden tydligare, förslag på rubrik, stödform och första steg, följdfrågor till intervjuer, problemformuleringar, överlämningsfrågor, scenarier, bedömningsstöd och veckobrev. Diktering i behovsguiden. I artefakten på claude.ai svarar Claude. På en egen server svarar funktionen `ai` om regionen kopplat en godkänd modell. Annars används verktygets egna regler. Text som ser ut som ett personnummer skickas aldrig.
+- **AI inbyggt i plattformen** (`src/domain/aiService.ts`): hjälp att göra svaren i behovsguiden tydligare, förslag på rubrik, stödform och första steg, följdfrågor till intervjuer, problemformuleringar, överlämningsfrågor, scenarier, bedömningsstöd och veckobrev. Ingen behöver logga in på någon AI-tjänst eller ha ett eget konto. I demonstrationen svarar plattformens egna regler i webbläsaren. I drift kan regionen koppla en godkänd modell till plattformens egen serverfunktion `ai`. Text som ser ut som ett personnummer skickas aldrig. Den som vill tala in sina svar använder datorns inbyggda diktering.
 
 ### Underlag inför test, framsyn, redaktion, utskrift och skala
 
@@ -202,7 +216,7 @@ Kräver [Node.js](https://nodejs.org) 20 eller senare.
 ```bash
 npm install
 npm run dev      # startar på http://localhost:5173
-npm test         # kör domäntesterna (62 tester)
+npm test         # kör domäntesterna (141 tester)
 npm run build    # bygger till mappen dist/
 ```
 

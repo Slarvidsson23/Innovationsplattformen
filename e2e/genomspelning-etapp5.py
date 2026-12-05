@@ -65,8 +65,13 @@ with sync_playwright() as pw:
     p.click('button:has-text("Registrera ett hinder")'); p.fill('#h-besk', 'Trafikinformationen kan inte visa vilka byten som fungerar vid störning.')
     p.fill('#h-funk', 'Systemförvaltningen för trafikinformation'); p.select_option('#h-niva', 'regionledning'); p.click('label:has-text("Hitta rätt byte vid störning")')
     p.click('button:has-text("Registrera")'); p.wait_for_timeout(300)
+    # Bara den som har mandat sparar beslutet. Verksamhetschefen kan begära komplettering.
     login(p,'sara'); p.goto(B+'/oversikt/hinder'); p.wait_for_timeout(300)
-    p.locator('input[id^="hb-"]').first.fill('Förvaltningen prioriterar digital ombokning i nästa version av tidboken.'); p.locator('button:has-text("Spara beslutet")').first.click(); p.wait_for_timeout(300)
+    expect(p.locator('button:has-text("Spara beslutet")')).to_have_count(0)
+    expect(p.locator('button:has-text("Begär komplettering")').first).to_be_visible()
+    login(p,'peder'); p.goto(B+'/oversikt/hinder'); p.wait_for_timeout(300)
+    art=p.locator('article:has(.chip:has-text("Du har mandat"))').first
+    art.locator('input[id^="hb-"]').fill('Förvaltningen prioriterar digital ombokning i nästa version av tidboken.'); art.locator('button:has-text("Spara beslutet")').click(); p.wait_for_timeout(300)
     expect(p.locator('text=Beslut: Förvaltningen prioriterar')).to_be_visible(); shot(p,'04-hinder'); print('6 hinder')
     p.goto(B+'/oversikt/paverkan'); p.wait_for_timeout(300); p.click('button:has-text("Kopiera som ledningsunderlag")'); p.wait_for_timeout(200)
     expect(p.locator('pre.export')).to_contain_text('Hinder som behöver beslut'); shot(p,'05-paverkan'); print('7 ledningsunderlag')

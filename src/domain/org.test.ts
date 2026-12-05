@@ -57,10 +57,13 @@ describe('åtkomstmatrisen: sammanställningar', () => {
 describe('Idag för mottagningen', () => {
   test('varje inskickat behov blir en handling Lämna besked, med datum för senaste besked', () => {
     const now = new Date('2026-12-05T09:00:00');
+    // Den som håller i beskedet får uppgiften. Behov som ingen tagit samlas på ett gemensamt kort.
     const inflow = allActions(db, 'erik', now).filter((a) => a.kind === 'Lämna besked');
     const submitted = db.needs.filter((n) => n.status === 'inskickat');
     expect(submitted.length).toBeGreaterThan(1);
-    expect(inflow.map((a) => a.needId).sort()).toEqual(submitted.map((n) => n.id).sort());
+    expect(inflow.map((a) => a.needId).sort()).toEqual(submitted.filter((n) => n.participants.some((p) => p.personId === 'erik' && p.role === 'samordnare')).map((n) => n.id).sort());
+    const unclaimed = submitted.filter((n) => !n.participants.some((p) => p.role === 'samordnare'));
+    if (unclaimed.length) expect(allActions(db, 'erik', now).find((a) => a.key === 'inflode-otagna')?.title).toMatch(String(unclaimed.length === 1 ? 'Ett' : unclaimed.length));
     for (const a of inflow) expect(a.due).toBe(beskedDue(db.needs.find((n) => n.id === a.needId)!));
     expect(allActions(db, 'david', now).some((a) => a.kind === 'Lämna besked')).toBe(false);
   });

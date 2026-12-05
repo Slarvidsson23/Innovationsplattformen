@@ -2,6 +2,7 @@
 // när inflödet är stort, när frågor väntar och när påminnelser behövs. Allt är påhittat.
 // Generatorn är deterministisk: samma demonstration varje gång.
 
+import { withWorkers } from '../domain/access';
 import type { Assessment, ChallengeQuestion, Commitment, ContentEdit, ExternalSignal, Handover, Need, Obstacle, Person, Scenario, Test, TestPoint } from '../domain/types';
 import { withOrg, type OrgChoice } from '../domain/org';
 import type { Niva } from '../content/organisation';
@@ -200,7 +201,7 @@ export function scaleNeeds(d: D, iso: D, basePeople: Person[]): Need[] {
     }
     if (phase === 'pausad') n.pause = { condition: r.pick(['När det nya journalsystemet är infört', 'När bemanningen är tillbaka efter sommaren', 'När upphandlingen är klar']), ownerId: owner.id, until: d(r.chance(0.4) ? -r.int(1, 20) : r.int(5, 60)) };
     if (phase === 'pagar' && r.chance(0.3)) n.nextDecision = { what: 'Ska vi fortsätta testet eller justera det?', byId: owner.id, due: d(r.chance(0.3) ? -r.int(1, 8) : r.int(1, 14)) };
-    out.push(n);
+    out.push(withWorkers(n));
   });
   return out;
 }
@@ -213,12 +214,12 @@ function assessment(r: ReturnType<typeof rng>, by: string, at: string): Assessme
 function commitments(r: ReturnType<typeof rng>, d: D, local: string, owner: string, helper: string, phase: Phase, i: number): Commitment[] {
   const done = phase === 'avslutad';
   const list: Commitment[] = [
-    { id: `at-${i}-1`, what: 'Intervjua tre personer som berörs', ownerId: local, status: 'klart', due: d(-r.int(20, 60)) },
-    { id: `at-${i}-2`, what: 'Samla data för de senaste åtta veckorna', ownerId: r.chance(0.5) ? local : helper, status: done ? 'klart' : r.pick(['pagar', 'bekraftat', 'pagar'] as const), due: d(done ? -r.int(10, 40) : r.chance(0.25) ? -r.int(2, 18) : r.int(2, 30)) },
+    { id: `at-${i}-1`, what: 'Intervjua tre personer som berörs', prepares: 'Om problemet är rätt beskrivet', detail: 'Fråga om senaste gången det hände: vad gjorde de, vad hände sedan.', ownerId: local, status: 'klart', due: d(-r.int(20, 60)) },
+    { id: `at-${i}-2`, what: 'Samla data för de senaste åtta veckorna', prepares: 'Vad det första testet ska gälla, och vad ni jämför med efteråt', detail: ['Antal samtal per vecka och hur många som fick svar samma dag, från telefonistatistiken.', 'Hur många ärenden som behövde göras om, ur ärendesystemet, vecka för vecka.', 'Hur lång tid det tar från beställning till leverans, ur beställningsloggen.', 'Antal avvikelser per vecka som gäller samma moment, ur avvikelsesystemet.'][i % 4], ownerId: r.chance(0.5) ? local : helper, status: done ? 'klart' : r.pick(['pagar', 'bekraftat', 'pagar'] as const), due: d(done ? -r.int(10, 40) : r.chance(0.25) ? -r.int(2, 18) : r.int(2, 30)) },
   ];
   if (!done && r.chance(0.5)) {
     const late = r.chance(0.3);
-    list.push({ id: `at-${i}-3`, what: r.pick(['Boka ett möte med chefen om resultatet', 'Ta fram ett förslag på ny rutin', 'Stämma av med arbetsplatsträffen', 'Skriva ner vad vi lärt oss']), ownerId: r.chance(0.6) ? owner : local, status: 'bekraftat', due: d(late ? -r.int(3, 25) : r.int(3, 30)),
+    list.push({ id: `at-${i}-3`, what: r.pick(['Boka ett möte med chefen om resultatet', 'Ta fram ett förslag på ny rutin', 'Stämma av med arbetsplatsträffen', 'Skriva ner vad vi lärt oss']), ownerId: r.chance(0.6) ? owner : local, status: 'bekraftat', prepares: 'Om ni fortsätter, justerar eller avslutar', due: d(late ? -r.int(3, 25) : r.int(3, 30)),
       reminders: late && r.chance(0.5) ? Array.from({ length: r.int(1, 2) }, (_, k) => ({ at: d(-r.int(1, 2) - k * 4), by: 'erik' })) : undefined });
   }
   if (!done && r.chance(0.2)) list.push({ id: `at-${i}-4`, what: 'Föreslagen: pröva samma sak på en annan enhet', proposedOwnerId: owner, status: 'foreslaget', due: d(r.int(10, 40)) });
@@ -244,7 +245,14 @@ function handovers(r: ReturnType<typeof rng>, d: D, iso: D, from: string, to: st
   const out = [h];
   if (phase === 'pagar' && r.chance(0.2)) {
     const due2 = r.chance(0.4) ? -r.int(1, 10) : r.int(2, 15);
-    out.push({ id: `ov-${i}-b`, fromId: from, toId: r.pick(['maria', 'goran', 'oskar', 'ali']), question: 'Finns det något i det här som kräver ett särskilt beslut eller en bedömning från er?', wantedAnswer: 'Ja eller nej, och i så fall vad.', due: d(due2), status: 'skickad', supplements: [], history: [{ at: iso(-r.int(8, 20)), by: from, action: 'skickad' }] });
+    const to2 = r.pick(['maria', 'goran', 'oskar', 'ali']);
+    const ask = ({
+      maria: ['Får vi använda uppgifter från journalsystemet i testet, eller behöver vi en ny bedömning?', 'Om testet kan göras med befintliga uppgifter eller måste vänta på en bedömning', 'Testet använder bara uppgifter som redan finns i tidboken.'],
+      goran: ['Kräver förändringen en riskanalys innan vi testar på en enhet?', 'Om vi kan starta testet på en enhet nästa månad', 'En lokal avvikelseanalys från i våras.'],
+      oskar: ['Ryms ett köp av färdig tjänst för testet i nuvarande avtal, eller krävs en upphandling?', 'Om vi testar med en färdig tjänst eller med det vi redan har', 'Ungefärlig kostnad under 50 000 kronor för tre månader.'],
+      ali: ['Kan ekonomi räkna på vad den frigjorda tiden motsvarar, så att vi kan välja mellan två upplägg?', 'Vilket av två upplägg för testet vi väljer', 'Tidsåtgång mätt under två veckor.'],
+    } as Record<string, [string, string, string]>)[to2];
+    out.push({ id: `ov-${i}-b`, fromId: from, toId: to2, question: ask[0], affects: ask[1], basis: ask[2], wantedAnswer: 'Ja eller nej, och i så fall vad som krävs.', due: d(due2), status: 'skickad', supplements: [], history: [{ at: iso(-r.int(8, 20)), by: from, action: 'skickad' }] });
   }
   return out;
 }

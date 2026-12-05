@@ -60,3 +60,13 @@ export function searchableText(need: Need, personId: string | null): string {
   if (a.kind === 'mottagare') return a.handovers.map((h) => h.question).join(' ');
   return '';
 }
+
+/** Den som får ett åtagande eller ett test blir deltagare och kan se behovet. Annars leder Idag till en sida personen inte får öppna. */
+export function withWorkers(need: Need): Need {
+  const ids = new Set(need.participants.map((p) => p.personId));
+  const add: string[] = [];
+  const take = (id?: string) => { if (id && !ids.has(id)) { ids.add(id); add.push(id); } };
+  for (const c of need.commitments) if (c.status !== 'avbrutet') { take(c.ownerId); take(c.proposedOwnerId); }
+  for (const t of need.tests ?? []) take(t.ownerId);
+  return add.length ? { ...need, participants: [...need.participants, ...add.map((personId) => ({ personId, role: 'bidrag' as const }))] } : need;
+}

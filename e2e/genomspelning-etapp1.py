@@ -45,6 +45,9 @@ with sync_playwright() as p:
     login(page, 'lina')
     page.fill('#titel', 'Besökare hittar inte till kvällsarrangemang')
     page.click('text=Be om besked från stödet')
+    k=page.locator('#kontroll')
+    if k.locator('button:has-text("Övrigt")').count(): k.locator('button:has-text("Övrigt")').click()
+    page.click('button:has-text("Skicka till mottagningen")'); page.wait_for_timeout(300)
     expect(page.locator('h1')).to_contain_text('Skickat till mottagningen')
     shot(page, '03-kvitto')
 
@@ -63,7 +66,7 @@ with sync_playwright() as p:
     # 3. Anna svarar inte nu på trafikfrågan
     login(page, 'anna')
     page.goto(BASE + '/idag')
-    expect(page.locator('text=Överlämning till dig')).to_be_visible()
+    expect(page.locator('text=Fråga till dig').first).to_be_visible()
     shot(page, '05-anna-idag')
     page.click('text=Vilka visningslägen finns i trafikinformationen vid störning?')
     expect(page.locator('text=Du ser bara det som gäller din fråga')).to_be_visible()
