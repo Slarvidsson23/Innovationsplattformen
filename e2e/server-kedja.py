@@ -68,6 +68,10 @@ with sync_playwright() as pw:
 
     def s1():
         st['lina'] = logga_in(br, 'lina@test.se', 'Lina Holm', 'kultur')
+        # Profilen sparas strax efter att sidan bytts. Vänta på den i stället för att läsa en gång.
+        for _ in range(40):
+            if sql("select name from profiles where email = 'lina@test.se'")[0][0] == 'Lina Holm': break
+            time.sleep(0.5)
         assert sql("select name from profiles where email = 'lina@test.se'")[0][0] == 'Lina Holm'
     steg('Lina loggar in med engångslänk och fyller i sin profil', s1)
 
