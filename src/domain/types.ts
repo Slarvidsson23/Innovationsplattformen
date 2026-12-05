@@ -313,6 +313,8 @@ export interface Preferences {
   /** Teman personen är intresserad av. Styr vilka fall, signaler och utmaningar som visas först. */
   interests: string[];
   language: 'klarsprak' | 'lattlast' | 'engelska';
+  /** Medaljer personen redan har sett, som 'id:nivå'. Nya visas med en kort animering. */
+  medalsSeen?: string[];
   /** Spelinslag på eller av: milstolpar, lärandemärken, utmaningar och upptäcktskartan. */
   gamification: boolean;
   channel: 'verktyget' | 'epost';

@@ -1,36 +1,38 @@
 // Region Uppsalas organisation, som profilerna i demonstrationen bygger på.
-// Källa: Region Uppsalas introduktionsmaterial för förtroendevalda 2023
-// (förvaltningsorganisationen och regiondirektörens ledningsorganisation).
-// Personerna i demonstrationen är påhittade. Förvaltningarna, avdelningarna och yrkesrollerna är verkliga.
+// Källor: regionens kunskapsunderlag om beslutsarkitekturen (2026) och introduktionsmaterial för förtroendevalda.
+// Sedan 2024 är Regionkontoret och Resurscentrum sammanslagna till Region Uppsalas ledningskontor.
+// Personerna i demonstrationen är påhittade. Förvaltningar, nämnder och yrkesroller är verkliga.
+// Enhetsnamn inom ledningskontoret (till exempel IT-centrum och Regionarkivet) bör stämmas av mot aktuell organisation.
 
 export interface Forvaltning {
   id: string;
   name: string;
   area: string;
+  /** Styrelse eller nämnd som förvaltningen arbetar åt. */
+  organ?: string;
   /** Exempel på verksamheter och avdelningar inom förvaltningen. */
   parts: string[];
 }
 
 export const FORVALTNINGAR: Forvaltning[] = [
-  { id: 'akademiska', name: 'Akademiska sjukhuset', area: 'Hälso- och sjukvård', parts: ['Verksamhetsområden och kliniker', 'Vårdavdelningar och mottagningar'] },
-  { id: 'lasarettet', name: 'Lasarettet i Enköping', area: 'Hälso- och sjukvård', parts: ['Akutmottagning', 'Operation', 'Vårdavdelningar och mottagningar'] },
-  { id: 'nara', name: 'Nära vård och hälsa', area: 'Hälso- och sjukvård', parts: ['Vårdcentraler', 'Habilitering', 'Ungdomsmottagningar'] },
-  { id: 'folktandvarden', name: 'Folktandvården', area: 'Tandvård', parts: ['Tandvårdskliniker', 'Specialisttandvård', 'Digital mottagning'] },
-  { id: 'trafik', name: 'Trafik och samhälle', area: 'Kollektivtrafik och regional utveckling', parts: ['UL', 'Kundservice', 'Trafikplanering'] },
-  { id: 'kultur', name: 'Kultur och bildning', area: 'Kultur och bildning', parts: ['Kulturutveckling', 'Konstenheten', 'Region Uppsala folkhögskola', 'Wiks slott'] },
-  { id: 'fastighet', name: 'Fastighet och service', area: 'Lokaler och service', parts: ['Fastighetsförvaltning', 'Service till vården'] },
-  { id: 'resurscentrum', name: 'Resurscentrum', area: 'Gemensamma tjänster', parts: ['IT-centrum', 'Regionarkivet', 'Vård- och systemtjänster'] },
-  { id: 'regionkontoret', name: 'Regionkontoret', area: 'Ledningskontor: styrande, stödjande och samordnande', parts: [
-    'Avdelningen för ekonomi och styrning', 'Hälso- och sjukvårdsavdelningen', 'HR-avdelningen', 'Kommunikationsavdelningen',
-    'Avdelningen för regional utveckling', 'Digitaliseringsavdelningen', 'Forsknings- och innovationsavdelningen',
-    'Regiondirektörens stab: Juridiska enheten', 'Regiondirektörens stab: Säkerhet och beredskap', 'Regiondirektörens stab: Nämndkansli',
+  { id: 'ledningskontoret', name: 'Ledningskontoret', area: 'Regionstyrelsens förvaltning, leds av regiondirektören', organ: 'Regionstyrelsen', parts: [
+    'Avdelningen för ekonomi och styrning', 'HR-avdelningen', 'Hälso- och sjukvårdsavdelningen', 'Digitaliseringsavdelningen',
+    'Kommunikationsavdelningen', 'Avdelningen för regional utveckling', 'Forsknings- och innovationsavdelningen',
+    'Juridiska enheten', 'Säkerhet och beredskap', 'Nämndkansli', 'IT-centrum', 'Regionarkivet',
   ] },
+  { id: 'akademiska', name: 'Akademiska sjukhuset', area: 'Universitetssjukhus', organ: 'Sjukhusstyrelsen', parts: ['Områden och verksamheter', 'Vårdavdelningar och mottagningar', 'Kvalitet och patientsäkerhet'] },
+  { id: 'lasarettet', name: 'Lasarettet i Enköping', area: 'Länssjukhus', organ: 'Sjukhusstyrelsen', parts: ['Akutmottagning', 'Operation', 'Vårdavdelningar och mottagningar', 'Kvalitet och patientsäkerhet'] },
+  { id: 'nara', name: 'Nära vård och hälsa', area: 'Primärvård, habilitering, psykiatri och annan nära vård', organ: 'Vårdstyrelsen', parts: ['Vårdcentraler', 'Habilitering', 'Ungdomsmottagningar', 'Kvalitet och patientsäkerhet'] },
+  { id: 'folktandvarden', name: 'Folktandvården', area: 'Allmän- och specialisttandvård', organ: 'Vårdstyrelsen', parts: ['Tandvårdskliniker', 'Specialisttandvård', 'Digital mottagning'] },
+  { id: 'trafik', name: 'Trafik och samhälle', area: 'Kollektivtrafik (UL), sjukresor och samhällsplanering', organ: 'Trafik- och samhällsutvecklingsnämnden', parts: ['UL', 'Kundservice', 'Trafikplanering', 'Sjukresor'] },
+  { id: 'fastighet', name: 'Fastighet och service', area: 'Fastigheter, teknik och service', organ: 'Fastighets- och servicenämnden', parts: ['Fastighetsförvaltning', 'Teknik', 'Service till vården'] },
+  { id: 'kultur', name: 'Kultur och bildning', area: 'Kulturverksamhet, folkhögskola och konferens', organ: 'Kulturnämnden', parts: ['Kulturutveckling', 'Konstenheten', 'Region Uppsala folkhögskola', 'Wiks slott'] },
 ];
 
 /** Förtroendevalda och politiska sekreterare hör till den politiska organisationen, inte till en förvaltning. */
 export const POLITIK: Forvaltning = {
   id: 'politik', name: 'Politiska organisationen', area: 'Förtroendevalda och politiskt stöd',
-  parts: ['Regionfullmäktige', 'Regionstyrelsen', 'Sjukhusstyrelsen', 'Vårdstyrelsen', 'Fastighets- och servicenämnden', 'Regionala utvecklingsnämnden'],
+  parts: ['Regionfullmäktige', 'Regionstyrelsen', 'Sjukhusstyrelsen', 'Vårdstyrelsen', 'Trafik- och samhällsutvecklingsnämnden', 'Fastighets- och servicenämnden', 'Kulturnämnden', 'Regionala utvecklingsnämnden', 'Patientnämnden'],
 };
 
 export const ALLA_ORGANISATIONER: Forvaltning[] = [...FORVALTNINGAR, POLITIK];
@@ -44,7 +46,7 @@ export type Niva = 'medarbetare' | 'enhetschef' | 'avdelningschef' | 'verksamhet
 export const NIVAER: { id: Niva; label: string; help: string }[] = [
   { id: 'medarbetare', label: 'Medarbetare', help: 'Du arbetar i verksamheten eller i en stödfunktion.' },
   { id: 'enhetschef', label: 'Enhetschef', help: 'Du leder en enhet, till exempel en mottagning eller en vårdcentral.' },
-  { id: 'avdelningschef', label: 'Avdelningschef', help: 'Du leder en avdelning, i vården eller på regionkontoret.' },
+  { id: 'avdelningschef', label: 'Avdelningschef', help: 'Du leder en avdelning, i vården eller på ledningskontoret.' },
   { id: 'verksamhetschef', label: 'Verksamhetschef', help: 'Du leder ett verksamhetsområde och prioriterar mellan enheter.' },
   { id: 'direktor', label: 'Direktör', help: 'Du leder en förvaltning eller hela regionens tjänsteorganisation.' },
   { id: 'politiker', label: 'Politiker', help: 'Du är förtroendevald i en styrelse eller nämnd.' },

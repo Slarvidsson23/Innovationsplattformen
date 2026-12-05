@@ -6,7 +6,7 @@ import { canSeeOverview } from '../domain/org';
 /** Personens plats i regionen: förvaltning, enhet, nivå och eventuell stödroll. */
 export function OrgForm() {
   const { me, setOrg } = useStore();
-  const [f, setF] = useState(me?.forvaltningId ?? 'regionkontoret');
+  const [f, setF] = useState(me?.forvaltningId ?? 'ledningskontoret');
   const [enhet, setEnhet] = useState(me?.enhet ?? '');
   const [level, setLevel] = useState<Niva>(me?.level ?? 'medarbetare');
   const [roll, setRoll] = useState(me?.stodrollId ?? '');
@@ -31,7 +31,7 @@ export function OrgForm() {
           <select id="org-f" className="input" value={f} onChange={(e) => { setF(e.target.value); setEnhet(''); }}>
             {ALL_ORGS_FOR_FORM.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>
-          {org && <span className="xs muted">{org.area}</span>}
+          {org && <span className="xs muted">{org.area}{org.organ ? `. Styrs av ${org.organ.toLowerCase().startsWith('region') ? org.organ : org.organ.charAt(0).toLowerCase() + org.organ.slice(1)}.` : ''}</span>}
         </div>
         <div className="field">
           <label htmlFor="org-e">{political ? 'Styrelse eller nämnd' : 'Avdelning, enhet eller verksamhet'}</label>

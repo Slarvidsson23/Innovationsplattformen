@@ -15,6 +15,19 @@ Det här är en **fungerande demonstrationsversion**. Den bygger på design- och
 | Lokal arbetsledare | Ta på sig föreslagna steg, registrera ett eget test med observation, bekräfta avslut eller be om mer stöd |
 | Alla | Idag-vy med det som väntar på ens svar, notiser, beslutsanteckningar, hur bilden av problemet ändrats, metodkort med tipstrappa och en profil med egna inställningar |
 
+### Design, process, mått och lärande
+
+- **Region Uppsalas grafiska profil:** liljeröd, Source Sans 3, ljusgrå bakgrund, plattor med nästan raka hörn och rundade knappar. Mörkt läge följer systeminställningen. Designlagret finns i `src/design.css`.
+- **Informationshierarki:** varje vy har ett sidhuvud med en primär handling (fylld), sekundära handlingar (kontur) och tertiär information (textlänk eller dämpad text). Rubriker i fem nivåer, kursiv för citat och frågor, fet för det viktigaste.
+- **Färgtaggar:** samma förvaltning, tema eller processteg har alltid samma färg (`src/content/tags.ts`).
+- **Skala:** Behov, Fall, Stöd och metoder och Styrdokument har sök, filter med antal per val, aktiva filter som chip, sortering, gruppering och vyerna kort, lista och tavla. Valen sparas per lista.
+- **Klickbar processkarta** (`/process`): sju steg med vem som leder, metoder, platsen i verktyget och förankringen i styrdokumenten. Samma karta visar var varje behov är och filtrerar Behov.
+- **Styrdokument** (`/styrdokument`): innovationsstrategin i sammandrag och övriga dokument med beslut och diarienummer, med länkar till var de följs i verktyget.
+- **Mål och mått** (`/matt`): fem mål från innovationsstrategin och elva mått som räknas på verktygets data, med mål, trend och ansvarig. Inga fåfängemått och inga mått per person.
+- **AI-förslag:** tema, förvaltning, varning för lösningsspråk, liknande behov och en sammanfattning inför bedömningen. I demonstrationen byggs de av regler och ordlikhet, utan AI-tjänst (`src/domain/ai.ts`).
+- **Medaljer** (`/medaljer`): nio förmågor med brons, silver och guld, räknade på det personen faktiskt gör. Bara för personen själv, inga poäng eller topplistor.
+- **Organisationen** följer ledningskontoret sedan 2024 (Regionkontoret och Resurscentrum sammanslagna), med nämnd per förvaltning. Kvalitet och patientsäkerhet finns i vårdförvaltningarna.
+
 ### Efter granskningen: regionens organisation och rättningar
 
 - **Region Uppsalas organisation i profilerna.** De nio förvaltningarna, regionkontorets avdelningar och regiondirektörens stab finns i `src/content/organisation.ts`. I Min profil väljer varje person förvaltning, enhet, nivå och eventuell roll i en stödfunktion.

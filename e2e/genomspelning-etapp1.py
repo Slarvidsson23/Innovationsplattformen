@@ -85,7 +85,7 @@ with sync_playwright() as p:
     expect(page.locator('text=Frågan kan prövas igen tidigast')).to_be_visible()
     page.check('text=Pröva en annan väg nu')
     page.check('text=Vänta och ta ställning igen')
-    page.click('text=Fortsätt')
+    page.click('button:text-is("Fortsätt")')
     expect(page.locator('text=Det här händer om du bekräftar')).to_be_visible()
     shot(page, '07-sara-sammanfattning')
     page.click('button:has-text("Bekräfta")')
@@ -97,7 +97,7 @@ with sync_playwright() as p:
     expect(page.locator('text=Föreslaget till dig').first).to_be_visible()
     shot(page, '08-jonas-idag')
     page.goto(BASE + '/behov/behov-trafik')
-    page.click('text=Nästa steg')
+    page.click('role=tab[name="Mitt nästa steg"]')
     while page.locator('button:has-text("Jag tar det")').count():
         page.locator('button:has-text("Jag tar det")').first.click()
         page.wait_for_timeout(150)

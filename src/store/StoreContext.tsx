@@ -12,6 +12,7 @@ import type { Assessment, CapabilityState, Obstacle, TestDecision, TestPoint } f
 import { addAssessment, createObstacle } from '../domain/coordination';
 import { DEFAULT_PREFS } from './seed';
 import { withOrg, type OrgChoice } from '../domain/org';
+import { suggestTheme } from '../domain/ai';
 
 interface Toast { id: number; text: string; kind: 'ok' | 'fel' }
 
@@ -160,6 +161,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         const coords = db.people.filter((p) => p.isCoordinator).map((p) => p.id);
         const updated: Need = {
           ...draft, authorId: m.id, status: 'inskickat', submittedAt: new Date().toISOString(),
+          unit: draft.unit || m.unit, theme: draft.theme || suggestTheme(draft)[0]?.theme || 'Övrigt',
           formulations: draft.formulations.length ? draft.formulations : [{ text: draft.title, at: new Date().toISOString(), by: m.id }],
           participants: draft.participants.length ? draft.participants : [{ personId: m.id, role: 'helhetsagare' }],
         };

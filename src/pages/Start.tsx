@@ -1,9 +1,12 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
 import { Icon } from '../components/ui';
+import { ProcessMap, Tag } from '../components/kit';
+import { isCase } from './Cases';
 
 export default function Start() {
-  const { deviceDrafts, login, me } = useStore();
+  const { deviceDrafts, login, me, db } = useStore();
+  const featured = db.needs.find((n) => isCase(n) && !['Akademiska sjukhuset', 'Lasarettet i Enköping', 'Nära vård och hälsa', 'Folktandvården'].includes(n.unit));
   const nav = useNavigate();
   const as = (id: string, to: string) => { login(id); nav(to); };
 
@@ -11,7 +14,7 @@ export default function Start() {
     <div className="page stack-lg">
       <section>
         <p className="eyebrow" style={{ color: 'var(--action)' }}>För alla som arbetar i Region Uppsala</p>
-        <h1 className="h1-xl" style={{ marginTop: 10, maxWidth: 760 }}>Vad behöver fungera bättre hos er?</h1>
+        <h1 className="display" style={{ marginTop: 10, maxWidth: 760 }}>Vad behöver fungera bättre hos er?</h1>
         <p className="lead">Få hjälp att beskriva behovet, pröva ett arbetssätt eller ta reda på vad som krävs för att införa en lösning. Börja själv, få kontakt med rätt stöd eller lär av en verksamhet som redan har gjort något liknande.</p>
       </section>
 
@@ -46,19 +49,28 @@ export default function Start() {
         </Link>
       </section>
 
-      <section className="card split" aria-labelledby="loftet">
-        <div style={{ flex: '1 1 280px' }}>
-          <h2 id="loftet" className="h2">Vårt löfte till dig</h2>
-          <p className="muted" style={{ marginTop: 8 }}>Du får ett begripligt besked. Du vet vem som tar emot din fråga och när du hör av den personen, även när svaret är att någon annan kan hjälpa er bättre.</p>
+      <section className="card stack-lg" aria-labelledby="loftet">
+        <div className="section-h">
+          <div className="stack" style={{ gap: 6 }}>
+            <span className="eyebrow"><Icon name="route" size={16} /> Så fungerar det</span>
+            <h2 id="loftet" className="h2" style={{ fontSize: '1.5rem' }}>Ett begripligt besked inom en vecka, och sedan vet du alltid vem som gör nästa steg</h2>
+          </div>
+          <Link to="/process" className="link-tertiary">Hela processen <Icon name="arrow" size={14} /></Link>
         </div>
-        <ol className="grid" style={{ flex: '2 1 520px', listStyle: 'none', padding: 0, margin: 0 }}>
-          {[['Beskriv', 'Med egna ord, när det passar er.'], ['Få besked', 'Med en namngiven mottagare och ett datum.'], ['Kom vidare', 'Och se hela tiden vem som gör nästa steg.']].map(([h, t], i) => (
-            <li key={h} className="stack" style={{ gap: 6 }}>
-              <span className="avatar">{i + 1}</span><strong>{h}</strong><span className="small muted">{t}</span>
-            </li>
-          ))}
-        </ol>
+        <ProcessMap linkTo={(x) => `/process?steg=${x}`} />
       </section>
+
+      {featured && (
+        <section className="split" aria-labelledby="fall-h">
+          <div className="main stack" style={{ gap: 6 }}>
+            <span className="eyebrow"><Icon name="map" size={16} /> Ett fall utanför vården</span>
+            <h2 id="fall-h" className="h2" style={{ fontSize: '1.5rem' }}>{featured.title}</h2>
+            <p className="lead" style={{ fontSize: '1.05rem' }}><span className="muted">Först trodde de:</span> <i>{featured.formulations[0]?.text}</i>. <span className="muted">Lärdom:</span> <b>{featured.assignment?.nextTimeAnswer}</b></p>
+            <span className="row" style={{ gap: 4 }}><Tag value={featured.unit} /><Tag value={featured.theme} /></span>
+          </div>
+          <div className="side stack"><Link to={`/fall/${featured.id}`} className="btn">Läs fallet <Icon name="arrow" size={16} /></Link><Link to="/fall" className="link-tertiary">Alla fall</Link></div>
+        </section>
+      )}
 
       <section className="card card-tint" aria-labelledby="prova">
         <h2 id="prova" className="h2">Prova hela fallet i demonstrationen</h2>
@@ -69,6 +81,8 @@ export default function Start() {
           <li><button className="btn btn-small" onClick={() => as('anna', '/idag')}>Anna, IT-centrum</button> svarar ”inte nu” på en överlämning.</li>
           <li><button className="btn btn-small" onClick={() => as('sara', '/behov/behov-trafik')}>Sara, chef</button> väljer en annan väg efter beskedet.</li>
           <li><button className="btn btn-small" onClick={() => as('jonas', '/idag')}>Jonas, lokal arbetsledare</button> tar över och bekräftar avslutet.</li>
+          <li><button className="btn btn-small" onClick={() => as('malin', '/matt')}>Malin, förvaltningsdirektör</button> följer mål och mått och beslutar om hinder.</li>
+          <li><button className="btn btn-small" onClick={() => as('bengt', '/oversikt/paverkan')}>Bengt, politiker i regionstyrelsen</button> ser ledningsunderlaget, aldrig enskilda personer.</li>
         </ol>
       </section>
     </div>

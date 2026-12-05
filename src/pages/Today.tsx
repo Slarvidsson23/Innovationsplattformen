@@ -14,6 +14,22 @@ import { risksFor } from '../domain/risks';
 import { Exercise } from './Learning';
 import type { RoleLens } from '../domain/types';
 import { canSeeOverview } from '../domain/org';
+import { Tag, MedalSvg } from '../components/kit';
+import { TIER_LABEL, medalsFor, unseen } from '../domain/achievements';
+
+/** En ny medalj visas en gång i Idag, med länk till alla medaljer. */
+function NewMedal() {
+  const { db, me, prefs } = useStore();
+  if (!me || !prefs.gamification) return null;
+  const fresh = unseen(medalsFor(db, me.id, prefs), prefs)[0];
+  if (!fresh) return null;
+  return (
+    <Link to="/medaljer" className="card card-tight card-link row" style={{ gap: 12, flexWrap: 'nowrap' }} aria-label={`Ny medalj: ${fresh.def.name}, ${TIER_LABEL[fresh.tier]}`}>
+      <MedalSvg tier={fresh.tier} icon={fresh.def.icon} size={44} />
+      <span className="stack" style={{ gap: 2 }}><span className="eyebrow">Ny medalj</span><b>{fresh.def.name} · {TIER_LABEL[fresh.tier]}</b><span className="xs muted">{fresh.def.why}</span></span>
+    </Link>
+  );
+}
 
 
 export default function Today() {
@@ -91,13 +107,13 @@ export default function Today() {
             ))}
           </Section>
 
-          <Section title="Dina behov">
+          <Section title="Dina pågående behov">
             <div className="grid">
-              {myNeeds.map((n) => (
-                <Link key={n.id} to={n.status === 'utkast' ? `/guide/${n.id}` : `/behov/${n.id}`} className="card card-tight card-link" style={n.status === 'utkast' ? { borderStyle: 'dashed' } : undefined}>
-                  <p className="eyebrow">{situation(n)}</p>
-                  <p style={{ fontWeight: 600, marginTop: 6 }}>{n.title}</p>
-                  <p className="small muted" style={{ marginTop: 6 }}>{n.status === 'utkast' ? (n.authorId === me.id ? 'Bara du ser det här' : `Delat med dig av ${person(n.authorId)?.name}`) : n.unit}</p>
+              {myNeeds.filter((n) => n.status !== 'avslutad').slice(0, 4).map((n) => (
+                <Link key={n.id} to={n.status === 'utkast' ? `/guide/${n.id}` : `/behov/${n.id}`} className="card card-tight card-link stack" style={{ gap: 8, ...(n.status === 'utkast' ? { borderStyle: 'dashed' } : {}) }}>
+                  <span className="eyebrow">{situation(n)}</span>
+                  <b>{n.title}</b>
+                  <span className="row" style={{ gap: 4 }}>{n.status === 'utkast' ? <span className="xs muted">{n.authorId === me.id ? 'Bara du ser det här' : `Delat med dig av ${person(n.authorId)?.name}`}</span> : <><Tag value={n.unit} />{n.theme && <Tag value={n.theme} />}</>}</span>
                 </Link>
               ))}
               {deviceDrafts.map((n) => (
@@ -107,8 +123,8 @@ export default function Today() {
                   <p className="small muted" style={{ marginTop: 6 }}>Öppna för att flytta det till ditt konto</p>
                 </Link>
               ))}
-              <Link to="/guide?ny=1" className="card card-tight card-link" style={{ display: 'grid', placeItems: 'center', minHeight: 110, color: 'var(--action)', fontWeight: 600 }}>+ Beskriv ett nytt behov</Link>
             </div>
+            <div className="row"><Link to="/behov" className="link-tertiary">Alla dina behov ({myNeeds.length}) <Icon name="arrow" size={14} /></Link><Link to="/guide?ny=1" className="link-tertiary"><Icon name="plus" size={14} /> Beskriv ett nytt behov</Link></div>
           </Section>
 
           <div className="grid" style={{ alignItems: 'start' }}>
@@ -134,6 +150,7 @@ export default function Today() {
         </div>
 
         <aside className="side stack">
+          <NewMedal />
           <Suggestions />
           <LensWidget lens={lens} />
           {db.needs.filter((n) => roleOf(n, me.id) && n.status !== 'avslutad' && n.handovers.some((h) => h.toId !== me.id && ['skickad', 'bekraftad', 'inte_nu'].includes(h.status))).slice(0, 2).map((n) => (

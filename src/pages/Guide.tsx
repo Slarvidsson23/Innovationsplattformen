@@ -7,6 +7,53 @@ import type { Answer, Need } from '../domain/types';
 import { formatDate, formatDateTime, uid } from '../domain/util';
 import { Icon } from '../components/ui';
 import { printOrCopy } from '../components/ResetButton';
+import { AI_NOTE, similarTo, solutionLanguage, suggestTheme } from '../domain/ai';
+import { accessTo } from '../domain/access';
+import { Tag } from '../components/kit';
+import { ALL_ORGS_FOR_FORM } from '../content/organisation';
+import { isCase } from './Cases';
+
+const THEME_OPTIONS = ['Tillgänglighet', 'Frigöra tid', 'Patientsäkerhet', 'Arbetsmiljö', 'Delaktighet', 'Hållbarhet', 'Övrigt'];
+
+/** AI-förslag: tema, förvaltning, lösningsspråk och liknande behov. Tydligt märkta, och personen avgör. */
+function AiSuggestions({ draft, setDraft }: { draft: Need; setDraft: (f: (d: Need) => Need) => void }) {
+  const { db, me } = useStore();
+  const themes = suggestTheme(draft);
+  const solution = solutionLanguage(Object.values(draft.answers).map((a) => a.text).join(' ') + ' ' + draft.title);
+  const similar = similarTo(db, draft, (n) => isCase(n) || (!!me && accessTo(n, me.id).kind !== 'ingen'));
+  const unit = draft.unit || me?.unit || '';
+  return (
+    <section className="ai-card" aria-labelledby="ai-h">
+      <span id="ai-h" className="ai-badge"><Icon name="ai" size={16} /> Förslag från verktyget</span>
+      <div className="row" style={{ gap: 18, alignItems: 'flex-start' }}>
+        <div className="field" style={{ flex: '1 1 220px' }}>
+          <span className="small" style={{ fontWeight: 600 }}>Tema</span>
+          <div className="row" style={{ gap: 6 }}>
+            {THEME_OPTIONS.map((t) => <Tag key={t} value={t} onClick={() => setDraft((d) => ({ ...d, theme: d.theme === t ? '' : t }))} pressed={draft.theme === t}
+              label={<>{t}{themes[0]?.theme === t && !draft.theme ? ' · föreslås' : ''}{draft.theme === t ? ' ✓' : ''}</>} />)}
+          </div>
+          {themes[0] && <span className="xs muted">Föreslås för att du skrev <i>{themes[0].why.slice(0, 3).join(', ')}</i>.</span>}
+        </div>
+        <div className="field" style={{ flex: '1 1 220px' }}>
+          <label htmlFor="g-forv" className="small">Förvaltning</label>
+          <select id="g-forv" className="input" value={unit} onChange={(e) => setDraft((d) => ({ ...d, unit: e.target.value }))}>
+            <option value="">Välj förvaltning</option>
+            {ALL_ORGS_FOR_FORM.filter((o) => o.id !== 'politik').map((o) => <option key={o.id} value={o.name}>{o.name}</option>)}
+          </select>
+          {me && !draft.unit && <span className="xs muted">Förvald från din profil.</span>}
+        </div>
+      </div>
+      {solution && <p className="small card card-tight card-wait"><b>Beskrivet som en lösning?</b> Du skrev <i>”{solution}”</i>. Stödet hjälper mest om du beskriver problemet: vad som händer idag och för vem. Lösningen kan komma efter ett första test.</p>}
+      {similar.length > 0 && (
+        <div className="stack" style={{ gap: 6 }}>
+          <span className="small" style={{ fontWeight: 600 }}>Liknande behov och fall</span>
+          {similar.map(({ n, shared }) => <Link key={n.id} to={isCase(n) ? `/fall/${n.id}` : `/behov/${n.id}`} className="small">{n.title} <span className="xs muted">· {n.unit} · gemensamt: {shared.slice(0, 3).join(', ')}</span></Link>)}
+        </div>
+      )}
+      <p className="xs muted"><Icon name="shield" size={12} /> {AI_NOTE} <Link to="/om#ai">Om AI i verktyget</Link></p>
+    </section>
+  );
+}
 
 function newDraft(authorId: string): Need {
   return {
@@ -143,6 +190,8 @@ export default function Guide() {
           );
         })}
       </article>
+
+      <AiSuggestions draft={draft} setDraft={setDraft} />
 
       <section className="card card-tint" aria-labelledby="rad">
         <p id="rad" className="eyebrow" style={{ color: 'var(--action-ink)' }}>{advice.title}</p>

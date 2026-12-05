@@ -5,6 +5,8 @@ import { answerSuggestion, pendingSuggestions, preferredView, rememberChoice } f
 import { needText, similarNeeds, visibleInOverview, wordFor } from '../domain/insights';
 import { NeedJourney } from '../components/viz';
 import { actionsFor, beskedDue, type Anchor } from '../domain/actions';
+import { ProcessMap, Tag } from '../components/kit';
+import { processStepOf } from '../content/process';
 import { needsBeskedAction } from '../domain/stage2';
 import { Capabilities, Certificate, Implementation, RetroForm, RetroView, TestLoop } from './Stage2';
 import { ResponsibilityMap } from './ResponsibilityMap';
@@ -180,16 +182,17 @@ function FullView({ need: n }: { need: Need }) {
   return (
     <div className="page stack-lg">
       <div>
-        <div className="row"><span className="chip">{n.unit || 'Okänd verksamhet'}</span><span className="chip chip-action">{situation(n)}</span>{n.assignment && n.assignment.closure !== 'avslutat' && <span className="xs muted">Coachning till {formatDate(n.assignment.endDate)}</span>}</div>
+        <div className="row"><Tag value={n.unit || 'Okänd verksamhet'} />{n.theme && <Tag value={n.theme} />}<span className="chip chip-action">{situation(n)}</span>{n.assignment && n.assignment.closure !== 'avslutat' && <span className="xs muted">Coachning till {formatDate(n.assignment.endDate)}</span>}</div>
         <h1 className="h1" style={{ marginTop: 10 }}>{n.title}</h1>
         {n.formulations.at(-1) && n.formulations.at(-1)!.text.trim() !== n.title.trim() && <p className="lead" style={{ marginTop: 6 }}>{n.formulations.at(-1)!.text}</p>}
+        <div className="card card-tight" style={{ marginTop: 14 }}><ProcessMap compact current={processStepOf(n)} linkTo={(x) => `/process?steg=${x}`} label="Var behovet är i processen" /></div>
         <PromiseBar need={n} />
         <p className="xs muted" style={{ marginTop: 8 }}>Du ser behovet som {({ helhetsagare: 'helhetsägare', lokal: 'lokal arbetsledare', samordnare: 'stödsamordnare', bidrag: 'bidragsgivare' } as const)[role ?? 'bidrag'] ?? 'författare'}</p>
       </div>
 
-      <div role="tablist" aria-label="Visa behovet" className="row" style={{ gap: 4, padding: 4, background: '#E9EDF1', borderRadius: 12, alignSelf: 'flex-start' }}>
+      <div role="tablist" aria-label="Visa behovet" className="lens-tabs">
         {([['nasta', 'Mitt nästa steg'], ['helheten', 'Helheten'], ['risk', 'Det som kan fastna'], ['larande', 'Lärande']] as const).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={lens === k} className="btn btn-small" style={{ border: 0, background: lens === k ? '#fff' : 'transparent' }} onClick={() => setLens(k)}>{l}</button>
+          <button key={k} role="tab" aria-selected={lens === k} className="lens-tab" onClick={() => setLens(k)}>{l}</button>
         ))}
       </div>
 

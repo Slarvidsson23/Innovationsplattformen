@@ -1,5 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
+import { canSeeOverview } from '../domain/org';
+import { Icon } from './ui';
 
 /** Undermeny för Lära: ett namn per sak, samma på alla sidor. */
 export function LearnNav() {
@@ -7,22 +9,26 @@ export function LearnNav() {
   if (!me) return null;
   return (
     <nav className="subnav" aria-label="Lära">
-      <NavLink to="/larande">Mitt lärande</NavLink>
-      <NavLink to="/fall">Fall</NavLink>
-      <NavLink to="/stod" className={({ isActive }) => (isActive || location.hash.includes('/metod') ? 'active' : '')}>Stöd och metoder</NavLink>
-      <NavLink to="/kollegor">Hitta en kollega</NavLink>
+      <NavLink to="/larande"><Icon name="compass" size={16} />Mitt lärande</NavLink>
+      <NavLink to="/medaljer"><Icon name="medal" size={16} />Medaljer</NavLink>
+      <NavLink to="/fall"><Icon name="map" size={16} />Fall</NavLink>
+      <NavLink to="/stod" className={({ isActive }) => (isActive || location.hash.includes('/metod') ? 'active' : '')}><Icon name="book" size={16} />Stöd och metoder</NavLink>
+      <NavLink to="/kollegor"><Icon name="users" size={16} />Hitta en kollega</NavLink>
+      <NavLink to="/process"><Icon name="route" size={16} />Processen</NavLink>
     </nav>
   );
 }
 
-/** Undermeny för stödteamet: det egna arbetet och sammanställningarna. */
+/** Undermeny för stödteamet och ledningen: det egna arbetet och sammanställningarna. */
 export function CoordinationNav() {
   const { me } = useStore();
-  if (!me?.isCoordinator) return null;
+  if (!canSeeOverview(me)) return null;
   return (
-    <nav className="subnav" aria-label="Samordning">
-      <NavLink to="/samordning">Inflöde och uppdrag</NavLink>
-      <NavLink to="/oversikt" className={() => (location.hash.includes('/oversikt') ? 'active' : '')}>Översikt</NavLink>
+    <nav className="subnav" aria-label={me?.isCoordinator ? 'Samordning' : 'Översikt'}>
+      {me?.isCoordinator && <NavLink to="/samordning"><Icon name="inbox" size={16} />Inflöde och uppdrag</NavLink>}
+      <NavLink to="/oversikt" className={() => (location.hash.includes('/oversikt') ? 'active' : '')}><Icon name="chart" size={16} />Översikt</NavLink>
+      <NavLink to="/matt"><Icon name="target" size={16} />Mål och mått</NavLink>
+      <NavLink to="/styrdokument"><Icon name="doc" size={16} />Styrdokument</NavLink>
     </nav>
   );
 }

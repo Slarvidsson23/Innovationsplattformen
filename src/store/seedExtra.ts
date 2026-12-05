@@ -206,7 +206,7 @@ export function extraNeeds(d: D, iso: D): Need[] {
     }),
     base({
       id: 'behov-introduktion', title: 'Nyanställda saknar behörigheter första veckan', status: 'avslutad', authorId: 'tove',
-      unit: 'Regionkontoret', theme: 'Frigöra tid', createdAt: d(-160), submittedAt: d(-159),
+      unit: 'Ledningskontoret', theme: 'Frigöra tid', createdAt: d(-160), submittedAt: d(-159),
       answers: { vem: { text: 'Nyanställda och deras chefer.', unknown: false }, idag: { text: 'Det tar ungefär en vecka innan alla behörigheter fungerar. Chefer ringer IT flera gånger.', unknown: false } },
       formulations: [
         { text: 'IT är för långsamt med behörigheter.', at: iso(-160), by: 'tove' },
@@ -221,7 +221,7 @@ export function extraNeeds(d: D, iso: D): Need[] {
         confidenceBefore: 45, ownerId: 'tove', createdBy: 'tove', createdAt: iso(-130), plannedEnd: iso(-95).slice(0, 10), startedAt: iso(-128), status: 'beslutat',
         baseline: weekly(d, [6, 7, 5, 8, 6, 7], -130), points: weekly(d, [3, 2, 3, 2, 2, 3], -95),
         result: 'Full behörighet tog två till tre dagar under hela testet. Det som återstod var fysiska kort, som beställs av en annan funktion.',
-        predictionHeld: 'ja', confidenceAfter: 85, decision: 'fortsatt', decisionText: 'Checklistan blir standard för alla chefer i regionkontoret.', decidedBy: 'ingrid', decidedAt: iso(-93),
+        predictionHeld: 'ja', confidenceAfter: 85, decision: 'fortsatt', decisionText: 'Checklistan blir standard för alla chefer på ledningskontoret.', decidedBy: 'ingrid', decidedAt: iso(-93),
       }],
       decisions: [{
         id: 'ind-1', at: iso(-92), by: 'tove', kind: 'aterblick', testId: 'test-intro', decision: 'Checklistan blir standard',

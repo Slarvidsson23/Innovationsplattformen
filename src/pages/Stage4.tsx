@@ -17,7 +17,7 @@ export function RiskPanel({ need: n }: { need: Need }) {
       <h2 id="risk-h" className="h2">{risks.length ? `${risks.length} saker riskerar att hamna mellan stolarna` : 'Inget riskerar att hamna mellan stolarna'}</h2>
       {risks.length === 0 && <p className="small">Alla åtaganden har en bekräftad ägare, inga överlämningar är obesvarade och det finns ett nästa steg.</p>}
       {risks.map((r, i) => (
-        <div key={i} className="row between card card-tight" style={{ background: '#fff' }}>
+        <div key={i} className="row between card card-tight">
           <div className="stack" style={{ gap: 2 }}>
             <span className="chip chip-wait" style={{ alignSelf: 'flex-start' }}>{RISK_LABEL[r.kind]}</span>
             <span className="small" style={{ fontWeight: 600 }}>{r.text}</span>

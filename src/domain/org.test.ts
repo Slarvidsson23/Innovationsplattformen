@@ -9,8 +9,8 @@ const db = seed(new Date('2026-12-05T09:00:00'));
 const p = (id: string) => db.people.find((x) => x.id === id)!;
 
 describe('regionens organisation', () => {
-  test('nio förvaltningar och alla exempelpersoner hör till en av dem eller till politiken', () => {
-    expect(FORVALTNINGAR).toHaveLength(9);
+  test('åtta förvaltningar och alla exempelpersoner hör till en av dem eller till politiken', () => {
+    expect(FORVALTNINGAR).toHaveLength(8);
     const ids = new Set([...FORVALTNINGAR.map((f) => f.id), 'politik']);
     for (const person of db.people) expect(ids.has(person.forvaltningId!)).toBe(true);
   });
@@ -24,7 +24,7 @@ describe('regionens organisation', () => {
   });
 
   test('en stödroll ger stödfunktion, och innovationsrådgivare blir mottagning', () => {
-    const tove = withOrg(p('tove'), { forvaltningId: 'regionkontoret', enhet: 'Forsknings- och innovationsavdelningen', level: 'medarbetare', stodrollId: 'innovationsradgivare' });
+    const tove = withOrg(p('tove'), { forvaltningId: 'ledningskontoret', enhet: 'Forsknings- och innovationsavdelningen', level: 'medarbetare', stodrollId: 'innovationsradgivare' });
     expect(tove.supportActorId).toBe('innovation');
     expect(tove.isCoordinator).toBe(true);
     expect(tove.title).toBe('Innovationsrådgivare, Forsknings- och innovationsavdelningen');

@@ -27,7 +27,7 @@ export const DEFAULT_PREFS: Preferences = {
   channel: 'verktyget',
 };
 
-export const DB_VERSION = 7;
+export const DB_VERSION = 8;
 
 export function seed(now: Date = new Date()): Database {
   const t = todayISO(now);

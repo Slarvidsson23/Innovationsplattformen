@@ -1,3 +1,5 @@
+import { Icon } from '../components/ui';
+import { AI_NOTE, beskedSummary } from '../domain/ai';
 // Samma löfte i varje vy: vem gör nästa steg, vilket stöd har vi lovat och vad ska verksamheten kunna själv efteråt.
 // Här finns också den gemensamma bedömningen och omprövningen innan ett test bestäms.
 import { useState } from 'react';
@@ -45,6 +47,11 @@ export function AssessmentPanel({ need: n }: { need: Need }) {
     <section className="card stack" aria-labelledby="bed-h">
       <div className="row between"><h2 id="bed-h" className="h2">Gemensam bedömning</h2><span className="xs muted">{list.length ? `${list.length} i stödteamet har bedömt` : 'Ingen har bedömt ännu'}</span></div>
       <p className="small muted">Ett gemensamt underlag innan besked: coacha, vägvisa, pausa eller tacka nej. Omdömena räknas inte ihop till en poäng.</p>
+      <div className="ai-card">
+        <span className="ai-badge"><Icon name="ai" size={16} /> Sammanfattning inför bedömningen</span>
+        <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{beskedSummary(n).map((x) => <li key={x}>{x}</li>)}</ul>
+        <span className="xs muted">{AI_NOTE}</span>
+      </div>
       {list.length > 0 && !mine && <p className="small card card-tight card-wait">{list.length === 1 ? 'En kollega' : `${list.length} kollegor`} har redan bedömt. Deras omdömen visas när du har sparat din egen, så att du inte påverkas av dem.</p>}
       {list.length > 0 && mine && (
         <div className="table-wrap">

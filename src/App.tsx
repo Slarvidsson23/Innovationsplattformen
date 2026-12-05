@@ -17,11 +17,15 @@ import Cases from './pages/Cases';
 import Colleagues from './pages/Colleagues';
 import OpenData from './pages/OpenData';
 import MyNeeds from './pages/MyNeeds';
+import ProcessPage from './pages/ProcessPage';
+import StyrdokumentPage from './pages/StyrdokumentPage';
+import MeasuresPage from './pages/MeasuresPage';
+import MedalsPage from './pages/MedalsPage';
 import { canSeeOverview } from './domain/org';
 import { ALL_ORGS_FOR_FORM } from './content/organisation';
 
 /** Sidor som hör till Lära i huvudmenyn. */
-export const LEARN = ['/larande', '/fall', '/stod', '/metod', '/kollegor'];
+export const LEARN = ['/larande', '/fall', '/stod', '/metod', '/kollegor', '/medaljer', '/process', '/styrdokument'];
 
 function Header() {
   const { db, me, login } = useStore();
@@ -37,16 +41,17 @@ function Header() {
         <nav className="nav" aria-label="Huvudmeny">
           {me ? (
             <>
-              <NavLink to="/idag">Idag{unread > 0 && <span className="badge" aria-label={`${unread} nya`}>{unread}</span>}</NavLink>
-              <NavLink to="/behov" end>Behov</NavLink>
-              {me.isCoordinator ? <NavLink to="/samordning" className={({ isActive }) => (isActive || pathname.startsWith('/oversikt') ? 'active' : '')}>Samordning</NavLink>
-                : canSeeOverview(me) ? <NavLink to="/oversikt">Översikt</NavLink> : null}
-              <NavLink to="/larande" className={() => (LEARN.some((x) => pathname.startsWith(x)) ? 'active' : '')}>Lära</NavLink>
-              <NavLink to="/profil">Min profil</NavLink>
+              <NavLink to="/idag"><Icon name="home" size={18} />Idag{unread > 0 && <span className="badge" aria-label={`${unread} nya`}>{unread}</span>}</NavLink>
+              <NavLink to="/behov" end><Icon name="layers" size={18} />Behov</NavLink>
+              {me.isCoordinator ? <NavLink to="/samordning" className={({ isActive }) => (isActive || pathname.startsWith('/oversikt') || pathname.startsWith('/matt') ? 'active' : '')}><Icon name="hub" size={18} />Samordning</NavLink>
+                : canSeeOverview(me) ? <NavLink to="/oversikt" className={({ isActive }) => (isActive || pathname.startsWith('/matt') ? 'active' : '')}><Icon name="chart" size={18} />Översikt</NavLink> : null}
+              <NavLink to="/larande" className={() => (LEARN.some((x) => pathname.startsWith(x)) ? 'active' : '')}><Icon name="book" size={18} />Lära</NavLink>
+              <NavLink to="/profil"><Icon name="user" size={18} />Min profil</NavLink>
             </>
           ) : (
             <>
               <NavLink to="/" end>Start</NavLink>
+              <NavLink to="/process">Så fungerar det</NavLink>
               <NavLink to="/fall">Fall</NavLink>
               <NavLink to="/stod">Stöd och metoder</NavLink>
               <NavLink to="/om">Om</NavLink>
@@ -105,6 +110,10 @@ export default function App() {
           <Route path="/oppna-data" element={<OpenData />} />
           <Route path="/metod/:id" element={<MethodPage />} />
           <Route path="/profil" element={<Profile />} />
+          <Route path="/process" element={<ProcessPage />} />
+          <Route path="/styrdokument" element={<StyrdokumentPage />} />
+          <Route path="/matt" element={<MeasuresPage />} />
+          <Route path="/medaljer" element={<MedalsPage />} />
           <Route path="/om" element={<About />} />
           <Route path="*" element={<div className="page"><h1 className="h1">Sidan finns inte</h1><p className="lead"><Link to="/">Till startsidan</Link></p></div>} />
         </Routes>
@@ -112,6 +121,8 @@ export default function App() {
       <footer className="footer">
         <div className="footer-in">
           <span>Skriv inte patient- eller personuppgifter i dina beskrivningar.</span>
+          <Link to="/process">Så fungerar tjänsten</Link>
+          <Link to="/styrdokument">Styrdokumenten</Link>
           <Link to="/om">Om demonstrationen och dina uppgifter</Link>
           <Link to="/oppna-data">Öppna data</Link>
         </div>

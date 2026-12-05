@@ -49,7 +49,7 @@ function PlanTest({ need: n, onDone, from, mall }: { need: Need; onDone: () => v
     <div className="card card-tight card-tint stack">
       {from && <p className="small"><strong>Nästa test efter test med ”{from.change}”.</strong> Ni ville justera: {from.decisionText}</p>}
       {mall && src && (
-        <div className="card card-tight stack" style={{ background: '#fff' }}>
+        <div className="card card-tight stack">
           <p className="eyebrow">Mall från fallet ”{mall.title}”, {mall.unit}</p>
           <div className="grid small" style={{ gap: 10 }}>
             <div><p className="xs muted">De undersökte</p><p>{mall.formulations.at(-1)?.text}</p></div>

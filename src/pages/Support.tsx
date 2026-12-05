@@ -1,7 +1,20 @@
 import { LearnNav } from '../components/SubNav';
 import { Link } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
-import { useState } from 'react';
+import { useCallback, useMemo, useState, type CSSProperties } from 'react';
+import { FilterBar, SectionHead, Tag, useFacets, useViewState } from '../components/kit';
+import { tagStyle } from '../content/tags';
+import { Icon } from '../components/ui';
+import type { SupportActor } from '../domain/types';
+
+/** Situationer som stödkatalogen ordnas efter, i stället för efter organisation (designdokumentet 7.2). */
+const SITUATIONS = ['Förstå och pröva', 'System och data', 'Regler och sekretess', 'Pengar och inköp', 'Människor och kommunikation', 'Kvalitet och forskning', 'Säkerhet'];
+const SITUATION: Record<string, string[]> = {
+  innovation: ['Förstå och pröva'], verksamhetsutveckling: ['Förstå och pröva'], kvalitet: ['Kvalitet och forskning', 'Förstå och pröva'],
+  system: ['System och data'], ai: ['System och data', 'Förstå och pröva'], dataskydd: ['Regler och sekretess', 'System och data'],
+  sakerhet: ['Säkerhet', 'System och data'], juridik: ['Regler och sekretess'], inkop: ['Pengar och inköp'], ekonomi: ['Pengar och inköp'],
+  hr: ['Människor och kommunikation'], kommunikation: ['Människor och kommunikation'], forskning: ['Kvalitet och forskning'], arkiv: ['Regler och sekretess'],
+};
 import { METHODS, METHOD_PHASE, PHASES } from '../content/methods';
 import { LENS_LABEL } from '../domain/adapt';
 import type { RoleLens } from '../domain/types';
@@ -12,7 +25,14 @@ export default function Support() {
   const { db, me, prefs } = useStore();
   const explored = me && prefs.gamification ? exploredMethods(db, me.id, Object.keys(prefs.practice)) : undefined;
   const [role, setRole] = useState<'' | RoleLens>('');
-  const shown = METHODS.filter((m) => !role || m.for.includes(role));
+  const shownMethods = METHODS.filter((m) => !role || m.for.includes(role));
+  const [state, set] = useViewState('stod', { q: '', sel: {}, sort: '', group: 'ingen', view: 'kort' });
+  const defs = useMemo(() => [
+    { id: 'sit', label: 'Jag behöver hjälp med', icon: 'compass' as const, get: (a: SupportActor) => SITUATION[a.id] ?? [], order: SITUATIONS, color: true },
+    { id: 'plats', label: 'Var i regionen', icon: 'building' as const, get: (a: SupportActor) => [a.placement?.startsWith('Vårdförvaltningarna') ? 'Vårdförvaltningarna' : a.placement?.includes('ledningskontoret') || a.placement?.startsWith('Ledningskontoret') ? 'Ledningskontoret' : 'Förvaltningarna'] },
+  ], []);
+  const text = useCallback((a: SupportActor) => `${a.name} ${a.placement ?? ''} ${a.helpsWith} ${a.requires} ${(SITUATION[a.id] ?? []).join(' ')}`, []);
+  const { shown, facets } = useFacets(db.supportActors, state, defs, text);
   return (
     <div className="page stack-lg">
       <LearnNav />
@@ -22,12 +42,14 @@ export default function Support() {
       </div>
 
       <section className="stack" aria-labelledby="stod">
-        <h2 id="stod" className="h2">Vem kan hjälpa till</h2>
-        <div className="grid">
-          {db.supportActors.map((s) => (
-            <article key={s.id} className="card stack">
-              <div><h3 style={{ fontSize: 18 }}>{s.name}</h3>{s.placement && <p className="xs muted">{s.placement}</p>}</div>
+        <SectionHead id="stod" icon="users" title="Vem kan hjälpa till" sub="Välj vad du behöver hjälp med. Varje funktion visar var den finns i regionen och vad som krävs av er." />
+        <FilterBar label="Filtrera stödfunktioner" state={state} set={set} facets={facets} total={db.supportActors.length} shown={shown.length} placeholder="Sök, till exempel upphandling, personuppgifter eller test" />
+        <div className="grid stagger">
+          {shown.map((s) => (
+            <article key={s.id} className="card stack ncard" style={tagStyle(SITUATION[s.id]?.[0] ?? s.id) as CSSProperties}>
+              <div><h3 className="h3" style={{ fontSize: '1.15rem' }}>{s.name}</h3>{s.placement && <p className="xs muted"><Icon name="building" size={12} /> {s.placement}</p>}</div>
               <p className="small">{s.helpsWith}</p>
+              <span className="row" style={{ gap: 4 }}>{(SITUATION[s.id] ?? []).map((x) => <Tag key={x} value={x} />)}</span>
               <dl className="small" style={{ margin: 0 }}>
                 <dt className="xs muted">Hur länge</dt><dd style={{ margin: '0 0 6px' }}>{s.duration}</dd>
                 <dt className="xs muted">Det krävs av er</dt><dd style={{ margin: '0 0 6px' }}>{s.requires}</dd>
@@ -53,7 +75,7 @@ export default function Support() {
           {PHASES.map((ph, i) => (
             <div key={ph.id} className="discovery-col" role="listitem">
               <div className="discovery-head"><span className="discovery-num">{i + 1}</span><div><b>{ph.label}</b><span>{ph.question}</span></div></div>
-              {shown.filter((m) => METHOD_PHASE[m.id]?.phase === ph.id).map((m) => (
+              {shownMethods.filter((m) => METHOD_PHASE[m.id]?.phase === ph.id).map((m) => (
                 <Link key={m.id} to={`/metod/${m.id}`} className={`card card-tight card-link ${explored && !explored.has(m.id) ? 'unexplored' : ''}`} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   <span style={{ fontWeight: 700 }}>{m.action}</span>
                   {explored && <span className={`xs ${explored.has(m.id) ? '' : 'muted'}`} style={{ fontWeight: 600, color: explored.has(m.id) ? 'var(--good-ink)' : undefined }}>{explored.has(m.id) ? '✓ Du har använt den' : 'Outforskad'}</span>}

@@ -1,5 +1,6 @@
 import { ResetButton } from '../components/ResetButton';
 import { useStore } from '../store/StoreContext';
+import { Icon } from '../components/ui';
 
 export default function About() {
   const { resetDemo } = useStore();
@@ -28,6 +29,25 @@ export default function About() {
           <li>Logga in som <strong>Sara</strong>. Välj en annan väg och bekräfta.</li>
           <li>Logga in som <strong>Jonas</strong>. Ta det föreslagna steget, markera det klart, och när Erik föreslagit avslut: bekräfta att ni tar över eller be om mer stöd.</li>
         </ol>
+      </section>
+      <section id="ai" className="card stack" style={{ scrollMarginTop: 20 }}>
+        <span className="eyebrow"><Icon name="ai" size={16} /> AI i verktyget</span>
+        <h2 className="h2">Så kan AI hjälpa, och var gränsen går</h2>
+        <p className="small">I demonstrationen bygger förslagen på enkla regler och ordlikhet i webbläsaren. Ingen text skickas till någon AI-tjänst. I drift kan samma ställen använda en språkmodell som regionen godkänt enligt Policy för digitalisering och AI.</p>
+        <div className="grid">
+          {[
+            ['pen', 'Beskriva behovet', 'Förslag på tema och förvaltning. Varning när ett behov beskrivs som en lösning, och när texten ser ut att innehålla personnummer.'],
+            ['search', 'Hitta det som redan finns', 'Liknande behov, fall och kollegor som gjort något liknande, med de ord som är gemensamma.'],
+            ['flag', 'Förbereda besked', 'En sammanfattning av behovskortet inför stödteamets gemensamma bedömning.'],
+            ['chart', 'Se mönster', 'Signaler när flera behov liknar varandra eller väntar hos samma funktion.'],
+          ].map(([icon, t, d]) => <div key={t} className="card card-tight stack" style={{ gap: 4 }}><Icon name={icon as 'pen'} size={20} color="var(--lilja)" /><b>{t}</b><span className="small muted">{d}</span></div>)}
+        </div>
+        <ul className="small stack" style={{ margin: 0, paddingLeft: 18 }}>
+          <li><b>Personen avgör alltid.</b> Förslag är märkta och ändrar aldrig något i tysthet.</li>
+          <li><b>Inga beslut fattas av AI.</b> Besked, prioriteringar och beslut om tester fattas av människor.</li>
+          <li><b>Bara det man får se.</b> Förslag bygger bara på behov och fall som personen har rätt att se.</li>
+          <li><b>Inga patient- eller personuppgifter</b> skickas till en språkmodell. Det krävs en konsekvensbedömning innan drift.</li>
+        </ul>
       </section>
       <section className="card card-wait stack">
         <h2 className="h2">Börja om</h2>

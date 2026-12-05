@@ -1,3 +1,6 @@
+import { useCallback, useMemo, type CSSProperties } from 'react';
+import { FilterBar, PageHeader, Tag, useFacets, useViewState } from '../components/kit';
+import { tagStyle } from '../content/tags';
 import { LearnNav } from '../components/SubNav';
 // Casebanken: avslutade behov som andra kan lära av.
 // Varje fall visar första problembilden, vad som ändrade den, vad teamet prövade och vad det sedan kunde göra självt.
@@ -17,36 +20,48 @@ export function isCase(n: Need) {
   return n.status === 'avslutad' && !!n.assignment?.nextTimeAnswer;
 }
 
+const DECISION_OF: Record<string, string> = { fortsatt: 'Fortsatte', justera: 'Justerade', avsluta: 'Avslutade försöket', infor: 'Införde' };
+
 export default function Cases() {
   const { db, prefs } = useStore();
   const { id } = useParams();
-  const cases = db.needs.filter(isCase).sort((a, b) => Number(prefs.interests.includes(b.theme)) - Number(prefs.interests.includes(a.theme)));
+  const cases = useMemo(() => db.needs.filter(isCase), [db]);
+  const [state, set] = useViewState('fall', { q: '', sel: {}, sort: 'intresse', group: 'ingen', view: 'kort' });
+  const defs = useMemo(() => [
+    { id: 'tema', label: 'Tema', icon: 'tag' as const, get: (n: Need) => [n.theme], color: true },
+    { id: 'forv', label: 'Förvaltning', icon: 'building' as const, get: (n: Need) => [n.unit], color: true },
+    { id: 'utfall', label: 'Utfall', icon: 'flag' as const, get: (n: Need) => [...new Set(tests(n).filter((t) => t.decision).map((t) => DECISION_OF[t.decision!]))] },
+    { id: 'metod', label: 'Metod', icon: 'book' as const, get: (n: Need) => [...(tests(n).length ? ['Små tester'] : []), ...(n.decisions.length ? ['Återblick'] : []), ...(n.commitments.some((c) => /intervju|samtal/i.test(c.what)) ? ['Intervjuer'] : []), ...(n.implementation ? ['Vägval inför införande'] : [])] },
+  ], []);
+  const text = useCallback((n: Need) => `${n.title} ${n.unit} ${n.theme} ${n.formulations.map((f) => f.text).join(' ')} ${n.assignment?.nextTimeAnswer ?? ''} ${tests(n).map((t) => t.change).join(' ')}`, []);
+  const { shown, facets } = useFacets(cases, state, defs, text);
+  const sorted = [...shown].sort((a, b) => state.sort === 'titel' ? a.title.localeCompare(b.title, 'sv') : state.sort === 'nyast' ? (b.assignment?.endDate ?? '').localeCompare(a.assignment?.endDate ?? '') : Number(prefs.interests.includes(b.theme)) - Number(prefs.interests.includes(a.theme)));
   const c = id ? cases.find((x) => x.id === id) : undefined;
   if (id && c) return <CaseView n={c} />;
   return (
     <div className="page stack-lg">
       <LearnNav />
       <LearnTabs current="fall" />
-      <div>
-        <h1 className="h1">Fall</h1>
-        <p className="lead" style={{ marginTop: 6 }}>Fall från verksamheter i regionen. Varje fall visar vad som hände, vad verksamheten lärde sig och vad nästa team kan pröva.</p>
-      </div>
-      <div className="grid">
-        {cases.map((n) => {
+      <PageHeader eyebrow="Fall från regionen" icon="map" title="Se hur andra har gjort"
+        lead="Varje fall visar vad teamet först trodde, vad de såg, vad de testade och vad nästa team kan pröva. Använd ett fall som mall för ert eget test." />
+      <FilterBar label="Sök och filtrera fall" state={state} set={set} facets={facets} total={cases.length} shown={shown.length}
+        placeholder="Sök på problem, lärdom eller förvaltning" sorts={[['intresse', 'Mina intressen först'], ['nyast', 'Nyast först'], ['titel', 'Titel A–Ö']]} />
+      <div className="grid stagger">
+        {sorted.map((n) => {
           const t = tests(n).find((x) => x.status === 'beslutat');
           return (
-            <Link key={n.id} to={`/fall/${n.id}`} className="card card-link stack case-card">
-              <span className="row" style={{ gap: 6 }}><Origin n={n} /><span className="eyebrow">{n.unit} · {n.theme}{prefs.interests.includes(n.theme) ? ' · ditt intresseområde' : ''}</span></span>
-              <h2 className="h2" style={{ fontSize: 20 }}>{n.title}</h2>
-              <p className="small"><span className="muted">Först trodde de:</span> {n.formulations[0]?.text}</p>
+            <Link key={n.id} to={`/fall/${n.id}`} className="card card-link stack case-card ncard" style={tagStyle(n.theme) as CSSProperties}>
+              <span className="row" style={{ gap: 6 }}><Origin n={n} /><Tag value={n.unit} /><Tag value={n.theme} />{prefs.interests.includes(n.theme) && <span className="chip chip-action"><Icon name="star" size={12} /> Ditt intresse</span>}</span>
+              <h2 className="h2" style={{ fontSize: '1.2rem' }}>{n.title}</h2>
+              <p className="small"><span className="muted">Först trodde de:</span> <i>{n.formulations[0]?.text}</i></p>
               <p className="small"><span className="muted">Sedan såg de:</span> {n.formulations.at(-1)?.text}</p>
               {t && <p className="small"><span className="muted">De testade:</span> {t.change}</p>}
-              <p className="small" style={{ fontWeight: 600, color: 'var(--good-ink)' }}>Lärdom: ”{n.assignment!.nextTimeAnswer}”</p>
+              <p className="small" style={{ fontWeight: 600, color: 'var(--good-ink)' }}><Icon name="bulb" size={14} /> Lärdom: ”{n.assignment!.nextTimeAnswer}”</p>
             </Link>
           );
         })}
       </div>
-      <p className="xs muted">Varje fall är märkt med sitt ursprung. Ett dokumenterat fall är granskat av verksamheten. Ett demoexempel är påhittat för att visa formatet. Alla fall i demonstrationen är demoexempel.</p>
+      <p className="tertiary">Varje fall är märkt med sitt ursprung. Ett dokumenterat fall är granskat av verksamheten. Ett demoexempel är påhittat för att visa formatet. Alla fall i demonstrationen är demoexempel.</p>
     </div>
   );
 }
