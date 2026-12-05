@@ -24,6 +24,8 @@ export function derivedLens(db: Database, personId: string): RoleLens {
   if (roles.includes('helhetsagare')) return 'chef';
   if (roles.includes('lokal')) return 'ledare';
   if (p?.supportActorId) return 'specialist';
+  // Utan roll i något behov avgör nivån: chefer och ledning börjar med chefens vy.
+  if (p?.level && p.level !== 'medarbetare') return 'chef';
   return 'medarbetare';
 }
 

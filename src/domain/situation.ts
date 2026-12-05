@@ -11,8 +11,9 @@ export function situation(need: Need): string {
   if (a?.closure === 'avslutat') return 'Verksamheten leder arbetet';
   if (a?.closure === 'foreslaget') return 'Avslut föreslaget';
   if (need.handovers.some((h) => h.status === 'tillbakalamnad' && !h.ownerChoice)) return 'Väntar på val av väg';
-  if (need.handovers.some((h) => h.status === 'skickad')) return 'Väntar på besked';
-  if (a) return 'Coachning pågår';
+  // Väntande besked från specialister visas som egen rad i behovet, inte som behovets läge (korrigering 5).
+  if (a) return (need.tests ?? []).some((t) => t.status === 'pagar') ? 'Verksamheten testar' : 'Coachning pågår';
+  if (need.handovers.some((h) => h.status === 'skickad')) return 'Väntar på besked från en specialist';
   if (need.besked) return beskedDef(need.besked.type).label;
   return 'Pågår';
 }

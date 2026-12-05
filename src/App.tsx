@@ -16,9 +16,16 @@ import Learning from './pages/Learning';
 import Cases from './pages/Cases';
 import Colleagues from './pages/Colleagues';
 import OpenData from './pages/OpenData';
+import MyNeeds from './pages/MyNeeds';
+import { canSeeOverview } from './domain/org';
+import { ALL_ORGS_FOR_FORM } from './content/organisation';
+
+/** Sidor som hör till Lära i huvudmenyn. */
+export const LEARN = ['/larande', '/fall', '/stod', '/metod', '/kollegor'];
 
 function Header() {
   const { db, me, login } = useStore();
+  const { pathname } = useLocation();
   const unread = me ? db.events.filter((e) => e.notify.includes(me.id) && !e.read.includes(me.id)).length : 0;
   return (
     <header className="topbar">
@@ -31,19 +38,18 @@ function Header() {
           {me ? (
             <>
               <NavLink to="/idag">Idag{unread > 0 && <span className="badge" aria-label={`${unread} nya`}>{unread}</span>}</NavLink>
-              {me.isCoordinator && <NavLink to="/samordning">Samordning</NavLink>}
-              <NavLink to="/oversikt">Översikt</NavLink>
-              <NavLink to="/larande">Lärande</NavLink>
-              <NavLink to="/fall" className={({ isActive }) => (isActive || location.hash.includes('/kollegor') ? 'active' : '')}>Lär av andra</NavLink>
-              <NavLink to="/stod">Metoder</NavLink>
+              <NavLink to="/behov" end>Behov</NavLink>
+              {me.isCoordinator ? <NavLink to="/samordning" className={({ isActive }) => (isActive || pathname.startsWith('/oversikt') ? 'active' : '')}>Samordning</NavLink>
+                : canSeeOverview(me) ? <NavLink to="/oversikt">Översikt</NavLink> : null}
+              <NavLink to="/larande" className={() => (LEARN.some((x) => pathname.startsWith(x)) ? 'active' : '')}>Lära</NavLink>
               <NavLink to="/profil">Min profil</NavLink>
             </>
           ) : (
             <>
               <NavLink to="/" end>Start</NavLink>
-              <NavLink to="/fall">Se hur andra gjort</NavLink>
+              <NavLink to="/fall">Fall</NavLink>
               <NavLink to="/stod">Stöd och metoder</NavLink>
-              <NavLink to="/om">Om demonstrationen</NavLink>
+              <NavLink to="/om">Om</NavLink>
             </>
           )}
         </nav>
@@ -51,7 +57,7 @@ function Header() {
           <label htmlFor="login" className="sr-only">Logga in som</label>
           <select id="login" value={me?.id ?? ''} onChange={(e) => login(e.target.value || null)}>
             <option value="">Inte inloggad</option>
-            {db.people.map((p) => <option key={p.id} value={p.id}>{p.name} – {p.title}</option>)}
+            {ALL_ORGS_FOR_FORM.map((o) => { const ps = db.people.filter((p) => (p.forvaltningId ?? '') === o.id); return ps.length ? <optgroup key={o.id} label={o.name}>{ps.map((p) => <option key={p.id} value={p.id}>{p.name} – {p.title}</option>)}</optgroup> : null; })}
           </select>
         </div>
       </div>
@@ -86,6 +92,7 @@ export default function App() {
           <Route path="/guide" element={<Guide />} />
           <Route path="/guide/:id" element={<Guide />} />
           <Route path="/idag" element={<Today />} />
+          <Route path="/behov" element={<MyNeeds />} />
           <Route path="/behov/:id" element={<NeedPage />} />
           <Route path="/samordning" element={<Coordination />} />
           <Route path="/stod" element={<Support />} />

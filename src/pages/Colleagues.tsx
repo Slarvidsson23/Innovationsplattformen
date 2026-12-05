@@ -1,3 +1,4 @@
+import { LearnNav } from '../components/SubNav';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
@@ -7,8 +8,10 @@ import { Avatar, Empty } from '../components/ui';
 import { formatDate } from '../domain/util';
 
 export function LearnTabs({ current }: { current: 'fall' | 'kollegor' }) {
+  const { me } = useStore();
+  if (me) return null; // Inloggad: undermenyn Lära visar samma val.
   return (
-    <div className="tabs" role="tablist" aria-label="Lär av andra">
+    <div className="tabs" role="tablist" aria-label="Fall och kollegor">
       <Link role="tab" aria-selected={current === 'fall'} to="/fall" className="tab-link">Fall</Link>
       <Link role="tab" aria-selected={current === 'kollegor'} to="/kollegor" className="tab-link">Hitta en kollega</Link>
     </div>
@@ -24,6 +27,7 @@ export default function Colleagues() {
   if (!me) {
     return (
       <div className="page page-narrow stack-lg">
+        <LearnNav />
         <LearnTabs current="kollegor" />
         <h1 className="h1">Hitta en kollega</h1>
         <p className="lead">Hitta någon som redan har prövat något liknande, och fråga hur det gick. Logga in uppe till höger för att söka.</p>
@@ -38,6 +42,7 @@ export default function Colleagues() {
 
   return (
     <div className="page stack-lg">
+      <LearnNav />
       <LearnTabs current="kollegor" />
       <div>
         <h1 className="h1">Hitta en kollega</h1>

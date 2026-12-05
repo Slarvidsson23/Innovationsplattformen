@@ -1,3 +1,4 @@
+import { CoordinationNav } from '../components/SubNav';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
@@ -7,6 +8,7 @@ import { Icon } from '../components/ui';
 import { networkGoal } from '../domain/engagement';
 import { OBSTACLE_STATUS } from '../domain/coordination';
 import { roleOf } from '../domain/access';
+import { canSeeOverview, isLedning } from '../domain/org';
 import type { Obstacle } from '../domain/types';
 import { formatDate } from '../domain/util';
 import { tests } from '../domain/stage2';
@@ -33,8 +35,19 @@ export default function Overview() {
   const [unit, setUnit] = useState('');
   const shown = live.filter((n) => (!theme || n.theme === theme) && (!unit || n.unit === unit));
 
+  if (!canSeeOverview(me)) {
+    return (
+      <div className="page page-narrow stack">
+        <h1 className="h1">Översikt</h1>
+        <p className="lead">Sammanställningar över många behov är till för stödteamet och ledningen, från verksamhetschef och uppåt.</p>
+        <p>Dina egna behov och det som väntar på dig finns under <Link to="/behov">Behov</Link> och <Link to="/idag">Idag</Link>. {me ? <>Om du är chef kan du ändra din nivå i <Link to="/profil">Min profil</Link>.</> : 'Logga in för att se dina behov.'}</p>
+      </div>
+    );
+  }
+
   return (
     <div className="page stack-lg">
+      <CoordinationNav />
       <div className="row between" style={{ alignItems: 'flex-end' }}>
         <div>
           <h1 className="h1">Översikt</h1>
@@ -287,7 +300,7 @@ function Obstacles() {
   const [dec, setDec] = useState<Record<string, string>>({});
   const [link, setLink] = useState<Record<string, string>>({});
   const visible = db.needs.filter((n) => n.status !== 'utkast' && visibleInOverview(n, me));
-  const canDecide = !!me && (me.isCoordinator || db.needs.some((n) => roleOf(n, me.id) === 'helhetsagare'));
+  const canDecide = !!me && (me.isCoordinator || isLedning(me) || db.needs.some((n) => roleOf(n, me.id) === 'helhetsagare'));
   const list = db.obstacles ?? [];
   return (
     <section className="stack" aria-labelledby="hinder-h">

@@ -45,7 +45,8 @@ export function AssessmentPanel({ need: n }: { need: Need }) {
     <section className="card stack" aria-labelledby="bed-h">
       <div className="row between"><h2 id="bed-h" className="h2">Gemensam bedömning</h2><span className="xs muted">{list.length ? `${list.length} i stödteamet har bedömt` : 'Ingen har bedömt ännu'}</span></div>
       <p className="small muted">Ett gemensamt underlag innan besked: coacha, vägvisa, pausa eller tacka nej. Omdömena räknas inte ihop till en poäng.</p>
-      {list.length > 0 && (
+      {list.length > 0 && !mine && <p className="small card card-tight card-wait">{list.length === 1 ? 'En kollega' : `${list.length} kollegor`} har redan bedömt. Deras omdömen visas när du har sparat din egen, så att du inte påverkas av dem.</p>}
+      {list.length > 0 && mine && (
         <div className="table-wrap">
           <table className="table">
             <thead><tr><th>Kriterium</th>{list.map((x) => <th key={x.id}>{person(x.by)?.name.split(' ')[0]}</th>)}</tr></thead>
@@ -127,8 +128,7 @@ export function Exploration({ need: n }: { need: Need }) {
             )}
           </>
         )}
-        <h3 className="small" style={{ fontWeight: 700 }}>Motexempel</h3>
-        {ce.length === 0 && <p className="small muted">Inga ännu.</p>}
+        <h3 className="small" style={{ fontWeight: 700 }}>Motexempel{ce.length ? ` (${ce.length})` : ''}</h3>
         {ce.map((c) => <p key={c.id} className="small counter">”{c.text}” <span className="xs muted">· {person(c.by)?.name}, {formatDate(c.at)}</span></p>)}
         <div className="row" style={{ alignItems: 'flex-end' }}>
           <div className="field" style={{ flex: '1 1 300px' }}><label htmlFor="mot">Ett exempel som inte passar bilden</label><input id="mot" type="text" value={counter} onChange={(e) => setCounter(e.target.value)} placeholder="Till exempel: en resenär som hittade rätt byte trots störningen" /></div>

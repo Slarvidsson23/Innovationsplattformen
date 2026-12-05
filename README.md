@@ -15,6 +15,18 @@ Det här är en **fungerande demonstrationsversion**. Den bygger på design- och
 | Lokal arbetsledare | Ta på sig föreslagna steg, registrera ett eget test med observation, bekräfta avslut eller be om mer stöd |
 | Alla | Idag-vy med det som väntar på ens svar, notiser, beslutsanteckningar, hur bilden av problemet ändrats, metodkort med tipstrappa och en profil med egna inställningar |
 
+### Efter granskningen: regionens organisation och rättningar
+
+- **Region Uppsalas organisation i profilerna.** De nio förvaltningarna, regionkontorets avdelningar och regiondirektörens stab finns i `src/content/organisation.ts`. I Min profil väljer varje person förvaltning, enhet, nivå och eventuell roll i en stödfunktion.
+- **Nivåer:** medarbetare, enhetschef, avdelningschef, verksamhetschef, direktör, politiker och politiskt stöd. Från verksamhetschef och uppåt räknas personen som ledning och ser sammanställningar över många behov.
+- **Stödfunktioner med verkliga namn och roller:** Region Uppsala Innovation, IT-centrum, Juridiska enheten, Inköp och upphandling, Ekonomi och controlling, HR-avdelningen, Kommunikationsavdelningen, Digitalisering och AI, Forskningsstöd, Säkerhet och beredskap, Kvalitet och patientsäkerhet, Dataskyddsombudet, Regionarkivet och verksamhetsutvecklare i förvaltningarna. Personerna är påhittade.
+- **Inflöde i Idag.** Mottagningen ser varje inskickat behov som Lämna besked, med väntetid och datum för senaste besked. Idag sorteras på datum efter Gör först.
+- **Åtkomstmatrisen.** Översikt bara för stödteamet och ledningen. Kontaktpersoner bara inloggad. Kollegornas bedömningar visas först när den egna är sparad.
+- **Fem menyval:** Idag, Behov, Samordning eller Översikt, Lära och Min profil. Behov har sökning som följer åtkomstreglerna. Lära samlar Mitt lärande, Fall, Stöd och metoder och Hitta en kollega.
+- **Progressiv visning i behovet.** Tomma sektioner visas inte. Mitt nästa steg visar bara personens egna åtaganden.
+- **Mobil.** Sidhuvudet följer inte med och är hälften så högt. Åtaganden blir kort.
+- **Guiden** varnar för personnummer och stoppar inskick. Kvittensen visar när beskedet kommer och att behovet kan bli allmän handling.
+
 ### Etapp 5: mönster, framsyn och öppenhet
 
 - **Hinder** (`#/oversikt/hinder`):

@@ -1,3 +1,4 @@
+import { LearnNav } from '../components/SubNav';
 import { Link } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
 import { useState } from 'react';
@@ -8,12 +9,13 @@ import { exploredMethods } from '../domain/engagement';
 import { BESKED } from '../domain/besked';
 
 export default function Support() {
-  const { db, person, me, prefs } = useStore();
+  const { db, me, prefs } = useStore();
   const explored = me && prefs.gamification ? exploredMethods(db, me.id, Object.keys(prefs.practice)) : undefined;
   const [role, setRole] = useState<'' | RoleLens>('');
   const shown = METHODS.filter((m) => !role || m.for.includes(role));
   return (
     <div className="page stack-lg">
+      <LearnNav />
       <div>
         <h1 className="h1">Stöd och metoder</h1>
         <p className="lead">Se vem som kan hjälpa till med vad, och lär dig metoder som andra i regionen använder.</p>
@@ -24,12 +26,12 @@ export default function Support() {
         <div className="grid">
           {db.supportActors.map((s) => (
             <article key={s.id} className="card stack">
-              <h3 style={{ fontSize: 18 }}>{s.name}</h3>
+              <div><h3 style={{ fontSize: 18 }}>{s.name}</h3>{s.placement && <p className="xs muted">{s.placement}</p>}</div>
               <p className="small">{s.helpsWith}</p>
               <dl className="small" style={{ margin: 0 }}>
                 <dt className="xs muted">Hur länge</dt><dd style={{ margin: '0 0 6px' }}>{s.duration}</dd>
                 <dt className="xs muted">Det krävs av er</dt><dd style={{ margin: '0 0 6px' }}>{s.requires}</dd>
-                <dt className="xs muted">Kontakt</dt><dd style={{ margin: 0 }}>{s.contactPersonIds.map((id) => person(id)?.name).join(', ')}</dd>
+                <dt className="xs muted">Kontakt</dt><dd style={{ margin: 0 }}>{me ? (db.people.filter((p) => p.supportActorId === s.id).map((p) => p.name).join(', ') || 'Ingen kontaktperson just nu') : 'Via behovsguiden. Namn på kontaktpersoner visas när du är inloggad.'}</dd>
               </dl>
             </article>
           ))}

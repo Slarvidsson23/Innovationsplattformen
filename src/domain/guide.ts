@@ -134,3 +134,9 @@ export function suggestTitle(answers: Record<string, Answer>): string {
   const t = snippet(answers.idag?.text, 60) || snippet(answers.vem?.text, 60);
   return t || 'Nytt behov';
 }
+
+
+/** Känner igen svenska personnummer och samordningsnummer, med eller utan sekel och bindestreck. */
+export function looksLikePersonalId(text: string): boolean {
+  return /(?<!\d)(19|20)?\d{2}(0[1-9]|1[0-2])([06][1-9]|[1278]\d|[39][01])[-+ ]?\d{4}(?!\d)/.test(text);
+}

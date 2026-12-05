@@ -274,3 +274,33 @@ select.input { min-height: 44px; border-radius: 10px; border: 1px solid var(--li
 .counter { border-left: 3px solid var(--progress); padding-left: 10px; }
 .compare td, .compare th { vertical-align: top; min-width: 180px; }
 .signal-utifran { border-top-color: #6B4FA0; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+@media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
+.subnav { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: -8px; }
+.subnav a { padding: 8px 12px; min-height: 40px; display: inline-flex; align-items: center; border-radius: 9px; text-decoration: none; color: var(--ink); font-size: 15px; }
+.subnav a.active { background: var(--sunk); font-weight: 600; }
+/* Tabeller som blir kort i mobilen: en rad per kort, rubriken före varje värde. */
+@media (max-width: 640px) {
+  .table-cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .table-cards, .table-cards tbody, .table-cards tr, .table-cards td { display: block; width: 100%; }
+  .table-cards tr { border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px; margin-bottom: 10px; background: #fff; }
+  .table-cards td { border: 0; padding: 6px 0; }
+  .table-cards td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
+}
+/* Mobil: sidhuvudet följer inte med, menyn ligger på en rad och personväljaren hamnar i sidfoten. */
+@media (max-width: 720px) {
+  .topbar { position: static; }
+  .topbar-in { padding: 8px 12px; gap: 6px; }
+  .brand small { display: none; }
+  .brand-mark { width: 30px; height: 30px; }
+  .nav { order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto; gap: 2px; scrollbar-width: none; }
+  .nav a { white-space: nowrap; padding: 10px 10px; font-size: 15px; }
+  .userbox select { max-width: 150px; height: 36px; font-size: 13px; }
+  .demo-band { font-size: 12px; padding: 6px 12px; }
+}
+@media (max-width: 720px) {
+  .brand { order: 1; flex: 1 1 auto; min-width: 0; }
+  .brand b { font-size: 14px; }
+  .userbox { order: 2; }
+  .userbox select { max-width: 140px; }
+}

@@ -11,6 +11,7 @@ import { ackBesked, addPoint, afterClosure, createTest, decideTest, finishTest, 
 import type { Assessment, CapabilityState, Obstacle, TestDecision, TestPoint } from '../domain/types';
 import { addAssessment, createObstacle } from '../domain/coordination';
 import { DEFAULT_PREFS } from './seed';
+import { withOrg, type OrgChoice } from '../domain/org';
 
 interface Toast { id: number; text: string; kind: 'ok' | 'fel' }
 
@@ -53,6 +54,8 @@ interface Store {
   ackBesked: (needId: string, asCommitment: boolean) => void;
   watchSignal: (signalId: string, w: { trigger: string; decision: string } | null) => void;
   setPrefs: (p: Partial<Preferences>) => void;
+  /** Ändrar förvaltning, enhet, nivå och stödroll i den egna profilen. */
+  setOrg: (c: OrgChoice) => void;
   resetDemo: () => void;
   toast: (text: string, kind?: 'ok' | 'fel') => void;
 }
@@ -511,6 +514,13 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         if (!me) return;
         const cur = { ...DEFAULT_PREFS, ...db.preferences[me.id] };
         commit({ ...db, preferences: { ...db.preferences, [me.id]: { ...cur, ...p } } });
+      },
+
+      setOrg: (c) => {
+        if (!me) return;
+        const next = withOrg(me, c);
+        commit({ ...db, people: db.people.map((p) => (p.id === me.id ? next : p)) });
+        toast(next.isCoordinator && !me.isCoordinator ? 'Din plats i regionen är sparad. Du är nu också mottagning för nya behov.' : 'Din plats i regionen är sparad.');
       },
 
       resetDemo: () => { const fresh = repo.reset(); setDb(fresh); setDeviceDrafts([]); toast('Demonstrationsdatan är återställd.'); },

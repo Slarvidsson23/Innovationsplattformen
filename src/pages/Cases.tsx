@@ -1,3 +1,4 @@
+import { LearnNav } from '../components/SubNav';
 // Casebanken: avslutade behov som andra kan lära av.
 // Varje fall visar första problembilden, vad som ändrade den, vad teamet prövade och vad det sedan kunde göra självt.
 import { Link, useParams } from 'react-router-dom';
@@ -24,9 +25,10 @@ export default function Cases() {
   if (id && c) return <CaseView n={c} />;
   return (
     <div className="page stack-lg">
+      <LearnNav />
       <LearnTabs current="fall" />
       <div>
-        <h1 className="h1">Se hur andra gjort</h1>
+        <h1 className="h1">Fall</h1>
         <p className="lead" style={{ marginTop: 6 }}>Fall från verksamheter i regionen. Varje fall visar vad som hände, vad verksamheten lärde sig och vad nästa team kan pröva.</p>
       </div>
       <div className="grid">
@@ -60,6 +62,7 @@ function CaseView({ n }: { n: Need }) {
   const selfShown = [...Object.entries(a.capabilityStatus ?? {}).filter(([, v]) => v.state === 'sjalva').map(([, v]) => v.evidence ?? ''), ...a.observations].filter(Boolean);
   return (
     <div className="page page-narrow stack-lg">
+      <LearnNav />
       <Link to="/fall" className="small">← Alla fall</Link>
       <div>
         <div className="row" style={{ gap: 6 }}><Origin n={n} /><p className="eyebrow">{n.unit} · {n.theme} · avslutat för stödets del</p></div>

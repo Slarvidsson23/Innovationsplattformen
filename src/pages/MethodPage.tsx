@@ -1,3 +1,4 @@
+import { LearnNav } from '../components/SubNav';
 import { Link, useParams } from 'react-router-dom';
 import { METHOD_PHASE, PHASES, methodById } from '../content/methods';
 import { useStore } from '../store/StoreContext';
@@ -11,6 +12,7 @@ export default function MethodPage() {
   if (!m) return <div className="page"><h1 className="h1">Metoden finns inte</h1></div>;
   return (
     <div className="page page-narrow stack-lg">
+      <LearnNav />
       <Link to="/stod#metoder" className="small">← Alla metoder</Link>
       <div>
         <p className="eyebrow">Metodkort</p>

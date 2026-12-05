@@ -13,6 +13,7 @@ import { signals, STAGES, stageOf } from '../domain/insights';
 import { risksFor } from '../domain/risks';
 import { Exercise } from './Learning';
 import type { RoleLens } from '../domain/types';
+import { canSeeOverview } from '../domain/org';
 
 
 export default function Today() {
@@ -32,10 +33,12 @@ export default function Today() {
     chef: ['progress', 'action', 'wait'], samordnare: ['wait', 'action', 'progress'], specialist: ['action', 'wait', 'progress'],
     ledare: ['action', 'progress', 'wait'], medarbetare: ['action', 'progress', 'wait'],
   };
+  // Gör först väljs efter roll och brådska. Resten sorteras på datum, det som saknar datum sist (spec 7).
   const rank = (a: Action) => order[lens].indexOf(a.tone) - (a.urgent ? 10 : 0);
-  const waiting = actions.filter((a) => a.group === 'svar').sort((a, b) => rank(a) - rank(b));
-  const mine = actions.filter((a) => a.group === 'atagande').sort((a, b) => rank(a) - rank(b));
-  const first = [...waiting, ...mine].sort((a, b) => rank(a) - rank(b) || (a.group === 'svar' ? -1 : 1))[0];
+  const byDate = (a: Action, b: Action) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || rank(a) - rank(b);
+  const waiting = actions.filter((a) => a.group === 'svar').sort(byDate);
+  const mine = actions.filter((a) => a.group === 'atagande').sort(byDate);
+  const first = [...waiting, ...mine].sort((a, b) => rank(a) - rank(b) || byDate(a, b) || (a.group === 'svar' ? -1 : 1))[0];
   const rest = waiting.filter((a) => a !== first);
   const mineRest = mine.filter((a) => a !== first);
   const href = (a: Action) => a.href ?? `/behov/${a.needId}?till=${a.anchor}`;
@@ -219,7 +222,7 @@ function LensWidget({ lens }: { lens: RoleLens }) {
             </Link>
           );
         })}
-        <Link to="/oversikt" className="small">Hela landskapet</Link>
+        {canSeeOverview(me) && <Link to="/oversikt" className="small">Hela landskapet</Link>}
       </section>
     );
   }

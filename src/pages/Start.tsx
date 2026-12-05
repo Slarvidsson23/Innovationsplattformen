@@ -40,7 +40,7 @@ export default function Start() {
         </Link>
         <Link to="/fall" className="card card-link">
           <span className="icon-box" style={{ background: 'var(--progress-tint)' }}><Icon name="book" color="var(--progress)" /></span>
-          <h2 style={{ fontSize: 22, marginTop: 18 }}>Se hur andra gjort</h2>
+          <h2 style={{ fontSize: 22, marginTop: 18 }}>Fall</h2>
           <p className="muted" style={{ marginTop: 8 }}>Fall: vad som hände, vad verksamheten lärde sig och vad nästa team kan pröva. Varje fall visar om det är dokumenterat eller ett demoexempel.</p>
           <p style={{ marginTop: 18, fontWeight: 600, color: 'var(--progress)' }}>Läs fallen →</p>
         </Link>
@@ -66,7 +66,7 @@ export default function Start() {
         <ol className="stack small" style={{ marginTop: 14, paddingLeft: 18 }}>
           <li><button className="btn btn-small" onClick={() => as('lina', '/guide')}>Lina, medarbetare</button> beskriver ett problem med egna ord och ber om besked.</li>
           <li><button className="btn btn-small" onClick={() => as('erik', '/samordning')}>Erik, stödsamordnare</button> ger besked och lämnar över frågor.</li>
-          <li><button className="btn btn-small" onClick={() => as('anna', '/idag')}>Anna, systemförvaltningen</button> svarar ”inte nu” på en överlämning.</li>
+          <li><button className="btn btn-small" onClick={() => as('anna', '/idag')}>Anna, IT-centrum</button> svarar ”inte nu” på en överlämning.</li>
           <li><button className="btn btn-small" onClick={() => as('sara', '/behov/behov-trafik')}>Sara, chef</button> väljer en annan väg efter beskedet.</li>
           <li><button className="btn btn-small" onClick={() => as('jonas', '/idag')}>Jonas, lokal arbetsledare</button> tar över och bekräftar avslutet.</li>
         </ol>

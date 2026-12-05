@@ -46,6 +46,8 @@ export function TeamProgress({ need: n }: { need: Need }) {
     ...n.handovers.filter((h) => (h.status === 'klar' || h.answer) && h.toId !== me?.id).map((h) => ({ to: h.toId, what: `Besked: ${h.question}` })),
     ...tests(n).filter((t) => t.status === 'beslutat' && t.ownerId !== me?.id).map((t) => ({ to: t.ownerId, what: `Testet: ${t.change}` })),
   ];
+  // Progressiv visning: sektionen dyker upp när det finns något att visa eller välja.
+  if (ms.length === 0 && open.length === 0 && done.length === 0 && contributions.length === 0 && !canChoose) return null;
   return (
     <details className="fold" open>
       <summary>Teamets framsteg <span className="row xs muted" style={{ fontWeight: 400 }}>{ms.length} milstolpar <span className="chev" aria-hidden="true">›</span></span></summary>

@@ -1,9 +1,10 @@
+import { beskedDue } from '../domain/actions';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
-import { EASY, QUESTIONS, adviseNextStep, suggestTitle } from '../domain/guide';
+import { EASY, QUESTIONS, adviseNextStep, suggestTitle, looksLikePersonalId } from '../domain/guide';
 import type { Answer, Need } from '../domain/types';
-import { formatDateTime, uid } from '../domain/util';
+import { formatDate, formatDateTime, uid } from '../domain/util';
 import { Icon } from '../components/ui';
 import { printOrCopy } from '../components/ResetButton';
 
@@ -62,9 +63,11 @@ export default function Guide() {
         <dl className="card stack" style={{ margin: 0 }}>
           <div><dt className="xs muted">Behov</dt><dd style={{ margin: 0, fontWeight: 600 }}>{submitted.title}</dd></div>
           <div><dt className="xs muted">Skickat</dt><dd style={{ margin: 0 }}>{formatDateTime(submitted.submittedAt)}</dd></div>
-          <div><dt className="xs muted">Tas emot av</dt><dd style={{ margin: 0 }}>Mottagningen för innovationsstöd</dd></div>
+          <div><dt className="xs muted">Tas emot av</dt><dd style={{ margin: 0 }}>Mottagningen på Region Uppsala Innovation</dd></div>
+          <div><dt className="xs muted">Besked senast</dt><dd style={{ margin: 0, fontWeight: 600 }}>{formatDate(beskedDue(submitted), true)}</dd></div>
         </dl>
         <p>Du får ett besked med en namngiven mottagare. Tills dess äger du behovet och kan ändra det.</p>
+        <p className="small muted">Ett inskickat behov kan bli en allmän handling hos regionen. Det betyder att någon kan begära att få läsa det. Därför ska det inte innehålla patient- eller personuppgifter.</p>
         <div className="row"><Link className="btn btn-primary" to={`/behov/${submitted.id}`}>Öppna behovet</Link><Link className="btn" to="/idag">Till Idag</Link></div>
       </div>
     );
@@ -92,7 +95,8 @@ export default function Guide() {
         <div className="field">
           <label htmlFor={`svar-${q.id}`}>Ditt svar, med egna ord</label>
           <textarea id={`svar-${q.id}`} rows={5} placeholder={q.placeholder} value={answer.unknown ? '' : answer.text}
-            onChange={(e) => setAnswer(q.id, { text: e.target.value, unknown: false })} />
+            onChange={(e) => setAnswer(q.id, { text: e.target.value, unknown: false })} aria-describedby={looksLikePersonalId(answer.text) ? `pnr-${q.id}` : undefined} />
+          {looksLikePersonalId(answer.text) && <p id={`pnr-${q.id}`} className="small card card-tight card-wait" role="alert"><strong>Det ser ut som ett personnummer.</strong> Ta bort det innan du går vidare. Beskriv situationen utan att någon kan pekas ut.</p>}
         </div>
         <button className={`checkbox ${answer.unknown ? 'checked' : ''}`} style={{ alignSelf: 'flex-start' }} aria-pressed={answer.unknown}
           onClick={() => { setAnswer(q.id, { text: '', unknown: !answer.unknown }); if (!answer.unknown) setStep(step + 1); }}>
@@ -130,7 +134,10 @@ export default function Guide() {
               {a.unknown ? (
                 <div className="row"><span className="chip chip-dashed">Det vet vi inte ännu</span><button className="btn btn-ghost btn-small" onClick={() => setAnswer(x.id, { text: '', unknown: false })}>Skriv ett svar</button></div>
               ) : (
-                <textarea id={`u-${x.id}`} rows={2} value={a.text} placeholder="Inte besvarat" onChange={(e) => setAnswer(x.id, { text: e.target.value, unknown: false })} />
+                <>
+                  <textarea id={`u-${x.id}`} rows={2} value={a.text} placeholder="Inte besvarat" onChange={(e) => setAnswer(x.id, { text: e.target.value, unknown: false })} />
+                  {looksLikePersonalId(a.text) && <p className="small card card-tight card-wait" role="alert"><strong>Det ser ut som ett personnummer.</strong> Ta bort det innan du skickar.</p>}
+                </>
               )}
             </div>
           );
@@ -145,10 +152,13 @@ export default function Guide() {
 
       <section className="stack" aria-label="Vad vill du göra nu">
         {me ? (
-          <button className="btn btn-primary btn-block" onClick={() => {
-            const s = submitNeed({ ...draft, title });
-            if (s) setSubmitted(s);
-          }}>Be om besked från stödet</button>
+          <>
+            {Object.values(draft.answers).some((a) => looksLikePersonalId(a.text)) && <p className="small card card-tight card-wait" role="alert">Utkastet ser ut att innehålla ett personnummer. Ta bort det innan du skickar. Ett inskickat behov kan bli en allmän handling.</p>}
+            <button className="btn btn-primary btn-block" disabled={Object.values(draft.answers).some((a) => looksLikePersonalId(a.text))} onClick={() => {
+              const s = submitNeed({ ...draft, title });
+              if (s) setSubmitted(s);
+            }}>Be om besked från stödet</button>
+          </>
         ) : (
           <div className="card card-tight card-wait">
             <p className="small"><strong>Vill du ha besked från stödet?</strong> Logga in uppe till höger. Ditt utkast flyttas då till ditt konto.</p>

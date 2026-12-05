@@ -25,7 +25,7 @@ with sync_playwright() as pw:
 
     # 2 Risklinsen förvald för stödsamordnaren
     login(p,'erik'); p.goto(B+'/behov/behov-unga'); p.wait_for_timeout(300)
-    expect(p.locator('#risk-h')).to_contain_text('riskerar att hamna mellan stolarna'); expect(p.locator('role=tab[name="Risk"]')).to_have_attribute('aria-selected','true')
+    expect(p.locator('#risk-h')).to_contain_text('riskerar att hamna mellan stolarna'); expect(p.locator('role=tab[name="Det som kan fastna"]')).to_have_attribute('aria-selected','true')
     shot(p,'03-risk'); print('2 risklins')
 
     # 3 Påverkan

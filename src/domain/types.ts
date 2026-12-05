@@ -6,9 +6,20 @@ export type ISODate = string; // 'YYYY-MM-DD' eller full ISO-tid
 export interface Person {
   id: string;
   name: string;
+  /** Visningstitel: yrkestitel och enhet. Räknas fram av withOrg när profilen ändras. */
   title: string;
+  /** Förvaltningens namn, eller den politiska organisationen. */
   unit: string;
   initials: string;
+  /** Förvaltningen, se content/organisation.ts. */
+  forvaltningId?: string;
+  /** Avdelning, enhet eller verksamhet inom förvaltningen, eller styrelse och nämnd för förtroendevalda. */
+  enhet?: string;
+  /** Yrkestitel, till exempel Sjuksköterska. Används när personen inte har en stödroll. */
+  jobTitle?: string;
+  level?: import('../content/organisation').Niva;
+  /** Yrkesroll i en stödfunktion. Styr vilken stödfunktion personen tar emot frågor för. */
+  stodrollId?: string;
   /** Satt om personen tar emot frågor för en stödfunktion. */
   supportActorId?: string;
   /** Satt om personen kan vara mottagning och stödsamordnare. */
@@ -18,6 +29,8 @@ export interface Person {
 export interface SupportActor {
   id: string;
   name: string;
+  /** Var i regionens organisation funktionen finns. */
+  placement?: string;
   helpsWith: string;
   duration: string;
   requires: string;

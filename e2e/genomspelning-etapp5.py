@@ -57,10 +57,13 @@ with sync_playwright() as pw:
     expect(p.locator('pre.export')).to_contain_text('Hinder som behöver beslut'); shot(p,'05-paverkan'); print('7 ledningsunderlag')
 
     # 5 Signaler utifrån och bevakning av tema
+    # Medarbetare ser inte sammanställningar (åtkomstmatrisen). Verksamhetschefen delar signalen.
     login(p,'lina'); p.goto(B+'/oversikt/signaler'); p.wait_for_timeout(300)
+    expect(p.locator('text=är till för stödteamet och ledningen')).to_be_visible()
+    login(p,'sara'); p.goto(B+'/oversikt/signaler'); p.wait_for_timeout(300)
     p.click('button:has-text("Tillgänglighet")'); p.wait_for_timeout(200)
-    p.click('button:has-text("Dela en observation")'); p.fill('#es-sett', 'Biblioteket i grannkommunen visar alla ungdomsaktiviteter i skolans app.'); p.fill('#es-kalla', 'Samtal med en bibliotekarie på en konferens')
-    p.fill('#es-beslut', 'Var kulturhuset ska visa aktiviteter för unga'); p.fill('#es-agera', 'Om skolorna här använder samma app'); p.select_option('#es-behov', 'behov-unga')
+    p.click('button:has-text("Dela en observation")'); p.fill('#es-sett', 'Trafikbolaget i grannlänet visar fungerande byten direkt i appen vid störning.'); p.fill('#es-kalla', 'Samtal med en trafikplanerare på en konferens')
+    p.fill('#es-beslut', 'Vad test 1 i trafikbehovet ska gälla'); p.fill('#es-agera', 'Om deras lösning bygger på samma trafikdata som vår'); p.select_option('#es-behov', 'behov-trafik')
     p.click('button:has-text("Dela signalen")'); p.wait_for_timeout(300)
     login(p,'samir'); p.goto(B+'/oversikt/signaler'); p.wait_for_timeout(300)
     p.locator('.signal-utifran button:has-text("Jag ser också det här")').first.click(); p.wait_for_timeout(200)

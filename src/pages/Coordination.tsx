@@ -1,3 +1,4 @@
+import { CoordinationNav } from '../components/SubNav';
 import { Link } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
 import { RISK_LABEL, risksFor } from '../domain/risks';
@@ -12,7 +13,7 @@ import { formatDate } from '../domain/util';
 export default function Coordination() {
   const { db, me, person, setBackup } = useStore();
   if (!me?.isCoordinator) {
-    return <div className="page page-narrow"><h1 className="h1">Samordning</h1><p className="lead">Den här sidan är för mottagning och stödsamordnare. Logga in som Erik Nord för att se den.</p></div>;
+    return <div className="page page-narrow"><h1 className="h1">Samordning</h1><p className="lead">Den här sidan är för mottagning och stödsamordnare. Logga in som Erik Nord, Nora Lind eller Samir Aziz för att se den.</p></div>;
   }
   const inflow = db.needs.filter((n) => n.status === 'inskickat');
   const mineCoordinated = db.needs.filter((n) => coordinatorId(n) === me.id);
@@ -21,6 +22,7 @@ export default function Coordination() {
 
   return (
     <div className="page stack-lg">
+      <CoordinationNav />
       <div>
         <h1 className="h1">Samordning</h1>
         <p className="lead">Stödteamets gemensamma yta. Ni äger överlämningarna, aldrig sakfrågorna. Gå igenom den i veckans genomgång.</p>

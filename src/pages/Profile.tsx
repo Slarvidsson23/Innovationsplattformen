@@ -7,6 +7,7 @@ import { answerSuggestion, derivedLens, exportProfile, inferences, LENS_LABEL } 
 import type { Preferences, RoleLens } from '../domain/types';
 import { METHODS } from '../content/methods';
 import { experiencesOf } from '../domain/colleagues';
+import { OrgForm } from '../components/OrgForm';
 
 const EXP_LABEL = { ny: 'Ny', nagon: 'Viss erfarenhet', van: 'Van' } as const;
 const KIND_METHOD: Record<string, string> = { test: 'test', aterblick: 'beslutsanteckning', infor: 'oversikt' };
@@ -39,6 +40,8 @@ export default function Profile() {
         <p className="lead">{me.name}, {me.title}, {me.unit}</p>
         <p className="small muted" style={{ marginTop: 6 }}>Din profil syns bara för dig. Chefer ser den aldrig, och den används aldrig för att jämföra eller bedöma personer.</p>
       </div>
+
+      <OrgForm key={me.id} />
 
       <section className="card stack" aria-labelledby="startvy">
         <h2 id="startvy" className="h2">Din startsida</h2>

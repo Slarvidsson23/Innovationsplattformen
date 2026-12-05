@@ -2,17 +2,7 @@
 // Alla personer och behov är påhittade. Inga patient- eller personuppgifter.
 import type { Need, Person, TestPoint } from '../domain/types';
 
-export const extraPeople: Person[] = [
-  { id: 'helena', name: 'Helena Vik', title: 'Avdelningschef, hjärtmottagningen', unit: 'Hälso- och sjukvård', initials: 'HV' },
-  { id: 'david', name: 'David Ros', title: 'Sjuksköterska, hjärtmottagningen', unit: 'Hälso- och sjukvård', initials: 'DR' },
-  { id: 'fatima', name: 'Fatima Nur', title: 'Enhetschef, vårdcentralen Norr', unit: 'Primärvård', initials: 'FN' },
-  { id: 'sofia', name: 'Sofia Berg', title: 'Bibliotekarie, kulturhuset', unit: 'Kultur och bildning', initials: 'SB' },
-  { id: 'nora', name: 'Nora Lind', title: 'Innovationsledare, innovationsstödet', unit: 'Innovationsenheten', initials: 'NL', isCoordinator: true, supportActorId: 'innovation' },
-  { id: 'samir', name: 'Samir Aziz', title: 'Idékoordinator och Idékraft-ambassadör', unit: 'Innovationsenheten', initials: 'SA', isCoordinator: true, supportActorId: 'innovation' },
-  { id: 'ingrid', name: 'Ingrid Falk', title: 'HR-chef, regionkontoret', unit: 'Regionkontoret', initials: 'IF' },
-  { id: 'tove', name: 'Tove Strand', title: 'HR-specialist, regionkontoret', unit: 'Regionkontoret', initials: 'TS' },
-  { id: 'lars', name: 'Lars Öst', title: 'Enhetschef, kundservice', unit: 'Trafik och samhälle', initials: 'LÖ' },
-];
+export const extraPeople: Person[] = [];
 
 type D = (n: number) => string;
 
@@ -29,7 +19,7 @@ export function extraNeeds(d: D, iso: D): Need[] {
   return [
     base({
       id: 'behov-kallelser', title: 'Patienter missar återbesök efter kallelse', status: 'pagar', authorId: 'david',
-      unit: 'Hälso- och sjukvård', theme: 'Tillgänglighet', createdAt: d(-70), submittedAt: d(-69),
+      unit: 'Akademiska sjukhuset', theme: 'Tillgänglighet', createdAt: d(-70), submittedAt: d(-69),
       answers: {
         vem: { text: 'Patienter som kallas till återbesök på hjärtmottagningen.', unknown: false },
         idag: { text: 'Kallelsen kommer, men många vet inte hur de bokar om tiden och uteblir i stället.', unknown: false },
@@ -98,7 +88,7 @@ export function extraNeeds(d: D, iso: D): Need[] {
     }),
     base({
       id: 'behov-ombokning', title: 'Invånare kan inte boka om sin tid digitalt', status: 'inskickat', authorId: 'fatima',
-      unit: 'Primärvård', theme: 'Tillgänglighet', createdAt: d(-4), submittedAt: d(-3),
+      unit: 'Nära vård och hälsa', theme: 'Tillgänglighet', createdAt: d(-4), submittedAt: d(-3),
       answers: {
         vem: { text: 'Invånare som vill boka om en tid på vårdcentralen.', unknown: false },
         idag: { text: 'Den som fått en kallelse och inte kan komma måste ringa för att boka om. Telefonen är upptagen på morgonen, så många uteblir.', unknown: false },
@@ -120,11 +110,11 @@ export function extraNeeds(d: D, iso: D): Need[] {
           insats: { verdict: 'klarlaggas', note: 'Coachning hjälper lite om hindret ligger i systemet.' },
         },
         known: 'Invånare måste ringa för att boka om. Telefonen är upptagen på morgonen.', uncertain: 'Hur många uteblir för att de inte kom fram.',
-        nextDecision: 'Vägvisning till systemförvaltningen och koppling till hindret om tidboken, eller kort utforskning först?', capability: 'Att räkna samtal per ärende, som i fallet om telefonköer.',
+        nextDecision: 'Vägvisning till IT-centrum och koppling till hindret om tidboken, eller kort utforskning först?', capability: 'Att räkna samtal per ärende, som i fallet om telefonköer.',
       }],
     }),
     base({
-      id: 'behov-unga', title: 'Unga hittar inte kulturhusets aktiviteter', status: 'pagar', authorId: 'lina',
+      id: 'behov-unga', title: 'Unga hittar inte Wiks slotts aktiviteter', status: 'pagar', authorId: 'lina',
       unit: 'Kultur och bildning', theme: 'Delaktighet', createdAt: d(-35), submittedAt: d(-34),
       answers: {
         vem: { text: 'Unga mellan 15 och 20 år.', unknown: false },
@@ -134,7 +124,7 @@ export function extraNeeds(d: D, iso: D): Need[] {
         battre: { text: '', unknown: true },
         hjalp: { text: 'Hur vi tar reda på var unga faktiskt hittar aktiviteter.', unknown: false },
       },
-      formulations: [{ text: 'Unga hittar inte kulturhusets aktiviteter', at: iso(-35), by: 'lina' }],
+      formulations: [{ text: 'Unga hittar inte Wiks slotts aktiviteter', at: iso(-35), by: 'lina' }],
       participants: [{ personId: 'omar', role: 'helhetsagare' }, { personId: 'lina', role: 'lokal' }, { personId: 'erik', role: 'samordnare' }],
       besked: { type: 'utforskning', reason: 'Vi vet för lite om var unga hittar aktiviteter.', nextStep: 'Prata med tio unga och se vad webbplatsen kan visa.', givenBy: 'erik', at: d(-30) },
       commitments: [
@@ -150,7 +140,7 @@ export function extraNeeds(d: D, iso: D): Need[] {
     base({
       id: 'behov-anslag', title: 'Personalen missar information på anslagstavlan', status: 'pausad', authorId: 'omar',
       unit: 'Kultur och bildning', theme: 'Arbetsmiljö', createdAt: d(-90), submittedAt: d(-89),
-      answers: { vem: { text: 'Personal på kulturhuset.', unknown: false }, idag: { text: 'Viktig information sätts upp på papper och missas.', unknown: false } },
+      answers: { vem: { text: 'Personal på Wiks slott.', unknown: false }, idag: { text: 'Viktig information sätts upp på papper och missas.', unknown: false } },
       formulations: [{ text: 'Personalen missar information på anslagstavlan', at: iso(-90), by: 'omar' }],
       participants: [{ personId: 'omar', role: 'helhetsagare' }, { personId: 'erik', role: 'samordnare' }],
       besked: { type: 'paus', reason: 'Regionens nya intranät införs i vår. Det kan lösa frågan.', nextStep: 'Pröva igen när intranätet är infört.', givenBy: 'erik', at: d(-85) },
@@ -158,7 +148,7 @@ export function extraNeeds(d: D, iso: D): Need[] {
     }),
     base({
       id: 'behov-telefon', title: 'Långa telefonköer på morgonen', status: 'avslutad', authorId: 'fatima',
-      unit: 'Primärvård', theme: 'Tillgänglighet', createdAt: d(-200), submittedAt: d(-199),
+      unit: 'Nära vård och hälsa', theme: 'Tillgänglighet', createdAt: d(-200), submittedAt: d(-199),
       answers: { vem: { text: 'Invånare som ringer vårdcentralen.', unknown: false }, idag: { text: 'Alla ringer klockan åtta och kön blir lång.', unknown: false } },
       formulations: [
         { text: 'Vi behöver fler som svarar i telefon.', at: iso(-200), by: 'fatima' },
@@ -183,7 +173,7 @@ export function extraNeeds(d: D, iso: D): Need[] {
     }),
     base({
       id: 'behov-skift', title: 'Information tappas vid skiftbyte', status: 'avslutad', authorId: 'helena',
-      unit: 'Hälso- och sjukvård', theme: 'Patientsäkerhet', createdAt: d(-150), submittedAt: d(-149),
+      unit: 'Akademiska sjukhuset', theme: 'Patientsäkerhet', createdAt: d(-150), submittedAt: d(-149),
       answers: { vem: { text: 'Sjuksköterskor vid skiftbyte.', unknown: false }, idag: { text: 'Muntlig rapport gör att detaljer tappas.', unknown: false } },
       formulations: [
         { text: 'Rapporten tar för lång tid.', at: iso(-150), by: 'helena' },
@@ -257,7 +247,7 @@ export function extraNeeds(d: D, iso: D): Need[] {
       id: 'behov-bibliotek', title: 'Reserverade böcker hämtas inte ut', status: 'avslutad', authorId: 'sofia',
       unit: 'Kultur och bildning', theme: 'Tillgänglighet', createdAt: d(-180), submittedAt: d(-179),
       answers: {
-        vem: { text: 'Låntagare som reserverat en bok på kulturhusets bibliotek.', unknown: false },
+        vem: { text: 'Låntagare som reserverat en bok på folkhögskolans bibliotek på Wik.', unknown: false },
         idag: { text: 'Var tredje reserverad bok hämtas aldrig ut och går tillbaka efter en vecka.', unknown: false },
         sett: { text: 'Andelen ej hämtade reservationer har legat runt 30 procent i ett år.', unknown: false },
       },
@@ -295,7 +285,7 @@ export function extraNeeds(d: D, iso: D): Need[] {
           id: 'bid-1', at: iso(-102), by: 'sofia', kind: 'aterblick', testId: 'test-bib', decision: 'Gå vidare mot införande: sms med hyllnummer',
           believed: 'Att låntagarna glömde att hämta.', saw: 'De visste inte att boken hade kommit. Sms gav en tydlig minskning, men inte en halvering.',
           otherExplanations: 'Sommaren kan ha påverkat. Vi jämförde därför med samma veckor året innan, och skillnaden höll.',
-          canChange: 'Om andelen går tillbaka över 25 procent i fyra veckor i rad.', whoNeedsToKnow: 'Systemförvaltningen och de andra biblioteken i regionen.',
+          canChange: 'Om andelen går tillbaka över 25 procent i fyra veckor i rad.', whoNeedsToKnow: 'IT-centrum och folkhögskolans andra bibliotek.',
           changed: 'Beskedet går dit låntagaren redan tittar.', next: 'Vägvalet för införande.',
           doubleLoop: 'ompröva', doubleLoopText: 'Regeln att besked bara skickas i appen. Den byggde på antagandet att alla använder appen.',
         },

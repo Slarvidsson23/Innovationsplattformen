@@ -15,8 +15,8 @@ with sync_playwright() as pw:
     expect(p.locator('text=Du fortsätter där du slutade')).to_be_visible(); print('1 guiden återupptar')
 
     # Feedback: publik ingång till fall
-    p.goto(B+'/'); p.click('text=Se hur andra gjort >> nth=-1'); p.wait_for_timeout(300)
-    expect(p.locator('h1:has-text("Se hur andra gjort")')).to_be_visible()
+    p.goto(B+'/'); p.click('nav >> text=Fall'); p.wait_for_timeout(300)
+    expect(p.locator('h1:has-text("Fall")')).to_be_visible()
     p.click('text=Reserverade böcker hämtas inte ut'); p.wait_for_timeout(400)
     expect(p.locator('text=Det verksamheten sedan kunde göra själv')).to_be_visible()
     expect(p.locator('text=Logga in för att se vem som ledde')).to_be_visible(); shot(p,'01-fall'); print('2 fall')

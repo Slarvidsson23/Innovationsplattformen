@@ -1,3 +1,4 @@
+import { LearnNav } from '../components/SubNav';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
@@ -11,7 +12,7 @@ import { Icon } from '../components/ui';
 
 export default function Learning() {
   const { db, me, prefs } = useStore();
-  if (!me) return <div className="page page-narrow"><h1 className="h1">Lärande</h1><p className="lead">Logga in uppe till höger för att se din lärresa.</p></div>;
+  if (!me) return <div className="page page-narrow"><h1 className="h1">Mitt lärande</h1><p className="lead">Logga in uppe till höger för att se din lärresa.</p></div>;
   const paths = learningPaths(db, me.id, prefs);
   const lens0 = lensFor(db, me.id, prefs);
   const next = nextStep(paths, lens0);
@@ -22,8 +23,9 @@ export default function Learning() {
 
   return (
     <div className="page stack-lg">
+      <LearnNav />
       <div>
-        <h1 className="h1">Lärande</h1>
+        <h1 className="h1">Mitt lärande</h1>
         <p className="lead" style={{ marginTop: 6 }}>Det du lär dig i arbetet, synligt för dig. Inga poäng, inga nivåer och inga topplistor.</p>
       </div>
       <div className="split">
