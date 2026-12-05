@@ -15,6 +15,14 @@ Det här är en **fungerande demonstrationsversion**. Den bygger på design- och
 | Lokal arbetsledare | Ta på sig föreslagna steg, registrera ett eget test med observation, bekräfta avslut eller be om mer stöd |
 | Alla | Idag-vy med det som väntar på ens svar, notiser, beslutsanteckningar, hur bilden av problemet ändrats, metodkort med tipstrappa och en profil med egna inställningar |
 
+### Samordning över tid
+
+- **Portföljgenomgång** under Samordning → Portfölj. Stödteamet prövar behoven som fått besked: *driv vidare*, *vänta* till ett datum eller *lämna till verksamheten*, med ett skäl som verksamheten får läsa. Det som ska prövas igen står först och syns i Idag.
+- **Koppla ihop liknande behov** från olika verksamheter, utifrån förslag eller direkt i behovet. Kopplade behov prövas som ett och de ansvariga får veta att de kan prata med varandra.
+- **Historik:** varje genomgång sparas med datum, vem som höll i den och alla beslut. Besluten sparas också i behovet.
+- **Snabbare laddning:** Supabase-klienten laddas bara när servern används, och React ligger i en egen fil som stannar i webbläsarens cache vid uppdateringar.
+- **Godkända konton släpps in direkt**, utan att sidan behöver laddas om.
+
 ### Navigation, fler verktyg och moderering
 
 - **Ordnat sidhuvud:** märket, menyn och ditt konto på en rad. Demots rollväljare ligger i ett eget band ovanför.

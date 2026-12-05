@@ -222,4 +222,21 @@ assert.ok((await asKim(() => q('select id from profiles'))).length > 1);
 assert.ok((await q(`select count(*)::int c from audit_log where rad = $1`, [U2.kim]))[0].c >= 1);
 ok('registrering: andra domäner väntar, ser inget och godkänns bara av en administratör');
 
-console.log(`\n${passed} av 20 SQL-tester godkända`);
+// 21 Portföljen: bara stödteamet kopplar ihop behov och fattar portföljbeslut. Genomgångarna ser stödteamet och ledningen.
+const cur21 = async () => (await q('select data, version from needs where id = $1', [v1.id]))[0];
+let c21 = await cur21();
+await as('lina', () => q('select public.save_need($1::jsonb, $2)', [JSON.stringify({ ...c21.data, portfolio: [{ choice: 'driv', reason: 'Jag bestämmer själv' }], groupId: 'grupp-x' }), c21.version]));
+c21 = await cur21();
+assert.equal(c21.data.portfolio, undefined); assert.equal(c21.data.groupId, undefined);
+await as('erik', () => q('select public.save_need($1::jsonb, $2)', [JSON.stringify({ ...c21.data, portfolio: [{ choice: 'vanta', reason: 'Kapaciteten räcker inte i vår', reviewAt: '2027-03-01' }], groupId: 'grupp-1' }), c21.version]));
+c21 = await cur21();
+assert.equal(c21.data.portfolio[0].choice, 'vanta'); assert.equal(c21.data.groupId, 'grupp-1');
+await assert.rejects(as('lina', () => q(`insert into shared_items (kind, id, data, created_by) values ('need_group', 'grupp-2', '{}', $1)`, [U.lina])));
+await as('erik', () => q(`insert into shared_items (kind, id, data, created_by) values ('need_group', 'grupp-1', '{"title":"Ombokning"}', $1), ('portfolio_review', 'g-1', '{"note":"Kvartal"}', $1)`, [U.erik]));
+assert.equal((await as('elin', () => q(`select id from shared_items where kind = 'need_group'`))).length, 1);
+assert.equal((await as('elin', () => q(`select id from shared_items where kind = 'portfolio_review'`))).length, 0);
+assert.equal((await as('sara', () => q(`select id from shared_items where kind = 'portfolio_review'`))).length, 1);
+assert.equal((await as('erik', () => q(`update shared_items set data = '{}' where kind = 'portfolio_review' returning id`))).length, 0);
+ok('portföljen: bara stödteamet kopplar ihop och beslutar, genomgångarna ändras aldrig i efterhand');
+
+console.log(`\n${passed} av 21 SQL-tester godkända`);

@@ -1,35 +1,46 @@
 // Inloggning med engångslänk via e-post (Supabase). Utan server visas demonstrationen direkt.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Session } from '@supabase/supabase-js';
-import { supabase, useDemo } from '../store/supabase';
-import { RemoteRepository } from '../store/remote';
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import { getSupabase, serverActive, useDemo } from '../store/supabase';
+import type { RemoteRepository } from '../store/remote';
 import { StoreProvider } from '../store/StoreContext';
 import { Icon } from './ui';
 
 export function AuthGate({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null);
+  const [sb, setSb] = useState<SupabaseClient | null>(null);
+  const [Remote, setRemote] = useState<typeof RemoteRepository | null>(null);
+  const [session, setSession] = useState<Session | null | undefined>(serverActive ? undefined : null);
   useEffect(() => {
-    if (!supabase) return;
-    void supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
-    return () => data.subscription.unsubscribe();
+    if (!serverActive) return;
+    let off = () => {};
+    let alive = true;
+    // Klienten och serverkopplingen laddas parallellt, bara när servern används.
+    void Promise.all([getSupabase(), import('../store/remote')]).then(([c, m]) => {
+      if (!alive || !c) return;
+      setSb(c); setRemote(() => m.RemoteRepository);
+      void c.auth.getSession().then(({ data }) => setSession(data.session));
+      const { data } = c.auth.onAuthStateChange((_e, s) => setSession(s));
+      off = () => data.subscription.unsubscribe();
+    });
+    return () => { alive = false; off(); };
   }, []);
-  const repo = useMemo(() => (supabase && session ? new RemoteRepository(supabase, session.user.id, (msg) => window.dispatchEvent(new CustomEvent('innov-fel', { detail: msg }))) : undefined), [session?.user.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const repo = useMemo(() => (sb && Remote && session ? new Remote(sb, session.user.id, (msg) => window.dispatchEvent(new CustomEvent('innov-fel', { detail: msg }))) : undefined), [sb, Remote, session?.user.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!supabase) return <StoreProvider>{children}</StoreProvider>;
-  if (session === undefined) return <div className="page page-narrow"><p className="lead">Laddar …</p></div>;
-  if (!session) return <Login />;
+  if (!serverActive) return <StoreProvider>{children}</StoreProvider>;
+  if (session === undefined || !sb) return <div className="page page-narrow"><p className="lead">Laddar …</p></div>;
+  if (!session) return <Login sb={sb} />;
+  if (!repo) return <div className="page page-narrow"><p className="lead">Laddar …</p></div>;
   return <StoreProvider key={session.user.id} repository={repo}>{children}</StoreProvider>;
 }
 
-function Login() {
+function Login({ sb }: { sb: SupabaseClient }) {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const send = async () => {
     setBusy(true); setError('');
-    const { error: e } = await supabase!.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: window.location.origin + window.location.pathname } });
+    const { error: e } = await sb.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: window.location.origin + window.location.pathname } });
     setBusy(false);
     if (e) setError(e.message); else setSent(true);
   };

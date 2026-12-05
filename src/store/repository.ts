@@ -15,6 +15,8 @@ export interface Repository {
   rpc?(name: string, args?: Record<string, unknown>, opts?: { refresh?: boolean }): Promise<unknown>;
   /** Server: anropas när andra har ändrat data. */
   subscribe?(cb: (db: Database) => void): () => void;
+  /** Server: hämtar allt på nytt. */
+  refresh?(): Promise<void>;
   reset(): Database;
   /** Utkast utan inloggning sparas bara på enheten. */
   loadDeviceDrafts(): Need[];

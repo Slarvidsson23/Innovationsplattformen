@@ -16,8 +16,10 @@ import { FilterBar, Tag, useFacets, useViewState } from '../components/kit';
 import type { Need } from '../domain/types';
 import { ShareActions } from '../components/share';
 import { AiAdvice } from '../components/ai';
+import { PortfolioPanel } from '../components/Portfolio';
+import { portfolioSummary } from '../domain/portfolio';
 
-type Tab = 'tur' | 'paminn' | 'kapacitet' | 'mina' | 'genomgang' | 'uppfoljning';
+type Tab = 'tur' | 'paminn' | 'kapacitet' | 'mina' | 'genomgang' | 'uppfoljning' | 'portfolj';
 
 export default function Coordination() {
   const { db, me } = useStore();
@@ -26,11 +28,12 @@ export default function Coordination() {
   if (!me?.isCoordinator) {
     return <div className="page page-narrow"><h1 className="h1">Samordning</h1><p className="lead">Den här sidan är för mottagning och samordnare. Logga in som Erik Nord, Nora Lind eller Samir Aziz för att se den.</p></div>;
   }
-  const t = (['tur', 'paminn', 'kapacitet', 'mina', 'genomgang', 'uppfoljning'].includes(tab) ? tab : 'tur') as Tab;
+  const t = (['tur', 'paminn', 'kapacitet', 'mina', 'genomgang', 'uppfoljning', 'portfolj'].includes(tab) ? tab : 'tur') as Tab;
   const inflow = inflowQueue(db);
   const follow = followUpQueue(db);
   const late = inflow.filter((x) => x.daysLeft < 0).length;
   const mine = db.needs.filter((n) => coordinatorId(n) === me.id && n.status !== 'avslutad');
+  const pf = portfolioSummary(db);
 
   return (
     <div className="page stack-lg">
@@ -46,8 +49,8 @@ export default function Coordination() {
         <button className="qkpi" onClick={() => nav('/samordning/mina')}><b>{mine.length}</b><span>behov du samordnar</span></button>
       </div>
       <div role="tablist" aria-label="Samordningens delar" className="lens-tabs">
-        {([['tur', 'Står på tur'], ['paminn', 'Påminnelser'], ['kapacitet', 'Kapacitet'], ['mina', 'Mina behov'], ['uppfoljning', 'Nöjdhet'], ['genomgang', 'Veckans genomgång']] as [Tab, string][]).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={t === k} className="lens-tab" onClick={() => nav(`/samordning/${k}`)}>{l}</button>
+        {([['tur', 'Står på tur'], ['paminn', 'Påminnelser'], ['kapacitet', 'Kapacitet'], ['mina', 'Mina behov'], ['uppfoljning', 'Nöjdhet'], ['genomgang', 'Veckans genomgång'], ['portfolj', 'Portfölj']] as [Tab, string][]).map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={t === k} className="lens-tab" onClick={() => nav(`/samordning/${k}`)}>{l}{k === 'portfolj' && pf.due > 0 && <span className="badge" aria-label={`${pf.due} ska prövas igen`}>{pf.due}</span>}</button>
         ))}
       </div>
       {t === 'tur' && <Inflow items={inflow} />}
@@ -56,6 +59,7 @@ export default function Coordination() {
       {t === 'uppfoljning' && <Satisfaction />}
       {t === 'mina' && <Mine needs={mine} />}
       {t === 'genomgang' && <WeeklyReview inflow={inflow} follow={follow} />}
+      {t === 'portfolj' && <PortfolioPanel />}
     </div>
   );
 }

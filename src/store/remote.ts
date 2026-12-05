@@ -4,7 +4,7 @@
 // nya händelser, lästa notiser, inställningar, profil och delade poster.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { AppEvent, AuditEntry, ChallengeQuestion, ColleagueQuestion, ContentEdit, Scenario, Database, DiaryEntry, ExternalSignal, Gallring, Need, Obstacle, Person, Preferences, Registration, SignupPolicy } from '../domain/types';
+import type { AppEvent, AuditEntry, ChallengeQuestion, ColleagueQuestion, ContentEdit, Scenario, Database, DiaryEntry, ExternalSignal, Gallring, Need, Obstacle, Person, Preferences, Registration, SignupPolicy, NeedGroup, PortfolioReview } from '../domain/types';
 import type { Repository } from './repository';
 import { DB_VERSION, DEFAULT_PREFS } from './seed';
 import { SUPPORT_ACTORS } from './people';
@@ -100,14 +100,17 @@ export function changes(prev: Database, next: Database, me: string): Change[] {
     const old = new Map(a.map((x) => [x.id, x]));
     for (const x of b) if (old.get(x.id) !== x) out.push({ kind: `${kind}:${x.id}`, run: (sb) => sb.from('shared_items').upsert({ kind, id: x.id, data: x, updated_at: new Date().toISOString() }) });
   };
+  const gone = (a: { id: string }[] = [], b: { id: string }[] = []) => { const ids = new Set(b.map((x) => x.id)); return a.filter((x) => !ids.has(x.id)); };
   items('obstacle', prev.obstacles as Obstacle[], next.obstacles as Obstacle[]);
   items('signal', prev.externalSignals as ExternalSignal[], next.externalSignals as ExternalSignal[]);
   items('colleague_question', prev.colleagueQuestions as ColleagueQuestion[], next.colleagueQuestions as ColleagueQuestion[]);
   items('challenge', prev.challenges, next.challenges);
   items('scenario', prev.scenarios, next.scenarios);
   items('content', prev.contentEdits, next.contentEdits);
+  items('need_group', prev.needGroups ?? [], next.needGroups ?? []);
+  items('portfolio_review', prev.portfolioReviews ?? [], next.portfolioReviews ?? []);
+  for (const x of gone(prev.needGroups, next.needGroups)) out.push({ kind: `need_group-:${x.id}`, run: (sb) => sb.from('shared_items').delete().eq('kind', 'need_group').eq('id', x.id) });
   // Redaktören kan återställa innehåll: då tas posten bort.
-  const gone = (a: { id: string }[] = [], b: { id: string }[] = []) => { const ids = new Set(b.map((x) => x.id)); return a.filter((x) => !ids.has(x.id)); };
   for (const x of gone(prev.contentEdits, next.contentEdits)) out.push({ kind: `content-:${x.id}`, run: (sb) => sb.from('shared_items').delete().eq('kind', 'content').eq('id', x.id) });
 
   const watching = (db: Database) => new Set(Object.entries(db.themeWatches ?? {}).filter(([, ids]) => ids.includes(me)).map(([t]) => t));
@@ -182,6 +185,8 @@ export class RemoteRepository implements Repository {
       challenges: of<ChallengeQuestion>('challenge').sort((a, b) => (a.at < b.at ? 1 : -1)),
       scenarios: of<Scenario>('scenario').sort((a, b) => (a.at < b.at ? 1 : -1)),
       contentEdits: of<ContentEdit>('content'),
+      needGroups: of<NeedGroup>('need_group'),
+      portfolioReviews: of<PortfolioReview>('portfolio_review').sort((a, b) => a.at.localeCompare(b.at)),
       themeWatches, signalWatches,
       audit: (audit.data ?? []).map((r: Row): AuditEntry => ({ id: String(r.id), at: String(r.at), actor: String(r.actor ?? 'system'), tabell: String(r.tabell), rad: String(r.rad), handling: r.handling as AuditEntry['handling'], falt: (r.falt as string[]) ?? [], beskrivning: String(r.beskrivning ?? '') })).reverse(),
       registrations: rows.filter((r) => r.approval && (r.approval !== 'godkand' || r.approved_at)).map(registrationFromRow),

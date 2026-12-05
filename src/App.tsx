@@ -1,9 +1,9 @@
 import { NavLink, Route, Routes, Link, useLocation } from 'react-router-dom';
 import { ScrollMemory } from './components/navigation';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useStore } from './store/StoreContext';
 import { Icon } from './components/ui';
-import { serverConfigured, supabase, useDemo } from './store/supabase';
+import { serverActive, serverConfigured, useDemo } from './store/supabase';
 import { HelpMenu } from './components/TourMenu';
 import { DEMO_ROLES, DEMO_ROLE_IDS, demoRoleOf } from './content/demoRoles';
 const automated = typeof navigator !== 'undefined' && navigator.webdriver;
@@ -57,7 +57,7 @@ function Header() {
       <div className="topbar-in">
         <Link to={me ? '/idag' : '/'} className="brand">
           <span className="brand-mark"><Icon name="hub" size={20} color="#fff" /></span>
-          <span><b>Innovationsplattformen</b><small>Region Uppsala{supabase ? '' : ' · demonstration'}</small></span>
+          <span><b>Innovationsplattformen</b><small>Region Uppsala{serverActive ? '' : ' · demonstration'}</small></span>
         </Link>
         <nav className="nav" aria-label="Huvudmeny">
           {me ? (
@@ -134,13 +134,21 @@ function Onboarding() {
 
 /** Kontot väntar på en administratör, eller har nekats. Inget annat i plattformen visas. */
 function Pending({ denied }: { denied: boolean }) {
-  const { logout } = useStore();
+  const { logout, recheck } = useStore();
+  // Realtid släpper in personen så fort kontot godkänns. Som reserv frågar sidan själv var 15:e sekund och när fliken blir synlig igen.
+  useEffect(() => {
+    if (denied) return;
+    const tick = () => { if (document.visibilityState === 'visible') void recheck(); };
+    const t = window.setInterval(tick, 15000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', tick); };
+  }, [denied, recheck]);
   return (
     <main className="page page-narrow stack-lg" id="vantar">
       <PageHeader eyebrow="Ditt konto" icon={denied ? 'shield' : 'clock'} title={denied ? 'Kontot har inte godkänts' : 'Kontot väntar på godkännande'}
         lead={denied
           ? 'En administratör har valt att inte öppna plattformen för din adress. Kontakta Innovationsenheten om du tror att det är fel.'
-          : 'Plattformen är öppen för medarbetare i Region Uppsala. Din adress godkänns inte automatiskt, så en administratör tittar på registreringen. Du får besked när kontot är öppnat.'} />
+          : 'Plattformen är öppen för medarbetare i Region Uppsala. Din adress godkänns inte automatiskt, så en administratör tittar på registreringen. Den här sidan öppnas av sig själv när kontot är godkänt, och du får besked.'} />
       {!denied && <div className="card stack">
         <h2 className="h3">Medan du väntar</h2>
         <ul className="stack-sm">

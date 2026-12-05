@@ -5,6 +5,39 @@ export type ISODate = string; // 'YYYY-MM-DD' eller full ISO-tid
 
 export type Approval = 'godkand' | 'vantar' | 'nekad';
 
+/** Portföljbeslut: stödet driver behovet vidare, det väntar till ett datum, eller lämnas tillbaka till verksamheten. */
+export type PortfolioChoice = 'driv' | 'vanta' | 'lamna';
+
+export interface PortfolioDecision {
+  at: string;
+  by: string;
+  choice: PortfolioChoice;
+  reason: string;
+  /** När beslutet ska prövas igen. Krävs när behovet väntar. */
+  reviewAt?: string;
+  reviewId: string;
+  groupId?: string;
+}
+
+/** Liknande behov som samordnaren har kopplat ihop och som prövas som ett. */
+export interface NeedGroup {
+  id: string;
+  title: string;
+  needIds: string[];
+  reason: string;
+  createdBy: string;
+  at: string;
+}
+
+/** En portföljgenomgång: alla beslut som fattades vid samma tillfälle. */
+export interface PortfolioReview {
+  id: string;
+  at: string;
+  by: string;
+  note: string;
+  items: { targetId: string; kind: 'need' | 'group'; title: string; choice: PortfolioChoice; reason: string; reviewAt?: string; needIds: string[] }[];
+}
+
 /** En registrering som väntar på eller har fått beslut av en administratör. */
 export interface Registration {
   id: string;
@@ -306,6 +339,10 @@ export interface Need {
   beskedHistory?: Besked[];
   /** När behovsägaren väckte behovet igen, och varför. */
   reopenings?: Reopening[];
+  /** Portföljbesluten om behovet, äldst först. */
+  portfolio?: PortfolioDecision[];
+  /** Gruppen av liknande behov som behovet ingår i. */
+  groupId?: string;
   /** Behovsägarens uppföljning av stödet: hur nöjd och varför. */
   supportFeedback?: SupportFeedback[];
   /** Kompletteringar från behovsägaren, till exempel svar på mejlet från mottagningen. */
@@ -466,6 +503,8 @@ export interface Database {
   gallring?: Gallring;
   /** Registreringar som en administratör granskar. */
   registrations?: Registration[];
+  needGroups?: NeedGroup[];
+  portfolioReviews?: PortfolioReview[];
   signupPolicy?: SignupPolicy;
   /** Utmaningsfrågor från ledningen. */
   challenges?: ChallengeQuestion[];

@@ -199,9 +199,10 @@ with sync_playwright() as pw:
             if sql("select approval from profiles where email = 'kim@extern.example'")[0][0] == 'godkand': break
             time.sleep(0.5)
         else: raise AssertionError('Kim godkändes inte i databasen')
-        k.reload(); expect(k.locator('h1:has-text("Berätta vem du är")')).to_be_visible(timeout=20000)
+        # Sidan släpps upp av sig själv, utan omladdning (realtid, eller kontroll var 15:e sekund).
+        expect(k.locator('h1:has-text("Berätta vem du är")')).to_be_visible(timeout=40000)
         assert any('Kontot godkändes' in r[0] for r in sql("select beskrivning from audit_log where tabell = 'profiles'"))
-    steg('Erik kräver regionens adresser, en extern väntar och godkänns, och det loggas', s10)
+    steg('Erik kräver regionens adresser, en extern väntar, godkänns och släpps in utan omladdning', s10)
 
     br.close()
 

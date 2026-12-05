@@ -30,8 +30,8 @@ const PROMPTS: Record<AiTask, string> = {
 /** Om AI-tjänsten finns här. Används för att visa vad källan blir. */
 export async function aiAvailable(): Promise<AiResult['source']> {
   const { SERVER } = await import('../store/serverConfig');
-  const { supabase } = await import('../store/supabase');
-  return SERVER.ai && supabase ? 'server' : 'regler';
+  const { serverActive } = await import('../store/supabase');
+  return SERVER.ai && serverActive ? 'server' : 'regler';
 }
 
 export async function askAI(task: AiTask, input: string): Promise<AiResult> {
@@ -39,8 +39,9 @@ export async function askAI(task: AiTask, input: string): Promise<AiResult> {
   const prompt = `${BASE}\n\nUppgift: ${PROMPTS[task]}\n\nText:\n"""\n${input.slice(0, 6000)}\n"""`;
   try {
     const { SERVER } = await import('../store/serverConfig');
-    const { supabase } = await import('../store/supabase');
-    if (SERVER.ai && supabase) {
+    const { getSupabase } = await import('../store/supabase');
+    const supabase = SERVER.ai ? await getSupabase() : null;
+    if (supabase) {
       const { data, error } = await supabase.functions.invoke('ai', { body: { task, prompt } });
       if (!error && data?.text) return { text: String(data.text).trim(), source: 'server' };
     }

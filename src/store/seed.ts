@@ -1,6 +1,6 @@
 // Exempeldata för demonstration. Alla personer och behov är påhittade.
 import { withWorkers } from '../domain/access';
-import type { Database, Need, Preferences } from '../domain/types';
+import type { Database, Need, PortfolioReview, Preferences } from '../domain/types';
 import { addDays, todayISO } from '../domain/util';
 import { extraNeeds, extraPeople } from './seedExtra';
 import { PEOPLE, SUPPORT_ACTORS } from './people';
@@ -30,9 +30,28 @@ export const DEFAULT_PREFS: Preferences = {
   channel: 'verktyget',
 };
 
-export const DB_VERSION = 12;
+export const DB_VERSION = 13;
 
 /** Demonstrationens startdata. Med scale: false bara grundexemplen, som de äldre testerna räknar på. */
+// En tidigare portföljgenomgång och en grupp av liknande behov, så att samordningen över tid går att prova.
+const PORTFOLIO_DECISIONS = (iso: (n: number) => string) => [
+  { needId: 'behov-kallelser', choice: 'vanta' as const, reason: 'Kapaciteten går till trafikstörningarna under hösten. Prövas igen i början av december.', reviewAt: iso(-3).slice(0, 10) },
+  { needId: 'behov-trafik', choice: 'driv' as const, reason: 'Störningarna drabbar många resenärer, och UL har avsatt tid.' },
+  { needId: 'behov-anslag', choice: 'lamna' as const, reason: 'Verksamheten har det som behövs för att fortsätta själv med den nya rutinen.' },
+];
+const PORTFOLIO_REVIEW = (iso: (n: number) => string): PortfolioReview => ({
+  id: 'genomgang-oktober', at: iso(-35), by: 'nora', note: 'Kvartalsgenomgång med stödteamet',
+  items: PORTFOLIO_DECISIONS(iso).map((d) => ({ targetId: d.needId, kind: 'need', title: { 'behov-kallelser': 'Patienter missar återbesök efter kallelse', 'behov-trafik': 'Hitta rätt byte vid störning', 'behov-anslag': 'Personalen missar information på anslagstavlan' }[d.needId]!, choice: d.choice, reason: d.reason, reviewAt: d.reviewAt, needIds: [d.needId] })),
+});
+function withPortfolio(needs: Need[], iso: (n: number) => string): Need[] {
+  const ds = PORTFOLIO_DECISIONS(iso);
+  return needs.map((n) => {
+    const d = ds.find((x) => x.needId === n.id);
+    const withD = d ? { ...n, portfolio: [{ at: iso(-35), by: 'nora', choice: d.choice, reason: d.reason, reviewAt: d.reviewAt, reviewId: 'genomgang-oktober' }] } : n;
+    return ['behov-kallelser', 'behov-ombokning'].includes(n.id) ? { ...withD, groupId: 'grupp-besok' } : withD;
+  });
+}
+
 export function seed(now: Date = new Date(), opts: { scale?: boolean } = {}): Database {
   return backfillDiarium(baseSeed(now, opts.scale ?? true));
 }
@@ -146,7 +165,9 @@ function baseSeed(now: Date, withScale: boolean): Database {
     version: DB_VERSION,
     people,
     supportActors: SUPPORT_ACTORS,
-    needs: withFollowUp(allNeeds, iso).map(withWorkers),
+    needs: withPortfolio(withFollowUp(allNeeds, iso).map(withWorkers), iso),
+    needGroups: [{ id: 'grupp-besok', title: 'Tillgänglighet: missade och ombokade besök', needIds: ['behov-kallelser', 'behov-ombokning'], reason: 'Båda handlar om att invånare inte kommer till sin tid och inte kan ändra den själva.', createdBy: 'erik', at: iso(-2) }],
+    portfolioReviews: [PORTFOLIO_REVIEW(iso)],
     events: [{ id: 'h-registreringar', at: iso(-1), actorId: 'system', needId: '', href: '/admin/registreringar', text: 'Tre nya konton väntar på godkännande. Deras adresser godkänns inte automatiskt.', notify: ['nora'], read: [] }, ...scaleEvents(scale, iso)],
     challenges: fs.challenges,
     scenarios: fs.scenarios,

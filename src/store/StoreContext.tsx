@@ -19,6 +19,7 @@ import { suggestTheme } from '../domain/ai';
 import { diaryHooks } from '../domain/diarium';
 import { approveCase, requestReview, returnCase, setEvidence } from '../domain/verification';
 import { dueReminders, toEvents } from '../domain/reminders';
+import { createGroup, removeFromGroup, saveReview, type DecisionInput } from '../domain/portfolio';
 import { decideRegistration, deleteAccount, disclosureEntry, exportMyData, gallra, setRolesLocal, withAudit } from '../domain/audit';
 import type { ContentEdit, ExplorationSummary, PrepQuestionId } from '../domain/types';
 import { addPreparation, addSummary, latestSummary } from '../domain/exploration';
@@ -33,6 +34,8 @@ interface Store {
   /** Lokal demonstration eller delad data på en server. */
   mode: 'lokal' | 'server';
   logout: () => void;
+  /** Server: hämta på nytt, till exempel när kontot väntar på godkännande. */
+  recheck: () => Promise<void>;
   db: Database;
   me: Person | null;
   prefs: Preferences;
@@ -106,6 +109,9 @@ interface Store {
   setRoles: (personId: string, roles: { isCoordinator: boolean; isAdmin: boolean; isEditor?: boolean }) => void;
   setGallring: (g: Gallring) => void;
   setApproval: (id: string, approval: Approval, note?: string) => void;
+  linkNeeds: (needIds: string[], title: string, reason: string) => boolean;
+  unlinkNeed: (groupId: string, needId: string) => void;
+  savePortfolioReview: (decisions: DecisionInput[], note: string) => boolean;
   setSignupPolicy: (p: SignupPolicy) => void;
   runGallring: () => Promise<void>;
   exportMyData: () => Promise<unknown>;
@@ -224,7 +230,8 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
       need: (id) => db.needs.find((n) => n.id === id) ?? deviceDrafts.find((n) => n.id === id),
 
       mode: repo.kind,
-      logout: () => { void import('./supabase').then(({ supabase }) => supabase?.auth.signOut()); },
+      recheck: async () => { await repo.refresh?.(); },
+      logout: () => { void import('./supabase').then(({ getSupabase }) => getSupabase()).then((sb) => sb?.auth.signOut()); },
       login: (personId) => {
         if (repo.kind === 'server') return; setMeId(personId); repo.saveSession(personId); setToasts([]); },
 
@@ -914,6 +921,18 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         if (!me) return;
         try { commit(setRolesLocal(db, me.id, personId, roles)); toast('Rollerna är ändrade.'); } catch (e) { toast(e instanceof DomainError ? e.message : 'Något gick fel.', 'fel'); }
       },
+      linkNeeds: (needIds, title, reason) => {
+        if (!me) return false;
+        try { commit(createGroup(db, me.id, needIds, title, reason)); toast('Behoven är kopplade ihop. De ansvariga får veta det.'); return true; } catch (e) { toast(e instanceof DomainError ? e.message : 'Något gick fel.', 'fel'); return false; }
+      },
+      unlinkNeed: (groupId, needId) => {
+        if (!me) return;
+        try { commit(removeFromGroup(db, me.id, groupId, needId)); toast('Behovet är inte längre kopplat till gruppen.'); } catch (e) { toast(e instanceof DomainError ? e.message : 'Något gick fel.', 'fel'); }
+      },
+      savePortfolioReview: (decisions, note) => {
+        if (!me) return false;
+        try { commit(saveReview(db, me.id, decisions, note)); toast(`Genomgången är sparad med ${decisions.length} beslut. De som äger behoven har fått besked.`); return true; } catch (e) { toast(e instanceof DomainError ? e.message : 'Något gick fel.', 'fel'); return false; }
+      },
       setApproval: (id, approval, note) => {
         if (!me) return;
         try {
@@ -940,7 +959,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
       deleteMyAccount: async () => {
         if (!me) return;
         if (repo.kind === 'server') {
-          try { await repo.rpc!('delete_my_account'); const { supabase } = await import('./supabase'); await supabase?.auth.signOut(); } catch (e) { toast((e as Error).message, 'fel'); }
+          try { await repo.rpc!('delete_my_account'); const { getSupabase } = await import('./supabase'); await (await getSupabase())?.auth.signOut(); } catch (e) { toast((e as Error).message, 'fel'); }
           return;
         }
         try { const next = deleteAccount(db, me.id); setDb((prev) => { repo.save(next, prev); return next; }); setMeId(null); repo.saveSession(null); toast('Kontot är borttaget. Inskickade behov finns kvar utan ditt namn.'); } catch (e) { toast(e instanceof DomainError ? e.message : 'Något gick fel.', 'fel'); }

@@ -93,6 +93,10 @@ Migreringen `20261208000000_registrering.sql` låter en administratör bestämma
 
 Den som väntar ser en sida som säger att kontot granskas, och når inga behov, notiser, delat material, diarium eller personkatalog. Det skyddas i databasen med restriktiva regler och i `visible_needs`, inte bara i gränssnittet. Administratörerna får en notis när någon hamnar i kön. Godkänn eller neka med en valfri anteckning. Beslutet loggas, och den som godkänns får en notis (och ett mejl via `notify` om hen har mejl påslaget). Den allra första användaren godkänns alltid. Kör migreringen efter de tidigare.
 
+## Portföljen
+
+Migreringen `20261209000000_portfolj.sql` lägger till grupper av liknande behov (`need_group`) och portföljgenomgångar (`portfolio_review`) i `shared_items`. Bara stödteamet kopplar ihop behov och sparar genomgångar. Grupperna kan alla godkända se, genomgångarna bara stödteamet och ledningen, och en sparad genomgång går inte att ändra i efterhand. Besluten om varje behov sparas i behovet (`portfolio`, `groupId`). En trigger ser till att bara stödteamet kan ändra dem, så den som äger behovet ser beslutet men kan inte skriva över det. Kör den efter de tidigare migreringarna.
+
 ## Test mot en riktig databas
 
 `.github/workflows/servertest.yml` startar en lokal Supabase i GitHub vid varje push, bygger appen mot den och låter tre personer logga in med riktiga inloggningsmejl. Testet kontrollerar diarienummer, åtkomstregler, roller, logg och registerutdrag. Det körs separat, så ett fel stoppar inte publiceringen.

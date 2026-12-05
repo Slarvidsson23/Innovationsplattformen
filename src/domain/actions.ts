@@ -1,6 +1,7 @@
 // Nästa handling. En enda regel avgör vad en person behöver göra i ett behov,
 // så att Idag, behovets överblick och platsen där handlingen utförs alltid visar samma sak.
 
+import { portfolioItems } from './portfolio';
 import type { Database, Need, RoleLens } from './types';
 import { accessTo, coordinatorId, ownerId, roleOf } from './access';
 import { isUnanswered } from './handover';
@@ -158,6 +159,13 @@ export function allActions(db: Database, me: string, now: Date = new Date()): Ac
     if (open.length) {
       const dues = open.map((n) => beskedDue(n) ?? '9999').sort();
       out.push({ key: 'inflode-otagna', needId: '', needTitle: '', kind: 'Inflödet', title: open.length === 1 ? 'Ett nytt behov har ingen som håller i beskedet' : `${open.length} nya behov har ingen som håller i beskedet`, meta: `Ta ett själv eller fördela i Samordning · första besked senast ${formatDate(dues[0], true)}`, tone: 'wait', group: 'svar', anchor: 'besked', href: '/samordning/tur', due: dues[0], urgent: isPast(dues[0], now) });
+    }
+    // Portföljbeslut som ska prövas igen: ett gemensamt kort för stödteamet.
+    const due = portfolioItems(db, now).filter((x) => x.due);
+    if (due.length) {
+      const first = due.map((x) => x.last!.reviewAt!).sort()[0];
+      out.push({ key: 'portfolj-omprova', needId: '', needTitle: '', kind: 'Portföljen', title: due.length === 1 ? `Dags att pröva ”${due[0].title}” igen` : `${due.length} väntande behov ska prövas igen`,
+        meta: 'Ta det i portföljgenomgången under Samordning', tone: 'wait', group: 'svar', anchor: 'besked', href: '/samordning/portfolj', due: first, urgent: true });
     }
   }
   return out;

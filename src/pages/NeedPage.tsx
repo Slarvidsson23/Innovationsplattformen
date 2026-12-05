@@ -9,7 +9,7 @@ import { LoginHint } from '../components/hint';
 import { Link, useParams } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
 import { answerSuggestion, pendingSuggestions, preferredView, rememberChoice } from '../domain/adapt';
-import { needText, similarNeeds, visibleInOverview, wordFor } from '../domain/insights';
+import { NeedCoordination } from '../components/Portfolio';
 import { NeedJourney } from '../components/viz';
 import { actionsFor, beskedDue, commitmentDetail, type Anchor } from '../domain/actions';
 import { ProcessMap, Tag } from '../components/kit';
@@ -382,7 +382,7 @@ function FullView({ need: n }: { need: Need }) {
         </details>
       )}
       {(lens === 'larande' || lens === 'helheten') && <Learning need={n} retroFor={retroFor} onRetroDone={() => setRetroFor(undefined)} />}
-      {lens !== 'nasta' && lens !== 'testa' && <Similar need={n} />}
+      {lens !== 'testa' && <NeedCoordination need={n} />}
       {n.assignment && lens !== 'larande' && lens !== 'testa' && <AssignmentPanel need={n} />}
       {n.assignment && lens === 'larande' && <AssignmentSummary need={n} />}
 
@@ -393,28 +393,6 @@ function FullView({ need: n }: { need: Need }) {
         </div>
       </details>
     </div>
-  );
-}
-
-/** Liknande behov. Bara det personen får se visas med namn, resten som ett erbjudande att kopplas ihop. */
-function Similar({ need: n }: { need: Need }) {
-  const { db, me, person } = useStore();
-  const sim = similarNeeds(n, db.needs);
-  if (!sim.length) return null;
-  const coord = person(coordinatorId(n) ?? db.people.find((p) => p.isCoordinator)?.id);
-  return (
-    <section className="card card-tight stack" aria-labelledby="liknande">
-      <div className="row" style={{ gap: 8 }}><Icon name="link" size={20} color="var(--action)" /><h2 id="liknande" className="h2" style={{ fontSize: 17 }}>Liknande behov</h2></div>
-      <ul className="stack small" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-        {sim.map(({ need: o, shared }) => (
-          <li key={o.id} className="row between">
-            <span>{visibleInOverview(o, me) ? <Link to={`/behov/${o.id}`}>{o.title}</Link> : <>Ett behov i {o.unit}</>}{o.assignment?.nextTimeAnswer && <span className="chip chip-good" style={{ marginLeft: 8 }}>Har en lärdom</span>}</span>
-            <span className="xs muted">gemensamt: {shared.slice(0, 3).map((w) => wordFor(w, [needText(n), needText(o)])).join(', ')}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="xs muted">{me?.isCoordinator ? 'Föreslå ett gemensamt samtal om de ansvariga cheferna vill.' : `${coord?.name ?? 'Samordnaren'} kan koppla ihop er om ni vill.`}</p>
-    </section>
   );
 }
 

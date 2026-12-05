@@ -788,3 +788,19 @@ tr.is-target td { background: var(--lilja-tt); }
 /* Antal som väntar, i flikar */
 .count-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:var(--lilja,#7b2d5b);color:#fff;font-size:12px;font-weight:700;line-height:1}
 .reg-card{border-left:4px solid var(--lilja,#7b2d5b)}
+
+/* Små verktyg för avstånd och rubriker */
+.stack-sm{display:flex;flex-direction:column;gap:8px}
+.stack-xs{display:flex;flex-direction:column;gap:4px}
+.h4{font-size:16px;font-weight:700;line-height:1.3}
+.grid-2{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+button.chip.chip-on{background:var(--lilja);color:#fff;border-color:var(--lilja)}
+@media (prefers-color-scheme: dark){:root:not(.light) button.chip.chip-on{background:var(--lilja);color:#1a0a12}}
+button.chip{cursor:pointer;font:inherit;font-size:13px}
+
+/* Portföljen */
+.portfolio-row.is-due{border-left:4px solid var(--warn,#b35c00)}
+.portfolio-save{position:sticky;bottom:12px;z-index:20;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.portfolio-decision{padding:8px 10px;border-radius:8px;background:var(--lilja-tt,#f6e9f0)}
+.portfolio-decision.is-vanta,.portfolio-decision.is-lamna{background:var(--wait-bg,#fff4e0)}
+@media (prefers-color-scheme: dark){:root:not(.light) .portfolio-decision{background:rgba(255,255,255,.06)}}

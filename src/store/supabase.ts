@@ -1,7 +1,8 @@
 // Koppling till Supabase. Utan VITE_SUPABASE_URL och VITE_SUPABASE_ANON_KEY körs demonstrationen i webbläsaren.
 // Nyckeln som används här är den publika anon-nyckeln. Åtkomsten styrs av reglerna i databasen.
 // Servicenyckeln får aldrig ligga i klienten.
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+// Klienten laddas först när den behövs, så att demonstrationen och första sidan laddar snabbare.
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { SERVER } from './serverConfig';
 
@@ -21,11 +22,21 @@ function forcedDemo(): boolean {
 /** VITE_DEMO=1 bygger bara demonstrationen, till exempel för genomspelningar. */
 const demoBuild = import.meta.env.VITE_DEMO === '1';
 
-export const supabase: SupabaseClient | null = url && key && !forcedDemo() && !demoBuild
-  ? createClient(url, key, { auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: true } })
-  : null;
-
 export const serverConfigured = !!(url && key) && !demoBuild;
+/** Sant när plattformen körs mot servern, falskt i demonstrationen. */
+export const serverActive = serverConfigured && !forcedDemo();
+
+let client: Promise<SupabaseClient | null> | null = null;
+/** Supabase-klienten, eller null i demonstrationen. Laddas första gången den efterfrågas. */
+export function getSupabase(): Promise<SupabaseClient | null> {
+  if (!serverActive) return Promise.resolve(null);
+  client ??= import('@supabase/supabase-js').then(({ createClient }) =>
+    createClient(url!, key!, { auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: true } }));
+  return client;
+}
+
+// Börja ladda klienten direkt när servern används, parallellt med resten av sidan.
+if (serverActive) void getSupabase();
 
 export function useDemo(on: boolean) {
   try { if (on) window.localStorage.setItem(DEMO_KEY, '1'); else window.localStorage.removeItem(DEMO_KEY); } catch { /* ingen lagring */ }

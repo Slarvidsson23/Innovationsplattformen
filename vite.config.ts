@@ -24,5 +24,13 @@ export default defineConfig({
   plugins: [react(), openData()],
   // Demonstrationen behöver ingen Supabase-klient. Den byts mot en tom modul så att första laddningen blir mindre.
   resolve: process.env.VITE_DEMO === '1' ? { alias: { '@supabase/supabase-js': '/src/store/supabaseStub.ts' } } : undefined,
+  build: {
+    rollupOptions: {
+      output: {
+        // React och sidnavigeringen ändras sällan. I en egen fil ligger de kvar i webbläsarens cache när plattformen uppdateras.
+        manualChunks: (id) => (/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom|@remix-run)\//.test(id) ? 'react' : undefined),
+      },
+    },
+  },
   test: { globals: true, environment: 'node', include: ['src/**/*.test.ts'] },
 });
