@@ -1,0 +1,202 @@
+// Domänmodell för Innovationsplattformen.
+// Motsvarar datamodellen i utvecklingsspecifikationen, avsnitt 3.
+
+export type ISODate = string; // 'YYYY-MM-DD' eller full ISO-tid
+
+export interface Person {
+  id: string;
+  name: string;
+  title: string;
+  unit: string;
+  initials: string;
+  /** Satt om personen tar emot frågor för en stödfunktion. */
+  supportActorId?: string;
+  /** Satt om personen kan vara mottagning och stödsamordnare. */
+  isCoordinator?: boolean;
+}
+
+export interface SupportActor {
+  id: string;
+  name: string;
+  helpsWith: string;
+  duration: string;
+  requires: string;
+  contactPersonIds: string[];
+}
+
+export type NeedStatus = 'utkast' | 'inskickat' | 'besked' | 'pagar' | 'pausad' | 'avslutad';
+
+export type ParticipantRole = 'helhetsagare' | 'lokal' | 'samordnare' | 'bidrag';
+
+export interface Participation {
+  personId: string;
+  role: ParticipantRole;
+}
+
+export interface Answer {
+  text: string;
+  unknown: boolean;
+}
+
+export interface Formulation {
+  text: string;
+  at: ISODate;
+  by: string;
+  reason?: string;
+}
+
+export type BeskedType =
+  | 'vagledning'
+  | 'vagvisning'
+  | 'overlamning'
+  | 'utforskning'
+  | 'coachning'
+  | 'strategiskt'
+  | 'paus'
+  | 'inget_stod';
+
+export interface Besked {
+  type: BeskedType;
+  reason: string;
+  nextStep: string;
+  givenBy: string;
+  at: ISODate;
+}
+
+export type CommitmentStatus = 'foreslaget' | 'bekraftat' | 'pagar' | 'klart' | 'avbrutet';
+
+export interface Commitment {
+  id: string;
+  what: string;
+  /** Bekräftad ägare. Saknas tills någon tagit ansvar. */
+  ownerId?: string;
+  /** Föreslagen ägare. Ger inget ansvar förrän personen bekräftat. */
+  proposedOwnerId?: string;
+  status: CommitmentStatus;
+  due?: ISODate;
+  prepares?: string;
+  reason?: string;
+}
+
+export type HandoverStatus = 'skickad' | 'bekraftad' | 'inte_nu' | 'inte_vi' | 'tillbakalamnad' | 'klar';
+
+export interface HandoverEvent {
+  at: ISODate;
+  by: string;
+  action: string;
+  text?: string;
+}
+
+export interface OwnerChoice {
+  wait?: { until: ISODate };
+  otherWay?: { what: string; proposedOwnerId: string; due: ISODate };
+  escalate?: boolean;
+  at: ISODate;
+}
+
+export interface Handover {
+  id: string;
+  fromId: string;
+  toId: string;
+  question: string;
+  wantedAnswer: string;
+  due: ISODate;
+  status: HandoverStatus;
+  confirmedDue?: ISODate;
+  notNowUntil?: ISODate;
+  suggestion?: string;
+  answer?: string;
+  returnText?: string;
+  ownerChoice?: OwnerChoice;
+  supplements: { at: ISODate; by: string; text: string }[];
+  history: HandoverEvent[];
+}
+
+export interface DecisionNote {
+  id: string;
+  at: ISODate;
+  by: string;
+  decision: string;
+  believed: string;
+  saw: string;
+  changed: string;
+  next: string;
+}
+
+export type ClosureState = 'pagar' | 'foreslaget' | 'avslutat';
+
+export interface SupportRequest {
+  by: string;
+  at: ISODate;
+  text: string;
+  status: 'vantar' | 'beviljad' | 'avslagen';
+  reply?: string;
+  decidedBy?: string;
+}
+
+export interface Assignment {
+  goal: string;
+  localLeadId: string;
+  capabilities: string[];
+  alreadyCan: string;
+  endDate: ISODate;
+  timeFromBusiness: string;
+  timeFromSupport: string;
+  closure: ClosureState;
+  closureProposedBy?: string;
+  closureConfirmedBy?: string;
+  nextTimeAnswer?: string;
+  observations: string[];
+  moreSupport?: SupportRequest;
+}
+
+export interface Need {
+  id: string;
+  title: string;
+  status: NeedStatus;
+  authorId: string;
+  unit: string;
+  theme: string;
+  createdAt: ISODate;
+  submittedAt?: ISODate;
+  answers: Record<string, Answer>;
+  formulations: Formulation[];
+  participants: Participation[];
+  sharedWith: string[];
+  besked?: Besked;
+  commitments: Commitment[];
+  handovers: Handover[];
+  decisions: DecisionNote[];
+  assignment?: Assignment;
+  pause?: { condition: string; ownerId: string; until: ISODate };
+  nextDecision?: { what: string; byId: string; due: ISODate };
+  milestones: { at: ISODate; text: string; observation?: string }[];
+}
+
+export interface AppEvent {
+  id: string;
+  at: ISODate;
+  actorId: string;
+  needId: string;
+  text: string;
+  notify: string[];
+  read: string[];
+}
+
+export interface Preferences {
+  detail: 'kort' | 'utforlig';
+  tips: 'manga' | 'fa' | 'av';
+  milestones: boolean;
+  digest: 'direkt' | 'dagligen' | 'veckovis';
+  dismissedTips: string[];
+  tipFeedback: Record<string, 'upp' | 'ned'>;
+}
+
+export interface Database {
+  version: number;
+  people: Person[];
+  supportActors: SupportActor[];
+  needs: Need[];
+  events: AppEvent[];
+  preferences: Record<string, Preferences>;
+}

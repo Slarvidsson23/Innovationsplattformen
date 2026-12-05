@@ -1,0 +1,98 @@
+import { NavLink, Route, Routes, Link, useLocation } from 'react-router-dom';
+import { useEffect } from 'react';
+import { useStore } from './store/StoreContext';
+import { Icon } from './components/ui';
+import Start from './pages/Start';
+import Guide from './pages/Guide';
+import Today from './pages/Today';
+import NeedPage from './pages/NeedPage';
+import Coordination from './pages/Coordination';
+import Support from './pages/Support';
+import MethodPage from './pages/MethodPage';
+import Profile from './pages/Profile';
+import About from './pages/About';
+
+function Header() {
+  const { db, me, login } = useStore();
+  const unread = me ? db.events.filter((e) => e.notify.includes(me.id) && !e.read.includes(me.id)).length : 0;
+  return (
+    <header className="topbar">
+      <div className="topbar-in">
+        <Link to={me ? '/idag' : '/'} className="brand">
+          <span className="brand-mark"><Icon name="hub" size={20} color="#fff" /></span>
+          <span><b>Innovationsplattformen</b><small>Region Uppsala · demonstration</small></span>
+        </Link>
+        <nav className="nav" aria-label="Huvudmeny">
+          {me ? (
+            <>
+              <NavLink to="/idag">Idag{unread > 0 && <span className="badge" aria-label={`${unread} nya`}>{unread}</span>}</NavLink>
+              {me.isCoordinator && <NavLink to="/samordning">Samordning</NavLink>}
+              <NavLink to="/stod">Stöd och metoder</NavLink>
+              <NavLink to="/profil">Min profil</NavLink>
+            </>
+          ) : (
+            <>
+              <NavLink to="/" end>Start</NavLink>
+              <NavLink to="/stod">Stöd och metoder</NavLink>
+              <NavLink to="/om">Om demonstrationen</NavLink>
+            </>
+          )}
+        </nav>
+        <div className="userbox">
+          <label htmlFor="login" className="sr-only">Logga in som</label>
+          <select id="login" value={me?.id ?? ''} onChange={(e) => login(e.target.value || null)}>
+            <option value="">Inte inloggad</option>
+            {db.people.map((p) => <option key={p.id} value={p.id}>{p.name} – {p.title}</option>)}
+          </select>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function Toasts() {
+  const { toasts } = useStore();
+  return (
+    <div className="toasts" role="status" aria-live="polite">
+      {toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`}>{t.text}</div>)}
+    </div>
+  );
+}
+
+function ScrollTop() {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  return null;
+}
+
+export default function App() {
+  return (
+    <>
+      <div className="demo-band"><strong>Demonstration.</strong> Allt sparas bara i den här webbläsaren. Skriv inga patient- eller personuppgifter. <Link to="/om" style={{ color: '#A9C4E6' }}>Läs mer</Link></div>
+      <Header />
+      <ScrollTop />
+      <main>
+        <Routes>
+          <Route path="/" element={<Start />} />
+          <Route path="/guide" element={<Guide />} />
+          <Route path="/guide/:id" element={<Guide />} />
+          <Route path="/idag" element={<Today />} />
+          <Route path="/behov/:id" element={<NeedPage />} />
+          <Route path="/samordning" element={<Coordination />} />
+          <Route path="/stod" element={<Support />} />
+          <Route path="/metod/:id" element={<MethodPage />} />
+          <Route path="/profil" element={<Profile />} />
+          <Route path="/om" element={<About />} />
+          <Route path="*" element={<div className="page"><h1 className="h1">Sidan finns inte</h1><p className="lead"><Link to="/">Till startsidan</Link></p></div>} />
+        </Routes>
+      </main>
+      <footer className="footer">
+        <div className="footer-in">
+          <span>Skriv inte patient- eller personuppgifter i dina beskrivningar.</span>
+          <Link to="/om">Om demonstrationen och dina uppgifter</Link>
+        </div>
+      </footer>
+      <Toasts />
+    </>
+  );
+}

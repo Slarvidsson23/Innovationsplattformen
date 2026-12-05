@@ -1,0 +1,151 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useStore } from '../store/StoreContext';
+import { QUESTIONS, adviseNextStep, suggestTitle } from '../domain/guide';
+import type { Answer, Need } from '../domain/types';
+import { formatDateTime, uid } from '../domain/util';
+import { Icon } from '../components/ui';
+import { printOrCopy } from '../components/ResetButton';
+
+function newDraft(authorId: string): Need {
+  return {
+    id: uid('behov'), title: '', status: 'utkast', authorId, unit: '', theme: '', createdAt: new Date().toISOString(),
+    answers: {}, formulations: [], participants: [], sharedWith: [], commitments: [], handovers: [], decisions: [], milestones: [],
+  };
+}
+
+export default function Guide() {
+  const { id } = useParams();
+  const store = useStore();
+  const { me, saveDraft, submitNeed, shareDraft, db } = store;
+  const nav = useNavigate();
+  const existing = id ? store.need(id) : undefined;
+  const [draft, setDraft] = useState<Need>(() => existing ?? newDraft(me?.id ?? 'enhet'));
+  const [step, setStep] = useState(() => (existing ? QUESTIONS.length : 0));
+  const [submitted, setSubmitted] = useState<Need | null>(null);
+  const [shareWith, setShareWith] = useState('');
+  const first = useRef(true);
+
+  // Spara automatiskt – på enheten om man inte är inloggad, i kontot om man är det.
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (submitted) return;
+    const hasText = Object.values(draft.answers).some((a) => a.text.trim() || a.unknown);
+    if (hasText) saveDraft({ ...draft, title: draft.title || suggestTitle(draft.answers) });
+  }, [draft]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const q = QUESTIONS[Math.min(step, QUESTIONS.length - 1)];
+  const answer: Answer = draft.answers[q.id] ?? { text: '', unknown: false };
+  const setAnswer = (qid: string, a: Answer) => setDraft((d) => ({ ...d, answers: { ...d.answers, [qid]: a } }));
+  const advice = useMemo(() => adviseNextStep(draft.answers), [draft.answers]);
+  const title = draft.title || suggestTitle(draft.answers);
+  const savedWhere = me ? 'Sparat i ditt konto. Du har ännu inte skickat det till någon.' : 'Sparat på den här enheten. Ingen annan ser det.';
+  const colleagues = db.people.filter((p) => p.id !== me?.id);
+  const draftText = [title, '', ...QUESTIONS.map((x) => `${x.short}: ${draft.answers[x.id]?.unknown ? 'Det vet vi inte ännu' : draft.answers[x.id]?.text || '–'}`), '', `${advice.title}: ${advice.text}`].join('\n');
+
+  if (submitted) {
+    return (
+      <div className="page page-narrow stack-lg">
+        <span className="icon-box" style={{ background: 'var(--good-tint)', width: 56, height: 56, borderRadius: '50%' }}><Icon name="check" color="var(--good)" size={28} /></span>
+        <h1 className="h1">Skickat till mottagningen</h1>
+        <dl className="card stack" style={{ margin: 0 }}>
+          <div><dt className="xs muted">Behov</dt><dd style={{ margin: 0, fontWeight: 600 }}>{submitted.title}</dd></div>
+          <div><dt className="xs muted">Skickat</dt><dd style={{ margin: 0 }}>{formatDateTime(submitted.submittedAt)}</dd></div>
+          <div><dt className="xs muted">Tas emot av</dt><dd style={{ margin: 0 }}>Mottagningen för innovationsstöd</dd></div>
+        </dl>
+        <p>Du får ett besked med en namngiven mottagare. Tills dess äger du behovet och kan ändra det.</p>
+        <div className="row"><Link className="btn btn-primary" to={`/behov/${submitted.id}`}>Öppna behovet</Link><Link className="btn" to="/idag">Till Idag</Link></div>
+      </div>
+    );
+  }
+
+  if (step < QUESTIONS.length) {
+    return (
+      <div className="page page-narrow stack-lg">
+        <div className="row between">
+          <button className="btn btn-small" onClick={() => (step === 0 ? nav(-1) : setStep(step - 1))}>← Tillbaka</button>
+          <span className="xs muted" role="status">{Object.keys(draft.answers).length ? (me ? 'Sparas i ditt konto' : 'Sparas på den här enheten') : 'Inget sparat än'}</span>
+        </div>
+        <div className="dots" aria-hidden="true">{QUESTIONS.map((x, i) => <span key={x.id} className={i <= step ? 'on' : ''} />)}</div>
+        <div className="stack">
+          <p className="small" style={{ fontWeight: 600, color: 'var(--action)' }}>Fråga {step + 1} av {QUESTIONS.length}</p>
+          <h1 className="h1" style={{ fontSize: 28 }}>{q.question}</h1>
+          <p className="muted">{q.help}</p>
+        </div>
+        <div className="field">
+          <label htmlFor={`svar-${q.id}`}>Ditt svar, med egna ord</label>
+          <textarea id={`svar-${q.id}`} rows={5} placeholder={q.placeholder} value={answer.unknown ? '' : answer.text}
+            onChange={(e) => setAnswer(q.id, { text: e.target.value, unknown: false })} />
+        </div>
+        <button className={`checkbox ${answer.unknown ? 'checked' : ''}`} style={{ alignSelf: 'flex-start' }} aria-pressed={answer.unknown}
+          onClick={() => { setAnswer(q.id, { text: '', unknown: !answer.unknown }); if (!answer.unknown) setStep(step + 1); }}>
+          Det vet vi inte ännu
+        </button>
+        <p className="xs muted">Skriv inte patient- eller personuppgifter.</p>
+        <button className="btn btn-primary btn-block" onClick={() => setStep(step + 1)}>{step === QUESTIONS.length - 1 ? 'Visa mitt utkast' : 'Nästa fråga'}</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page page-narrow stack-lg">
+      <div>
+        <h1 className="h1" style={{ fontSize: 28 }}>Det här är ditt utkast. Du har ännu inte skickat det till någon.</h1>
+        <p className="small muted" style={{ marginTop: 6 }}>{savedWhere}</p>
+      </div>
+
+      <article className="card stack" aria-label="Utkast">
+        <div className="field">
+          <label htmlFor="titel">Rubrik</label>
+          <input id="titel" type="text" value={title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+        </div>
+        {QUESTIONS.map((x) => {
+          const a = draft.answers[x.id] ?? { text: '', unknown: false };
+          return (
+            <div className="field" key={x.id}>
+              <label htmlFor={`u-${x.id}`}>{x.short}</label>
+              {a.unknown ? (
+                <div className="row"><span className="chip chip-dashed">Det vet vi inte ännu</span><button className="btn btn-ghost btn-small" onClick={() => setAnswer(x.id, { text: '', unknown: false })}>Skriv ett svar</button></div>
+              ) : (
+                <textarea id={`u-${x.id}`} rows={2} value={a.text} placeholder="Inte besvarat" onChange={(e) => setAnswer(x.id, { text: e.target.value, unknown: false })} />
+              )}
+            </div>
+          );
+        })}
+      </article>
+
+      <section className="card card-tint" aria-labelledby="rad">
+        <p id="rad" className="eyebrow" style={{ color: 'var(--action-ink)' }}>{advice.title}</p>
+        <p style={{ marginTop: 6, fontSize: 16 }}>{advice.text}</p>
+        <details style={{ marginTop: 8 }}><summary className="small" style={{ cursor: 'pointer', color: 'var(--action)' }}>Varför föreslås det?</summary><p className="small" style={{ marginTop: 6 }}>{advice.why}</p></details>
+      </section>
+
+      <section className="stack" aria-label="Vad vill du göra nu">
+        {me ? (
+          <button className="btn btn-primary btn-block" onClick={() => {
+            const s = submitNeed({ ...draft, title });
+            if (s) setSubmitted(s);
+          }}>Be om besked från stödet</button>
+        ) : (
+          <div className="card card-tight card-wait">
+            <p className="small"><strong>Vill du ha besked från stödet?</strong> Logga in uppe till höger. Ditt utkast flyttas då till ditt konto.</p>
+          </div>
+        )}
+        <div className="row">
+          <button className="btn" onClick={() => printOrCopy(draftText, (m) => store.toast(m))}>Skriv ut eller kopiera till mötet</button>
+          {me && (
+            <span className="row">
+              <label htmlFor="dela" className="sr-only">Dela med</label>
+              <select id="dela" className="input" style={{ width: 220, padding: '10px 12px' }} value={shareWith} onChange={(e) => setShareWith(e.target.value)}>
+                <option value="">Dela med en kollega …</option>
+                {colleagues.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+              <button className="btn" disabled={!shareWith} onClick={() => { saveDraft({ ...draft, title }); setTimeout(() => shareDraft(draft.id, shareWith), 0); }}>Dela</button>
+            </span>
+          )}
+        </div>
+        <button className="btn btn-ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setStep(0)}>Gå igenom frågorna igen</button>
+      </section>
+    </div>
+  );
+}
