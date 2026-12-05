@@ -18,9 +18,10 @@ jobs:
         with:
           node-version: 20
           cache: npm
+      # Låst version: att slå upp den senaste kräver GitHubs API, som ibland begränsar antalet anrop.
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0
       - run: npm ci
       - name: Starta Supabase lokalt
         run: supabase start -x studio,imgproxy,storage-api,logflare,vector,edge-runtime,postgres-meta
