@@ -78,7 +78,13 @@ with sync_playwright() as pw:
         p.click('button:has-text("Be om besked från stödet")')
         dnr = p.locator('dt:has-text("Diarienummer") + dd')
         expect(dnr).to_have_text(re.compile(r'^IP\d{4}-\d{5}$'), timeout=15000)
-        assert sql("select count(*) from diarium where handling = 'Inkommet behov'")[0][0] == 1
+        rader = []
+        for _ in range(30):
+            rader = sql("select dnr from diarium where handling = 'Inkommet behov'")
+            if rader: break
+            time.sleep(0.5)
+        assert len(rader) == 1, f'diarieposter: {rader}'
+        expect(dnr).to_have_text(rader[0][0], timeout=15000)  # appen visar serverns nummer
         st['titel'] = sql("select data->>'title' from needs where status = 'inskickat'")[0][0]
     steg('Lina skickar in ett behov och servern sätter diarienumret', s2)
 
@@ -102,7 +108,10 @@ with sync_playwright() as pw:
         p = st["erik"]; p.goto(APP + "#/admin/roller")
         expect(p.locator("input[aria-label=\"Mottagning för Anna Berg\"]")).to_be_visible(timeout=15000)
         p.check('input[aria-label="Mottagning för Anna Berg"]'); p.wait_for_timeout(2500)
-        assert sql("select is_coordinator from profiles where email = 'anna@test.se'")[0][0] is True
+        for _ in range(20):
+            if sql("select is_coordinator from profiles where email = 'anna@test.se'")[0][0]: break
+            time.sleep(0.5)
+        else: raise AssertionError('Anna fick inte rollen i databasen')
         rows = sql("select beskrivning from audit_log where handling = 'roll'")
         assert any('Fick rollen mottagning' in r[0] for r in rows), rows
     steg('Erik ger Anna rollen mottagning i administrationen, och det loggas', s5)
@@ -116,7 +125,7 @@ with sync_playwright() as pw:
 
     def s7():
         n = sql("select count(*) from audit_log where tabell = 'needs'")[0][0]
-        assert n >= 2, n
+        assert n >= 2, f'loggrader för behov: {n}'
         # Lina kan inte göra sig själv till mottagning genom att ändra profilen direkt.
         sql("select 1")
         assert sql("select is_coordinator from profiles where email = 'lina@test.se'")[0][0] is False
