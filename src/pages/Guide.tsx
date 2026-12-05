@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
-import { QUESTIONS, adviseNextStep, suggestTitle } from '../domain/guide';
+import { EASY, QUESTIONS, adviseNextStep, suggestTitle } from '../domain/guide';
 import type { Answer, Need } from '../domain/types';
 import { formatDateTime, uid } from '../domain/util';
 import { Icon } from '../components/ui';
@@ -86,8 +86,8 @@ export default function Guide() {
         <div className="dots" aria-hidden="true">{QUESTIONS.map((x, i) => <span key={x.id} className={i <= step ? 'on' : ''} />)}</div>
         <div className="stack">
           <p className="small" style={{ fontWeight: 600, color: 'var(--action)' }}>Fråga {step + 1} av {QUESTIONS.length}</p>
-          <h1 className="h1" style={{ fontSize: 28 }}>{q.question}</h1>
-          <p className="muted">{q.help}</p>
+          <h1 className="h1" style={{ fontSize: 28 }}>{store.prefs.language === 'lattlast' ? EASY[q.id].question : q.question}</h1>
+          <p className="muted">{store.prefs.language === 'lattlast' ? EASY[q.id].help : q.help}</p>
         </div>
         <div className="field">
           <label htmlFor={`svar-${q.id}`}>Ditt svar, med egna ord</label>

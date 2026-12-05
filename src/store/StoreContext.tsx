@@ -6,6 +6,7 @@ import { beskedDef } from '../domain/besked';
 import { coordinatorId, ownerId, roleOf } from '../domain/access';
 import { DomainError, todayISO, uid } from '../domain/util';
 import { LocalRepository, type Repository } from './repository';
+import { chooseChallenge, completeChallenge, milestonesOf, thank } from '../domain/engagement';
 import { ackBesked, addPoint, afterClosure, createTest, decideTest, finishTest, implementationBlockers, setCapability, startImplementation, startTest } from '../domain/stage2';
 import type { CapabilityState, TestDecision, TestPoint } from '../domain/types';
 import { DEFAULT_PREFS } from './seed';
@@ -32,6 +33,8 @@ interface Store {
   proposeCommitment: (needId: string, c: { what: string; proposedOwnerId?: string; due?: string; prepares?: string }) => void;
   commitmentAction: (needId: string, cid: string, action: 'bekrafta' | 'pagar' | 'klart' | 'avbrutet' | 'datum' | 'foresla', value?: string) => void;
   askColleague: (toId: string, about: string, text: string) => void;
+  thank: (needId: string, toId: string, forWhat: string) => void;
+  challenge: (needId: string, a: { type: 'valj'; text: string } | { type: 'klar'; id: string }) => void;
   answerColleague: (qid: string, answer: string) => void;
   addDecision: (needId: string, note: Omit<DecisionNote, 'id' | 'at' | 'by'>, newFormulation?: string) => void;
   registerOwnTest: (needId: string, observation: string) => void;
@@ -85,6 +88,11 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
           const next = { ...cur, needs: cur.needs.map((x) => (x.id === needId ? res.need : x)), events };
           repo.save(next);
           if (res.ok) window.setTimeout(() => toast(res.ok!), 0);
+          // Små vinster: en ny milstolpe visas för den som har spelinslag på.
+          const before = new Set(milestonesOf(n).map((m) => m.text));
+          const fresh = milestonesOf(res.need).filter((m) => !before.has(m.text));
+          const wants = meId ? (cur.preferences[meId]?.gamification ?? true) : false;
+          if (fresh.length && wants) window.setTimeout(() => toast(`Milstolpe: ${fresh.map((m) => m.text).join(', ')}`), 50);
           return next;
         } catch (e) {
           const msg = e instanceof DomainError ? e.message : 'Något gick fel. Försök igen.';
@@ -353,6 +361,19 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
 
       ackBesked: (needId, asCommitment) =>
         mutateNeed(needId, (n) => ({ need: ackBesked(n, require().id, asCommitment), event: { text: `${me?.name} har tagit emot beskedet i ”${n.title}”.`, notify: [n.besked?.givenBy].filter((x): x is string => !!x) }, ok: asCommitment ? 'Nästa steg är ditt åtagande, med ett datum om två veckor. Du kan ändra datumet.' : 'Beskedet är mottaget.' })),
+
+      thank: (needId, toId, forWhat) =>
+        mutateNeed(needId, (n) => {
+          const m = require();
+          return { need: thank(n, m.id, toId, forWhat), event: { text: `${m.name} tackar dig för: ${forWhat}`, notify: [toId] }, ok: `Ditt tack är skickat till ${name(toId)}.` };
+        }),
+
+      challenge: (needId, a) =>
+        mutateNeed(needId, (n) => {
+          const m = require();
+          if (a.type === 'valj') return { need: chooseChallenge(n, m.id, a.text), event: { text: `Teamet i ”${n.title}” har valt en utmaning: ${a.text}`, notify: n.participants.map((p) => p.personId).filter((x) => x !== m.id) }, ok: 'Utmaningen är vald. Den gäller i 30 dagar.' };
+          return { need: completeChallenge(n, m.id, a.id), ok: 'Bra gjort. Utmaningen är klar.' };
+        }),
 
       watchSignal: (signalId, w) => {
         const m = me;

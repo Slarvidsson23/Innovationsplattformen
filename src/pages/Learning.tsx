@@ -4,6 +4,7 @@ import { useStore } from '../store/StoreContext';
 import { answerExercise, INTERVALS, learningPaths, nextStep, pickExercise } from '../domain/learning';
 import { lensFor } from '../domain/adapt';
 import { allActions, type Action } from '../domain/actions';
+import { badgesOf } from '../domain/engagement';
 import { METHODS, methodById } from '../content/methods';
 import { formatDate } from '../domain/util';
 import { Icon } from '../components/ui';
@@ -15,7 +16,7 @@ export default function Learning() {
   const lens0 = lensFor(db, me.id, prefs);
   const next = nextStep(paths, lens0);
   const work = allActions(db, me.id)[0];
-  const lessons = db.needs.filter((n) => n.assignment?.nextTimeAnswer);
+  const lessons = db.needs.filter((n) => n.assignment?.nextTimeAnswer).sort((a, b) => Number(prefs.interests.includes(b.theme)) - Number(prefs.interests.includes(a.theme)));
   const lens = lensFor(db, me.id, prefs);
   const forMe = METHODS.filter((m) => m.for.includes(lens));
 
@@ -64,8 +65,21 @@ export default function Learning() {
                 );
               })}
             </div>
-            {!prefs.milestones && <p className="xs muted">Du har stängt av milstolpar i din profil. Lärresan visas ändå här, men inte i andra vyer.</p>}
+            {!prefs.gamification && <p className="xs muted">Du har stängt av spelinslag i din profil. Lärresan visas ändå här, men inte i andra vyer.</p>}
           </section>
+
+          {prefs.gamification && (() => {
+            const badges = badgesOf(db, me);
+            return (
+              <section className="stack" aria-labelledby="marken">
+                <h2 id="marken" className="h2">Dina lärandemärken</h2>
+                <p className="small muted">Kopplade till verkligt arbete. Synliga för dig, och kan ligga till grund för en nominering till Idékraftspriset.</p>
+                {badges.length === 0 ? <p className="small muted">Inga ännu. Det första kommer när du till exempel leder ett test eller gör en återblick.</p> : (
+                  <div className="row">{badges.map((b) => <Link key={b.id} to={b.published ? `/fall/${b.needId}` : `/behov/${b.needId}`} className="badge-card"><Icon name="flag" size={18} /><span><b>{b.label}</b><span className="xs muted">{b.from}</span></span></Link>)}</div>
+                )}
+              </section>
+            );
+          })()}
 
           <section className="stack" aria-labelledby="lardomar">
             <h2 id="lardomar" className="h2">Lärdomar från avslutade behov</h2>

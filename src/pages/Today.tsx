@@ -5,7 +5,8 @@ import { accessTo, roleOf } from '../domain/access';
 import { situation } from '../domain/situation';
 import { formatDateTime } from '../domain/util';
 import { Empty, HandoverChip, Icon, TipCard } from '../components/ui';
-import { LENS_LABEL, lensFor } from '../domain/adapt';
+import { LENS_LABEL, answerSuggestion, lensFor, pendingSuggestions } from '../domain/adapt';
+import { networkGoal } from '../domain/engagement';
 import { learningPaths, nextStep } from '../domain/learning';
 import { allActions, type Action } from '../domain/actions';
 import { signals, STAGES, stageOf } from '../domain/insights';
@@ -115,8 +116,10 @@ export default function Today() {
               </div>
               <ul className="stack small" style={{ listStyle: 'none', padding: 0, margin: '12px 0 0' }}>
                 {news.length === 0 && <li className="muted">Inga notiser ännu.</li>}
-                {news.map((e) => (
+                {prefs.digest !== 'direkt' && news.length > 0 && <li className="xs muted">Samlat {prefs.digest === 'dagligen' ? 'per dag' : 'per vecka'}, enligt ditt val i profilen.</li>}
+                {news.map((e, i) => (
                   <li key={e.id} style={{ fontWeight: e.read.includes(me.id) ? 400 : 600 }}>
+                    {prefs.digest !== 'direkt' && (i === 0 || groupKey(news[i - 1].at, prefs.digest) !== groupKey(e.at, prefs.digest)) && <div className="xs muted" style={{ fontWeight: 700, marginBottom: 4 }}>{groupKey(e.at, prefs.digest)}</div>}
                     <Link to={e.href ?? `/behov/${e.needId}`} style={{ color: 'inherit', textDecoration: 'none' }}>{e.text}</Link>
                     <div className="xs muted">{formatDateTime(e.at)}</div>
                   </li>
@@ -128,6 +131,7 @@ export default function Today() {
         </div>
 
         <aside className="side stack">
+          <Suggestions />
           <LensWidget lens={lens} />
           {db.needs.filter((n) => roleOf(n, me.id) && n.status !== 'avslutad' && n.handovers.some((h) => h.toId !== me.id && ['skickad', 'bekraftad', 'inte_nu'].includes(h.status))).slice(0, 2).map((n) => (
             <section key={n.id} className="card card-tight stack" aria-label="Överlämningar du följer">
@@ -139,6 +143,40 @@ export default function Today() {
         </aside>
       </div>
     </div>
+  );
+}
+
+function groupKey(iso: string, digest: string): string {
+  const d = new Date(iso);
+  if (digest === 'veckovis') {
+    const monday = new Date(d); monday.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return `Veckan från ${monday.getDate()}/${monday.getMonth() + 1}`;
+  }
+  return d.toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+/** Samtycke och förslag. Verktyget frågar, det ändrar aldrig något i tysthet. */
+function Suggestions() {
+  const { prefs, setPrefs } = useStore();
+  if (prefs.learningConsent === 'ej_tillfragad') {
+    return (
+      <section className="card card-tight card-tint stack" aria-label="Inlärning">
+        <p className="eyebrow" style={{ color: 'var(--action-ink)' }}>En fråga till dig</p>
+        <p className="small" style={{ fontWeight: 600 }}>Får verktyget lära sig vilka vyer du föredrar och föreslå ändringar?</p>
+        <p className="xs muted">Det ändrar aldrig något utan att fråga, tolkar inga känslor och syns aldrig för chefer. Du kan ändra dig i profilen.</p>
+        <div className="row"><button className="btn btn-small btn-primary" onClick={() => setPrefs({ learningConsent: 'ja' })}>Ja</button><button className="btn btn-small" onClick={() => setPrefs({ learningConsent: 'nej' })}>Nej tack</button><Link to="/profil" className="small">Läs mer</Link></div>
+      </section>
+    );
+  }
+  const s = pendingSuggestions(prefs)[0];
+  if (!s) return null;
+  return (
+    <section className="card card-tight card-tint stack" aria-label="Förslag">
+      <p className="eyebrow" style={{ color: 'var(--action-ink)' }}>Förslag</p>
+      <p className="small" style={{ fontWeight: 600 }}>{s.question}</p>
+      <p className="xs muted">{s.because}</p>
+      <div className="row"><button className="btn btn-small btn-primary" onClick={() => setPrefs(answerSuggestion(prefs, s.id, true))}>Ja</button><button className="btn btn-small" onClick={() => setPrefs(answerSuggestion(prefs, s.id, false))}>Nej tack</button></div>
+    </section>
   );
 }
 
@@ -161,6 +199,7 @@ function LensWidget({ lens }: { lens: RoleLens }) {
         <Link to="/samordning" className="row between card-link" style={{ border: 0, padding: 0 }}><span>Frågor som behöver besked</span><b style={{ fontSize: 22 }}>{risks.length}</b></Link>
         <Link to="/oversikt/signaler" className="row between card-link" style={{ border: 0, padding: 0 }}><span>Signaler att titta på</span><b style={{ fontSize: 22 }}>{sigs.length}</b></Link>
         {sigs[0] && <p className="small"><Icon name="spark" size={16} /> {sigs[0].title}</p>}
+        {prefs.gamification && (() => { const g = networkGoal(db); return <p className={`small chip ${g.met ? 'chip-good' : 'chip-wait'}`} style={{ alignSelf: 'flex-start', whiteSpace: 'normal' }}>Vårt gemensamma mål: {g.text.toLowerCase()}. {g.met ? 'Uppfyllt just nu.' : `${g.late} står över tiden.`}</p>; })()}
       </section>
     );
   }
@@ -199,7 +238,7 @@ function LensWidget({ lens }: { lens: RoleLens }) {
     );
   }
   const next = nextStep(learningPaths(db, me.id, prefs), lens);
-  if (!next || !prefs.milestones) return null;
+  if (!next || !prefs.gamification) return null;
   return (
     <section className="card card-tight stack" aria-label="Nästa steg i lärresan">
       <p className="eyebrow">Nästa steg i din lärresa</p>

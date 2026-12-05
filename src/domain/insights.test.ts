@@ -1,7 +1,7 @@
 import { seed, DEFAULT_PREFS } from '../store/seed';
 import { metrics, signals, similarNeeds, stageOf, visibleInOverview, waitingBySupport } from './insights';
 import { answerExercise, learningPaths, mastered, nextStep, pickExercise } from './learning';
-import { active, derivedLens, effectiveTips, inferences, preferredView, rememberChoice } from './adapt';
+import { active, answerSuggestion, derivedLens, effectiveTips, inferences, preferredView, rememberChoice } from './adapt';
 import type { Preferences } from './types';
 
 const now = new Date('2026-12-05T10:00:00Z');
@@ -82,17 +82,24 @@ describe('anpassning', () => {
     expect(derivedLens(db, 'jonas')).toBe('ledare');
     expect(derivedLens(db, 'anna')).toBe('specialist');
   });
-  test('upprepade val blir en synlig slutsats som går att stänga av', () => {
-    let p = prefs();
+  test('utan samtycke sparas inga val och inget förslag ges', () => {
+    const p = prefs();
+    expect(rememberChoice(p, 'atagande', 'tid')).toEqual({});
+  });
+  test('med samtycke blir upprepade val ett förslag, som bara gäller när personen sagt ja', () => {
+    let p = prefs({ learningConsent: 'ja' });
     for (let i = 0; i < 3; i++) p = { ...p, ...rememberChoice(p, 'atagande', 'tid') };
     expect(inferences(p).map((i) => i.id)).toContain('vy-tidslinje');
+    expect(preferredView(p, 'atagande', 'lista')).toBe('lista');
+    p = { ...p, ...answerSuggestion(p, 'vy-tidslinje', true) };
     expect(preferredView(p, 'atagande', 'lista')).toBe('tid');
-    const off = { ...p, inferenceOff: ['vy-tidslinje'] };
+    const off = { ...p, ...answerSuggestion(p, 'vy-tidslinje', false) };
     expect(preferredView(off, 'atagande', 'lista')).toBe('lista');
     expect(active(off, 'vy-tidslinje')).toBe(false);
   });
-  test('flera tips som inte hjälpte ger färre tips', () => {
+  test('flera tips som inte hjälpte ger ett förslag om färre tips', () => {
     const p = prefs({ tipFeedback: { 'a:x': 'ned', 'b:y': 'ned' } });
-    expect(effectiveTips(p)).toBe('fa');
+    expect(effectiveTips(p)).toBe('manga');
+    expect(effectiveTips({ ...p, ...answerSuggestion(p, 'farre-tips', true) })).toBe('fa');
   });
 });

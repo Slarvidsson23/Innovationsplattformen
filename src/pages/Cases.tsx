@@ -17,9 +17,9 @@ export function isCase(n: Need) {
 }
 
 export default function Cases() {
-  const { db } = useStore();
+  const { db, prefs } = useStore();
   const { id } = useParams();
-  const cases = db.needs.filter(isCase);
+  const cases = db.needs.filter(isCase).sort((a, b) => Number(prefs.interests.includes(b.theme)) - Number(prefs.interests.includes(a.theme)));
   const c = id ? cases.find((x) => x.id === id) : undefined;
   if (id && c) return <CaseView n={c} />;
   return (
@@ -34,7 +34,7 @@ export default function Cases() {
           const t = tests(n).find((x) => x.status === 'beslutat');
           return (
             <Link key={n.id} to={`/fall/${n.id}`} className="card card-link stack case-card">
-              <span className="eyebrow">{n.unit} · {n.theme}</span>
+              <span className="eyebrow">{n.unit} · {n.theme}{prefs.interests.includes(n.theme) ? ' · ditt intresseområde' : ''}</span>
               <h2 className="h2" style={{ fontSize: 20 }}>{n.title}</h2>
               <p className="small"><span className="muted">Först trodde de:</span> {n.formulations[0]?.text}</p>
               <p className="small"><span className="muted">Sedan såg de:</span> {n.formulations.at(-1)?.text}</p>

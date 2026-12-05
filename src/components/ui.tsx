@@ -5,7 +5,8 @@ import { HANDOVER_LABEL, isUnanswered } from '../domain/handover';
 import { formatDate } from '../domain/util';
 import { methodById } from '../content/methods';
 import { useStore } from '../store/StoreContext';
-import { effectiveTips, hidesTipFor } from '../domain/adapt';
+import { effectiveTips, hidesTipFor, supportLevel } from '../domain/adapt';
+import { exploredMethods } from '../domain/engagement';
 
 export function Icon({ name, size = 22, color = 'currentColor' }: { name: 'pen' | 'search' | 'book' | 'check' | 'flag' | 'arrow' | 'up' | 'down' | 'x' | 'hub' | 'map' | 'spark' | 'chart' | 'link'; size?: number; color?: string }) {
   const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: color, strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
@@ -55,14 +56,16 @@ export function HandoverChip({ h }: { h: Handover }) {
 
 /** Tipstrappan: tips → förklaring → metodkort → kunskapsgrund. */
 export function TipCard({ methodId, context, apply }: { methodId: string; context: string; apply?: { label: string; onClick: () => void } }) {
-  const { prefs, setPrefs, me } = useStore();
-  const [step, setStep] = useState(1);
+  const { prefs, setPrefs, me, db } = useStore();
+  // Stöd som trappas ned: mer handledning första gången, mindre när personen har gjort det förut eller är van.
+  const level = supportLevel(prefs, methodId, me ? exploredMethods(db, me.id, Object.keys(prefs.practice)).has(methodId) : false);
+  const [step, setStep] = useState(level === 'mycket' ? 2 : 1);
   const [open, setOpen] = useState(false);
   const m = methodById(methodId);
   const key = `${methodId}:${context}`;
   const tips = effectiveTips(prefs);
   if (!m || tips === 'av' || prefs.dismissedTips.includes(key) || hidesTipFor(prefs, methodId)) return null;
-  if (tips === 'fa' && !open) {
+  if ((tips === 'fa' || level === 'minimalt') && !open) {
     return <button className="btn btn-small btn-ghost" style={{ alignSelf: 'flex-start', color: 'var(--action)' }} onClick={() => setOpen(true)}>Visa tips: {m.action.toLowerCase()}</button>;
   }
   const fb = prefs.tipFeedback[key];
@@ -74,6 +77,7 @@ export function TipCard({ methodId, context, apply }: { methodId: string; contex
       </div>
       <p style={{ fontWeight: 600, fontSize: 16, marginTop: 6 }}>{m.tip}</p>
       {apply && <button className="btn btn-small btn-primary" style={{ marginTop: 10 }} onClick={apply.onClick}>{apply.label}</button>}
+      {me && level === 'mycket' && step === 2 && <p className="xs muted" style={{ marginTop: 6 }}>Mer stöd visas första gången du gör det här. Du kan ange din erfarenhet i profilen.</p>}
       {step >= 2 && <p className="small" style={{ marginTop: 8 }}>{m.why}</p>}
       {step >= 3 && <p className="small" style={{ marginTop: 8 }}><Link to={`/metod/${m.id}`}>Öppna metodkortet med övning och mall</Link></p>}
       {step >= 4 && <ul className="small" style={{ marginTop: 8, paddingLeft: 18 }}>{m.evidence.map((e, i) => <li key={i}>{e.url ? <a href={e.url} target="_blank" rel="noreferrer">{e.text}</a> : e.text}</li>)}</ul>}

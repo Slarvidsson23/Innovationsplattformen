@@ -4,10 +4,12 @@ import { useState } from 'react';
 import { METHODS, METHOD_PHASE, PHASES } from '../content/methods';
 import { LENS_LABEL } from '../domain/adapt';
 import type { RoleLens } from '../domain/types';
+import { exploredMethods } from '../domain/engagement';
 import { BESKED } from '../domain/besked';
 
 export default function Support() {
-  const { db, person } = useStore();
+  const { db, person, me, prefs } = useStore();
+  const explored = me && prefs.gamification ? exploredMethods(db, me.id, Object.keys(prefs.practice)) : undefined;
   const [role, setRole] = useState<'' | RoleLens>('');
   const shown = METHODS.filter((m) => !role || m.for.includes(role));
   return (
@@ -36,7 +38,7 @@ export default function Support() {
 
       <section className="stack" id="metoder" aria-labelledby="met">
         <div className="row between">
-          <div><h2 id="met" className="h2">Metodbanken</h2><p className="small muted">Metoderna efter var i arbetet de hjälper. Varje kort har tips, övning, mall och kunskapsgrund.</p></div>
+          <div><h2 id="met" className="h2">Metodbanken</h2><p className="small muted">Metoderna efter var i arbetet de hjälper. Varje kort har tips, övning, mall och kunskapsgrund.{explored ? ' Metoder du ännu inte använt visas som outforskade.' : ''}</p></div>
           <div className="field" style={{ minWidth: 220 }}>
             <label htmlFor="roll-filter">Visa för</label>
             <select id="roll-filter" className="input" value={role} onChange={(e) => setRole(e.target.value as '' | RoleLens)}>
@@ -50,8 +52,9 @@ export default function Support() {
             <div key={ph.id} className="discovery-col" role="listitem">
               <div className="discovery-head"><span className="discovery-num">{i + 1}</span><div><b>{ph.label}</b><span>{ph.question}</span></div></div>
               {shown.filter((m) => METHOD_PHASE[m.id]?.phase === ph.id).map((m) => (
-                <Link key={m.id} to={`/metod/${m.id}`} className="card card-tight card-link" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <Link key={m.id} to={`/metod/${m.id}`} className={`card card-tight card-link ${explored && !explored.has(m.id) ? 'unexplored' : ''}`} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   <span style={{ fontWeight: 700 }}>{m.action}</span>
+                  {explored && <span className={`xs ${explored.has(m.id) ? '' : 'muted'}`} style={{ fontWeight: 600, color: explored.has(m.id) ? 'var(--good-ink)' : undefined }}>{explored.has(m.id) ? '✓ Du har använt den' : 'Outforskad'}</span>}
                   <span className="xs muted">{METHOD_PHASE[m.id]?.moment}</span>
                 </Link>
               ))}

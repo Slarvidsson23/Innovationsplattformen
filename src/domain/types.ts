@@ -232,6 +232,10 @@ export interface Need {
   nextDecision?: { what: string; byId: string; due: ISODate };
   milestones: { at: ISODate; text: string; observation?: string }[];
   tests?: Test[];
+  /** Erkännande mellan kollegor: tack för ett bidrag, direkt i behovet. */
+  thanks?: { id: string; fromId: string; toId: string; for: string; at: ISODate }[];
+  /** Utmaningar som teamet själv väljer. Inga poäng. */
+  challenges?: { id: string; text: string; until: ISODate; chosenBy: string; doneAt?: ISODate }[];
   /** Vägvalet för införandebeslut. Stegen är åtaganden av typen 'infor'. */
   implementation?: { startedAt: ISODate; startedBy: string; testId?: string; decisionId?: string };
   /** Den som tagit emot ett besked och tagit nästa steg själv. */
@@ -271,6 +275,18 @@ export interface Preferences {
   exercises: boolean;
   /** Om personen syns i Hitta en kollega. Personen väljer själv. */
   findable: boolean;
+  /** Inlärning av användningsmönster kräver ett aktivt ja och kan stängas av när som helst. */
+  learningConsent: 'ej_tillfragad' | 'ja' | 'nej';
+  /** Förslag personen har godkänt. Verktyget ändrar aldrig något i tysthet. */
+  inferenceAccepted: string[];
+  /** Självskattad erfarenhet per metod. Styr hur mycket stöd som visas. */
+  experience: Record<string, 'ny' | 'nagon' | 'van'>;
+  /** Teman personen är intresserad av. Styr vilka fall, signaler och utmaningar som visas först. */
+  interests: string[];
+  language: 'klarsprak' | 'lattlast' | 'engelska';
+  /** Spelinslag på eller av: milstolpar, lärandemärken, utmaningar och upptäcktskartan. */
+  gamification: boolean;
+  channel: 'verktyget' | 'epost';
 }
 
 export type RoleLens = 'samordnare' | 'specialist' | 'chef' | 'ledare' | 'medarbetare';

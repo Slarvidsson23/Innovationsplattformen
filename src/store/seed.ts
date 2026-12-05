@@ -17,9 +17,16 @@ export const DEFAULT_PREFS: Preferences = {
   practice: {},
   exercises: true,
   findable: true,
+  learningConsent: 'ej_tillfragad',
+  inferenceAccepted: [],
+  experience: {},
+  interests: [],
+  language: 'klarsprak',
+  gamification: true,
+  channel: 'verktyget',
 };
 
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
 
 export function seed(now: Date = new Date()): Database {
   const t = todayISO(now);

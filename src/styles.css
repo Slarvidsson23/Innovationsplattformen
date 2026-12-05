@@ -251,3 +251,14 @@ select.input { min-height: 44px; border-radius: 10px; border: 1px solid var(--li
 .discovery-num { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--progress); display: grid; place-items: center; font-weight: 700; font-size: 13px; }
 @media (max-width: 860px) { .discovery { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 520px) { .discovery { grid-template-columns: 1fr; } }
+
+/* ---------- Etapp 4 ---------- */
+.milestones { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.milestones li { display: flex; gap: 8px; align-items: flex-start; color: var(--progress-ink); font-size: 14px; }
+.badge-card { display: inline-flex; gap: 8px; align-items: flex-start; padding: 10px 14px; border-radius: 12px; background: var(--progress-tint); border: 1px solid #F3CBA8; color: var(--progress-ink); text-decoration: none; max-width: 300px; }
+.badge-card span { display: flex; flex-direction: column; }
+.export { background: var(--sunk); padding: 12px; border-radius: 10px; font-size: 12px; max-height: 280px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+.exp-row { border-bottom: 1px solid var(--line); padding: 4px 0; }
+.exp-row .seg button { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+.unexplored { border-style: dashed; background: #FBFCFD; }
+@media (max-width: 1240px) { .nav a { padding: 8px 9px; font-size: 14px; } .userbox select { max-width: 190px; } }

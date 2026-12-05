@@ -4,8 +4,12 @@ import { useStore } from '../store/StoreContext';
 import { metrics, signals, visibleInOverview, waitingBySupport, weeklySeries, type Signal } from '../domain/insights';
 import { Landscape, MetricTiles, RepToggle, Tabs, WaitBars, WeekBars, useRepresentation } from '../components/viz';
 import { Icon } from '../components/ui';
+import { networkGoal } from '../domain/engagement';
+import { tests } from '../domain/stage2';
+import { DECISION_LABEL } from './Stage2';
+import type { TestDecision } from '../domain/types';
 
-type Tab = 'landskap' | 'vantar' | 'signaler' | 'matning';
+type Tab = 'landskap' | 'vantar' | 'signaler' | 'matning' | 'paverkan';
 
 const SIGNAL_LABEL: Record<Signal['kind'], string> = { liknande: 'Liknande behov', flaskhals: 'Väntar hos stödet', tema: 'Återkommande tema', larande: 'Lärdom att dela' };
 
@@ -15,8 +19,12 @@ export default function Overview() {
   const nav = useNavigate();
   const [rep, setRep] = useRepresentation();
   const live = db.needs.filter((n) => n.status !== 'utkast');
-  const sigs = signals(db);
-  const t = (['landskap', 'vantar', 'signaler', 'matning'].includes(tab) ? tab : 'landskap') as Tab;
+  const { prefs } = useStore();
+  const sigs = signals(db).sort((a, b) => {
+    const hit = (x: Signal) => x.needIds.some((id) => prefs.interests.includes(db.needs.find((n) => n.id === id)?.theme ?? ''));
+    return Number(hit(b)) - Number(hit(a));
+  });
+  const t = (['landskap', 'vantar', 'signaler', 'matning', 'paverkan'].includes(tab) ? tab : 'landskap') as Tab;
 
   return (
     <div className="page stack-lg">
@@ -32,6 +40,7 @@ export default function Overview() {
         ['vantar', <><Icon name="hub" size={18} /> Var det väntar</>],
         ['signaler', <><Icon name="spark" size={18} /> Signaler {sigs.length > 0 && <span className="badge">{sigs.length}</span>}</>],
         ['matning', <><Icon name="chart" size={18} /> Mätning</>],
+        ['paverkan', <><Icon name="flag" size={18} /> Påverkan</>],
       ]} />
 
       {t === 'landskap' && (
@@ -55,6 +64,7 @@ export default function Overview() {
               <tbody>{waitingBySupport(db).map((r) => <tr key={r.id}><td>{r.label}</td><td>{r.open}</td><td>{r.overdue}</td><td>{r.oldestDays}</td></tr>)}</tbody></table>
           )}
           <p className="small">Ett ärligt <b>”inte nu, tidigast i mars”</b> är bättre än tystnad. Då kan helhetsägaren välja en annan väg.</p>
+          {(() => { const g = networkGoal(db); return <div className={`card card-tight ${g.met ? 'card-good' : 'card-wait'}`}><p className="small"><b>Stödnätverkets gemensamma mål:</b> {g.text.toLowerCase()}. {g.met ? 'Uppfyllt just nu.' : `Just nu står ${g.late} av ${g.open} över tiden.`} Målet gäller nätverket tillsammans och visar inte vem som ligger efter.</p></div>; })()}
         </section>
       )}
 
@@ -84,6 +94,7 @@ export default function Overview() {
       )}
 
       {t === 'matning' && <Measures />}
+      {t === 'paverkan' && <Impact />}
     </div>
   );
 }
@@ -112,6 +123,53 @@ function Watch({ signalId }: { signalId: string }) {
       <div className="row"><button className="btn btn-small btn-primary" onClick={() => { watchSignal(signalId, f); if (f.trigger.trim() && f.decision.trim()) setOpen(false); }}>Bevaka</button><button className="btn btn-small btn-ghost" onClick={() => setOpen(false)}>Avbryt</button></div>
     </div>
   ) : <button className="btn btn-small" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(true)}>Bevaka signalen</button>;
+}
+
+/** Påverkan: linsen för ledningen. Sammanställda resultat, mönster och hinder över många behov. */
+function Impact() {
+  const { db, me } = useStore();
+  const live = db.needs.filter((n) => n.status !== 'utkast');
+  const decided = live.flatMap((n) => tests(n).filter((t) => t.status === 'beslutat'));
+  const byDecision = (['fortsatt', 'justera', 'avsluta', 'infor'] as TestDecision[]).map((d) => ({ d, n: decided.filter((t) => t.decision === d).length }));
+  const max = Math.max(1, ...byDecision.map((x) => x.n));
+  const infor = live.flatMap((n) => n.decisions.filter((d) => d.kind === 'infor').map((d) => ({ n, d })));
+  const reframed = live.flatMap((n) => n.decisions.filter((d) => d.doubleLoop === 'ompröva').map((d) => ({ n, d })));
+  const barriers = live.flatMap((n) => n.handovers.filter((h) => h.status === 'inte_nu' || h.status === 'inte_vi' || (h.status === 'tillbakalamnad' && (h.notNowUntil || h.suggestion))).map((h) => ({ n, h, actor: db.supportActors.find((a) => a.id === db.people.find((p) => p.id === h.toId)?.supportActorId)?.name ?? 'Övriga' })));
+  const sigs = signals(db).filter((s) => s.kind === 'liknande' || s.kind === 'tema');
+  const vis = (id: string) => visibleInOverview(db.needs.find((x) => x.id === id)!, me);
+  return (
+    <div className="stack-lg">
+      <p className="lead" style={{ maxWidth: 760 }}>Linsen för ledningen: vad stödet har lett till, vilka antaganden som omprövats och vilka hinder som går över en enskild verksamhet.</p>
+      <section className="grid">
+        <div className="card stack">
+          <h2 className="h2" style={{ fontSize: 18 }}>Beslut efter test</h2>
+          <p className="xs muted">{decided.length} tester har lett till ett beslut. Ett välgrundat beslut att avsluta räknas också som ett resultat.</p>
+          {byDecision.map((x) => <div key={x.d} className="bar-row" style={{ gridTemplateColumns: 'minmax(120px, 200px) minmax(0,1fr) auto' }}><span className="small">{DECISION_LABEL[x.d]}</span><div className="bar-track"><span className="bar-fill" style={{ width: `${(x.n / max) * 100}%` }} /></div><span className="bar-num">{x.n}</span></div>)}
+        </div>
+        <div className="card stack">
+          <h2 className="h2" style={{ fontSize: 18 }}>Införandebeslut</h2>
+          {infor.length === 0 ? <p className="small muted">Inga ännu.</p> : infor.map(({ n, d }) => <p key={d.id} className="small"><b>{vis(n.id) ? <Link to={`/behov/${n.id}`}>{n.title}</Link> : n.unit}:</b> {d.decision} <span className="xs muted">({d.level === 'ledningen' ? 'lämnat till ledningen' : 'inom eget mandat'})</span></p>)}
+        </div>
+      </section>
+      <section className="card stack">
+        <h2 className="h2" style={{ fontSize: 18 }}>Antaganden och regler som omprövats</h2>
+        <p className="xs muted">Dubbelloopsfrågan i återblickarna. Här syns regler och mål som kan behöva ändras på en högre nivå.</p>
+        {reframed.length === 0 ? <p className="small muted">Inga ännu.</p> : reframed.map(({ n, d }) => <p key={d.id} className="small">{d.doubleLoopText} <span className="xs muted">· {n.unit}</span></p>)}
+      </section>
+      <section className="grid">
+        <div className="card stack">
+          <h2 className="h2" style={{ fontSize: 18 }}>Hinder som stoppat arbete</h2>
+          <p className="xs muted">Frågor som fått ”inte nu” eller ”inte vi”. Om samma stödfunktion återkommer kan det vara ett hinder som behöver lösas över förvaltningsgränsen.</p>
+          {barriers.length === 0 ? <p className="small muted">Inga just nu.</p> : barriers.map(({ n, h, actor }) => <p key={h.id} className="small"><b>{actor}:</b> {h.question} <span className="xs muted">· {n.unit}</span></p>)}
+        </div>
+        <div className="card stack">
+          <h2 className="h2" style={{ fontSize: 18 }}>Mönster</h2>
+          {sigs.length === 0 ? <p className="small muted">Inga just nu.</p> : sigs.map((s) => <p key={s.id} className="small"><b>{s.title}.</b> {s.seen}</p>)}
+          <Link to="/oversikt/signaler" className="small">Alla signaler</Link>
+        </div>
+      </section>
+    </div>
+  );
 }
 
 function Measures() {

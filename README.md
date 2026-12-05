@@ -15,6 +15,31 @@ Det här är en **fungerande demonstrationsversion**. Den bygger på design- och
 | Lokal arbetsledare | Ta på sig föreslagna steg, registrera ett eget test med observation, bekräfta avslut eller be om mer stöd |
 | Alla | Idag-vy med det som väntar på ens svar, notiser, beslutsanteckningar, hur bilden av problemet ändrats, metodkort med tipstrappa och en profil med egna inställningar |
 
+### Etapp 4: anpassning och engagemang
+
+- **Linser på behovet:**
+  - Nästa steg, förvald för den som har steg att göra.
+  - Helheten, förvald för helhetsägaren.
+  - Risk, förvald för stödsamordnaren.
+  - Lärande, förvald efter avslut.
+  - Under Översikt finns dessutom linsen Påverkan för ledningen.
+- **Uttalade preferenser:** startsida, detaljnivå, bild eller text, språk (lättläst i guiden), tips, notiser med kanal och sammanfattning, intresseområden, spelinslag och självskattad erfarenhet per metod.
+- **Inlärda förslag:**
+  - Kräver ett aktivt ja.
+  - Verktyget föreslår och personen godkänner. Inget ändras i tysthet.
+  - Allt går att se, ångra, återställa och exportera.
+- **Stöd som trappas ned:** mer handledning första gången, mindre för den som har gjort det förut eller är van.
+- **Spelinslag**, som kan slås av:
+  - milstolpar som härleds ur händelser
+  - lärandemärken
+  - utmaningar som teamet väljer själv
+  - tack mellan kollegor
+  - upptäcktskarta med outforskade metoder
+  - ett gemensamt mål för stödnätverket
+
+  Inga poäng, topplistor eller svitar.
+- **Underlag för konsekvensbedömning och samverkan:** `docs/etapp4-underlag-konsekvensbedomning.md`.
+
 ### Etapp 3: lärande och inspiration
 
 - **Metodbanken:** en upptäcktskarta med faserna Förstå, Pröva, Besluta och lära och Införa. Den går att filtrera per roll. Varje metodkort visar i vilket arbetsmoment det används och länkar direkt dit i ens egna behov.
@@ -69,7 +94,7 @@ Kräver [Node.js](https://nodejs.org) 20 eller senare.
 ```bash
 npm install
 npm run dev      # startar på http://localhost:5173
-npm test         # kör domäntesterna (45 tester)
+npm test         # kör domäntesterna (56 tester)
 npm run build    # bygger till mappen dist/
 ```
 

@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
-import { preferredView, rememberChoice } from '../domain/adapt';
+import { answerSuggestion, pendingSuggestions, preferredView, rememberChoice } from '../domain/adapt';
 import { needText, similarNeeds, visibleInOverview, wordFor } from '../domain/insights';
 import { NeedJourney } from '../components/viz';
 import { actionsFor, type Anchor } from '../domain/actions';
 import { needsBeskedAction } from '../domain/stage2';
 import { Capabilities, Certificate, Implementation, RetroForm, RetroView, TestLoop } from './Stage2';
 import { ResponsibilityMap } from './ResponsibilityMap';
+import { RiskPanel, TeamProgress } from './Stage4';
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { BeskedType, Handover, Need } from '../domain/types';
@@ -45,7 +46,7 @@ export default function NeedPage() {
       </div>
     );
   }
-  return <FullView need={n} />;
+  return <FullView key={`${n.id}-${me?.id ?? ""}`} need={n} />;
 }
 
 /* ---------------- Mottagarens avgränsade vy ---------------- */
@@ -145,7 +146,7 @@ function RecipientHandover({ need: n, h, meId }: { need: Need; h: Handover; meId
 
 /* ---------------- Deltagarnas vy ---------------- */
 
-type Lens = 'nasta' | 'helheten' | 'larande';
+type Lens = 'nasta' | 'helheten' | 'risk' | 'larande';
 
 const ANCHOR_ID: Record<Anchor, string> = { besked: 'besked-sek', val: 'val-sek', atagande: 'atagande', overlamningar: 'overlamningar', tester: 'tester', aterblick: 'larande-sek', uppdrag: 'uppdrag', mottagare: 'atagande', inforande: 'inforande' };
 
@@ -153,7 +154,10 @@ function FullView({ need: n }: { need: Need }) {
   const { me, person, db, ackBesked } = useStore();
   const role = roleOf(n, me?.id ?? null);
   const [params, setParams] = useSearchParams();
-  const [lens, setLens] = useState<Lens>(params.get('till') ? 'helheten' : role === 'helhetsagare' || role === 'samordnare' ? 'helheten' : 'nasta');
+  // Förvald lins efter roll i behovet. Den som har behörighet kan alltid byta.
+  const [lens, setLens] = useState<Lens>(params.get('till') ? 'helheten' : n.status === 'avslutad' ? 'larande' : role === 'samordnare' ? 'risk' : role === 'helhetsagare' ? 'helheten' : 'nasta');
+  const { prefs } = useStore();
+  const detailed = prefs.detail === 'utforlig';
   const actions = me ? actionsFor(db, n, me.id) : [];
   const [retroFor, setRetroFor] = useState<string | undefined>(params.get('till') === 'aterblick' ? (actions.find((a) => a.anchor === 'aterblick')?.key.replace(/-a$/, '') ?? '') : undefined);
   const go = (a: Anchor, key?: string) => {
@@ -161,10 +165,11 @@ function FullView({ need: n }: { need: Need }) {
     setLens('helheten');
     window.setTimeout(() => document.getElementById(ANCHOR_ID[a])?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   };
+  const till = params.get('till');
   useEffect(() => {
-    const t = params.get('till') as Anchor | null;
+    const t = till as Anchor | null;
     if (t && ANCHOR_ID[t]) { go(t, actions.find((x) => x.anchor === t)?.key); params.delete('till'); setParams(params, { replace: true }); }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [till]); // eslint-disable-line react-hooks/exhaustive-deps
   const waitingOn = n.handovers.filter((h) => ['skickad', 'bekraftad', 'inte_nu', 'inte_vi'].includes(h.status));
   const choiceNeeded = n.handovers.find((h) => h.status === 'tillbakalamnad' && !h.ownerChoice);
   const iAmOwner = ownerId(n) === me?.id;
@@ -180,7 +185,7 @@ function FullView({ need: n }: { need: Need }) {
       </div>
 
       <div role="tablist" aria-label="Lins" className="row" style={{ gap: 4, padding: 4, background: '#E9EDF1', borderRadius: 12, alignSelf: 'flex-start' }}>
-        {([['nasta', 'Nästa steg'], ['helheten', 'Helheten'], ['larande', 'Lärande']] as const).map(([k, l]) => (
+        {([['nasta', 'Nästa steg'], ['helheten', 'Helheten'], ['risk', 'Risk'], ['larande', 'Lärande']] as const).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={lens === k} className="btn btn-small" style={{ border: 0, background: lens === k ? '#fff' : 'transparent' }} onClick={() => setLens(k)}>{l}</button>
         ))}
       </div>
@@ -238,13 +243,15 @@ function FullView({ need: n }: { need: Need }) {
       )}
 
       {lens !== 'larande' && n.status !== 'inskickat' && <Commitments need={n} />}
-      {lens !== 'larande' && (n.status === 'pagar' || (n.tests ?? []).length > 0) && <TestLoop need={n} />}
-      {lens !== 'larande' && <Implementation need={n} />}
-      {lens === 'helheten' && <Handovers need={n} iAmCoord={iAmCoord} />}
-      {lens === 'helheten' && n.status !== 'inskickat' && <ResponsibilityMap need={n} />}
-      {lens === 'helheten' && <People need={n} />}
+      {lens === 'risk' && <RiskPanel need={n} />}
+      {(lens === 'nasta' || lens === 'helheten') && (n.status === 'pagar' || (n.tests ?? []).length > 0) && <TestLoop need={n} />}
+      {(lens === 'nasta' || lens === 'helheten') && <Implementation need={n} />}
+      {(lens === 'helheten' || lens === 'risk') && <Handovers need={n} iAmCoord={iAmCoord} detailed={detailed} />}
+      {(lens === 'helheten' || lens === 'risk') && n.status !== 'inskickat' && <ResponsibilityMap need={n} />}
+      {lens === 'helheten' && <People need={n} detailed={detailed} />}
+      {(lens === 'helheten' || lens === 'larande') && n.status !== 'inskickat' && <TeamProgress need={n} />}
       {(lens === 'larande' || lens === 'helheten') && n.status !== 'inskickat' && (
-        <details className="fold" open={lens === 'larande'}>
+        <details className="fold" open={lens === 'larande' || detailed}>
           <summary>Behovets resa över tid <span className="chev" aria-hidden="true">›</span></summary>
           <div className="fold-body"><NeedJourney need={n} /></div>
         </details>
@@ -397,6 +404,9 @@ function Commitments({ need: n }: { need: Need }) {
           <button className="btn btn-small" aria-pressed={view === 'tid'} style={view === 'tid' ? { background: 'var(--action-tint)' } : undefined} onClick={() => setView('tid')}>Tidslinje</button>
           {role && <button className="btn btn-small" onClick={() => setAdding(!adding)}>+ Åtagande</button>}
         </div>
+        {(() => { const sug = pendingSuggestions(prefs).find((x) => x.id === 'vy-tidslinje' || x.id === 'vy-lista'); return sug ? (
+          <div className="card card-tight card-tint row between" role="status"><span className="small">{sug.question}</span><span className="row" style={{ gap: 6 }}><button className="btn btn-small btn-primary" onClick={() => setPrefs(answerSuggestion(prefs, sug.id, true))}>Ja</button><button className="btn btn-small" onClick={() => setPrefs(answerSuggestion(prefs, sug.id, false))}>Nej tack</button></span></div>
+        ) : null; })()}
         {adding && (
           <div className="card card-tight stack">
             <div className="field"><label htmlFor="ny-vad">Vad behöver göras?</label><input id="ny-vad" type="text" value={what} onChange={(e) => setWhat(e.target.value)} /></div>
@@ -470,7 +480,7 @@ function Commitments({ need: n }: { need: Need }) {
   );
 }
 
-function Handovers({ need: n, iAmCoord }: { need: Need; iAmCoord: boolean }) {
+function Handovers({ need: n, iAmCoord, detailed }: { need: Need; iAmCoord: boolean; detailed?: boolean }) {
   const { person, db, sendHandover, handoverAction } = useStore();
   const [open, setOpen] = useState(false);
   const [to, setTo] = useState('');
@@ -485,7 +495,7 @@ function Handovers({ need: n, iAmCoord }: { need: Need; iAmCoord: boolean }) {
         : `Vi har inte fått något svar från ${person(h.toId)?.name}. Alternativen är att vänta, pröva en annan väg eller lyfta frågan.`;
 
   return (
-    <details id="overlamningar" className="fold" open>
+    <details id="overlamningar" className="fold" open={detailed || n.handovers.some((h) => ['skickad', 'bekraftad', 'inte_nu', 'inte_vi'].includes(h.status) || (h.status === 'tillbakalamnad' && !h.ownerChoice))}>
       <summary>Överlämningar <span className="row xs muted" style={{ fontWeight: 400 }}>{n.handovers.length} st <span className="chev" aria-hidden="true">›</span></span></summary>
       <div className="fold-body stack">
         {n.handovers.length === 0 && <Empty>Inga överlämningar.</Empty>}
@@ -526,10 +536,10 @@ function Handovers({ need: n, iAmCoord }: { need: Need; iAmCoord: boolean }) {
   );
 }
 
-function People({ need: n }: { need: Need }) {
+function People({ need: n, detailed }: { need: Need; detailed?: boolean }) {
   const label = { helhetsagare: 'Äger helheten', lokal: 'Leder arbetet lokalt', samordnare: 'Håller ihop stödet', bidrag: 'Hjälper till' } as const;
   return (
-    <details className="fold">
+    <details className="fold" open={detailed}>
       <summary>Vem är med <span className="row xs muted" style={{ fontWeight: 400 }}>{n.participants.length} personer <span className="chev" aria-hidden="true">›</span></span></summary>
       <div className="fold-body grid">
         {n.participants.map((p) => <div key={p.personId} className="stack" style={{ gap: 4 }}><span className="xs muted">{label[p.role]}</span><PersonLine id={p.personId} /></div>)}
@@ -594,9 +604,6 @@ function AssignmentPanel({ need: n }: { need: Need }) {
         <div><p className="xs muted">Det verksamheten redan kan</p><p>{a.alreadyCan || '–'}</p></div>
       </div>
       <Capabilities need={n} />
-      {n.milestones.length > 0 && (
-        <div className="row">{n.milestones.map((m, i) => <span key={i} className="milestone" title={m.observation}><Icon name="flag" size={16} /> {m.text}</span>)}</div>
-      )}
 
       {a.closure !== 'avslutat' && role && (
         <details>

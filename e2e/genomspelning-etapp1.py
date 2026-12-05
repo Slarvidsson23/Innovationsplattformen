@@ -71,7 +71,7 @@ with sync_playwright() as p:
     shot(page, '06-anna-mottagarvy')
     page.click('button:has-text("Inte nu")')
     page.click('text=Lämna beskedet inte nu')
-    expect(page.locator('text=Ditt besked är lämnat')).to_be_visible()
+    expect(page.locator('text=Ditt besked är lämnat').first).to_be_visible()
 
     # 4. Erik lämnar tillbaka med besked
     login(page, 'erik')

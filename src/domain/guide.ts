@@ -21,6 +21,16 @@ export const QUESTIONS: GuideQuestion[] = [
   { id: 'hjalp', question: 'Vilket beslut eller nästa steg behöver ni hjälp med?', help: 'Har ni redan en lösning? Skriv vad ni behöver ta reda på innan ni går vidare.', placeholder: 'Det vi behöver hjälp med är …', short: 'Det vi behöver hjälp med' },
 ];
 
+/** Lättläst svenska: kortare frågor och enklare ord. */
+export const EASY: Record<string, { question: string; help: string }> = {
+  vem: { question: 'Vem har problemet?', help: 'Tänk på en person. När händer det?' },
+  idag: { question: 'Vad händer nu?', help: 'Skriv hur det är i dag.' },
+  sett: { question: 'Hur vet ni det?', help: 'Vad har ni sett eller hört?' },
+  provat: { question: 'Vad har ni gjort redan?', help: 'Skriv även det som inte hjälpte.' },
+  battre: { question: 'Hur blir det bättre?', help: 'Vad blir annorlunda? Hur ser ni det?' },
+  hjalp: { question: 'Vad behöver ni hjälp med?', help: 'Vad vill ni veta innan ni gör något?' },
+};
+
 function snippet(text: string | undefined, max = 70): string {
   const t = (text ?? '').trim().replace(/\s+/g, ' ');
   if (!t) return '';
