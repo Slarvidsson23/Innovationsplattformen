@@ -4,7 +4,7 @@ Skripten spelar igenom demonstrationen med flera personer i en riktig webbläsar
 
 ```bash
 pip install playwright && playwright install chromium
-npm run build && npx vite preview --port 4174
+VITE_DEMO=1 npm run build && npx vite preview --port 4174
 python3 e2e/genomspelning-etapp1.py
 python3 e2e/genomspelning-etapp2.py
 python3 e2e/genomspelning-etapp3.py

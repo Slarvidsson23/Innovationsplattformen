@@ -3,19 +3,24 @@
 // Servicenyckeln får aldrig ligga i klienten.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+import { SERVER } from './serverConfig';
+
+const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || SERVER.url || undefined;
+const key = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || SERVER.publicKey || undefined;
 const DEMO_KEY = 'innovationsplattformen.demolage';
 
 function forcedDemo(): boolean {
   try { return window.localStorage.getItem(DEMO_KEY) === '1'; } catch { return false; }
 }
 
-export const supabase: SupabaseClient | null = url && key && !forcedDemo()
+/** VITE_DEMO=1 bygger bara demonstrationen, till exempel för genomspelningar. */
+const demoBuild = import.meta.env.VITE_DEMO === '1';
+
+export const supabase: SupabaseClient | null = url && key && !forcedDemo() && !demoBuild
   ? createClient(url, key, { auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: true } })
   : null;
 
-export const serverConfigured = !!(url && key);
+export const serverConfigured = !!(url && key) && !demoBuild;
 
 export function useDemo(on: boolean) {
   try { if (on) window.localStorage.setItem(DEMO_KEY, '1'); else window.localStorage.removeItem(DEMO_KEY); } catch { /* ingen lagring */ }

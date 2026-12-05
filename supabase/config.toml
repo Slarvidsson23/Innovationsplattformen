@@ -1,0 +1,27 @@
+# Supabase-konfiguration för Innovationsplattformen. Används av Supabase CLI och av GitHub-integrationen,
+# som kör filerna i supabase/migrations mot projektet när main ändras (om Deploy to production är påslaget).
+project_id = "ojbpedwquhfzolkdcxkv"
+
+[api]
+enabled = true
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+
+[auth]
+enabled = true
+site_url = "https://slarvidsson23.github.io/Innovationsplattformen/"
+additional_redirect_urls = ["https://slarvidsson23.github.io/Innovationsplattformen/", "http://localhost:5173/", "http://localhost:4174/"]
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = false
+
+[functions.reminders]
+verify_jwt = false
+
+[functions.notify]
+verify_jwt = false
+
+[functions.digest]
+verify_jwt = false

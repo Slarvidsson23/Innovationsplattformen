@@ -112,7 +112,13 @@ export class RemoteRepository implements Repository {
       sb.from('shared_items').select('*'), sb.from('preferences').select('data').eq('person', this.me).maybeSingle(), sb.from('diarium').select('*').order('at'),
     ]);
     const err = [people, needs, events, shared, diary].find((r) => r.error);
-    if (err?.error) { this.onError(`Kunde inte hämta data: ${err.error.message}`); return; }
+    if (err?.error) {
+      const missing = /visible_needs|does not exist|Could not find|schema cache/i.test(err.error.message);
+      this.onError(missing
+        ? 'Databasen är inte förberedd. Kör filen supabase/migrations/20261205000000_innovationsplattformen.sql i Supabase (SQL Editor) och ladda om sidan.'
+        : `Kunde inte hämta data: ${err.error.message}`);
+      return;
+    }
     const ppl = (people.data ?? []).map(personFromRow);
     const items = (shared.data ?? []) as { kind: string; id: string; data: unknown }[];
     const of = <T,>(k: string) => items.filter((x) => x.kind === k).map((x) => x.data as T);
