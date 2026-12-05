@@ -112,6 +112,7 @@ export class RemoteRepository implements Repository {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'needs' }, () => this.soon())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, () => this.soon())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'shared_items' }, () => this.soon())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => this.soon())
       .subscribe();
   }
 

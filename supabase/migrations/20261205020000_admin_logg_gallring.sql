@@ -151,3 +151,10 @@ begin
   delete from auth.users where id = uid;
 end $$;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- Nya kollegor och ändrade roller syns direkt hos alla som är inloggade.
+do $$ begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    begin alter publication supabase_realtime add table public.profiles; exception when duplicate_object then null; end;
+  end if;
+end $$;

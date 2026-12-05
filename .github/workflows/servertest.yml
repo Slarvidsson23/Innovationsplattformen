@@ -26,8 +26,8 @@ jobs:
         run: supabase start -x studio,imgproxy,storage-api,logflare,vector,edge-runtime,postgres-meta
       - name: Läs adresser och nycklar
         run: |
-          supabase status -o env | sed 's/^/SB_/' >> "$GITHUB_ENV"
-          supabase status -o env | cut -d= -f1
+          # Bara de värden testet behöver. Nycklarna är Supabases kända standardvärden för lokal utveckling.
+          supabase status -o env | grep -E '^(API_URL|ANON_KEY|PUBLISHABLE_KEY|DB_URL|MAILPIT_URL|INBUCKET_URL)=' | sed 's/^/SB_/' >> "$GITHUB_ENV"
       - name: Bygg mot lokal Supabase
         run: |
           KEY="${SB_ANON_KEY:-$SB_PUBLISHABLE_KEY}"

@@ -99,7 +99,8 @@ with sync_playwright() as pw:
     steg('Anna ser inte Linas behov', s4)
 
     def s5():
-        p = st['erik']; p.goto(APP + '#/admin/roller'); p.wait_for_timeout(1500)
+        p = st["erik"]; p.goto(APP + "#/admin/roller")
+        expect(p.locator("input[aria-label=\"Mottagning för Anna Berg\"]")).to_be_visible(timeout=15000)
         p.check('input[aria-label="Mottagning för Anna Berg"]'); p.wait_for_timeout(2500)
         assert sql("select is_coordinator from profiles where email = 'anna@test.se'")[0][0] is True
         rows = sql("select beskrivning from audit_log where handling = 'roll'")
