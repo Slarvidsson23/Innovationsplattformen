@@ -24,6 +24,8 @@ export interface Action {
   topic?: 'test' | 'aterblick' | 'intervju' | 'beslut' | 'overlamning' | 'infor';
   /** Ett datum eller en frist har passerat. */
   urgent?: boolean;
+  /** Länk när handlingen inte görs i ett behov. */
+  href?: string;
 }
 
 export function actionsFor(db: Database, n: Need, me: string, now: Date = new Date()): Action[] {
@@ -35,7 +37,13 @@ export function actionsFor(db: Database, n: Need, me: string, now: Date = new Da
 
   // Besked som verksamheten själv ska agera på.
   if (needsBeskedAction(n) && (n.authorId === me || ownerId(n) === me)) {
-    out.push({ ...base, key: `${n.id}-besked`, kind: 'Ditt nästa steg efter beskedet', title: n.besked!.nextStep, meta: `${n.title} · besked från ${name(n.besked!.givenBy)}`, tone: 'action', group: 'svar', anchor: 'besked' });
+    const doer = n.besked!.nextStepOwnerId;
+    if (doer && doer !== me) {
+      // Den som bara behöver läsa ser vem som gör nästa steg, inte steget som sin egen uppgift.
+      out.push({ ...base, key: `${n.id}-besked`, kind: 'Läs beskedet', title: `Läs beskedet. ${name(doer).split(' ')[0]} äger nästa steg.`, meta: `${n.title} · ${name(doer)}: ${n.besked!.nextStep}`, tone: 'action', group: 'svar', anchor: 'besked' });
+    } else {
+      out.push({ ...base, key: `${n.id}-besked`, kind: 'Ditt nästa steg efter beskedet', title: n.besked!.nextStep, meta: `${n.title} · besked från ${name(n.besked!.givenBy)}`, tone: 'action', group: 'svar', anchor: 'besked' });
+    }
   }
 
   for (const h of n.handovers) {
@@ -81,5 +89,9 @@ export function actionsFor(db: Database, n: Need, me: string, now: Date = new Da
 }
 
 export function allActions(db: Database, me: string, now: Date = new Date()): Action[] {
-  return db.needs.flatMap((n) => actionsFor(db, n, me, now));
+  const name = (id?: string) => db.people.find((p) => p.id === id)?.name ?? 'någon';
+  const questions: Action[] = (db.colleagueQuestions ?? []).filter((q) => q.toId === me && !q.answer).map((q) => ({
+    key: q.id, needId: '', needTitle: q.about, kind: 'Fråga från en kollega', title: q.text, meta: `${name(q.fromId)} undrar om ${q.about}`, tone: 'action', group: 'svar', anchor: 'atagande', href: `/kollegor?fraga=${q.id}`,
+  }));
+  return [...questions, ...db.needs.flatMap((n) => actionsFor(db, n, me, now))];
 }

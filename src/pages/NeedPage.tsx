@@ -7,6 +7,7 @@ import { NeedJourney } from '../components/viz';
 import { actionsFor, type Anchor } from '../domain/actions';
 import { needsBeskedAction } from '../domain/stage2';
 import { Capabilities, Certificate, Implementation, RetroForm, RetroView, TestLoop } from './Stage2';
+import { ResponsibilityMap } from './ResponsibilityMap';
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { BeskedType, Handover, Need } from '../domain/types';
@@ -221,13 +222,18 @@ function FullView({ need: n }: { need: Need }) {
             <div><p className="eyebrow">Besked · {beskedDef(n.besked.type).label}</p><p className="small" style={{ marginTop: 4 }}>{n.besked.reason} <strong>Nästa steg:</strong> {n.besked.nextStep}</p></div>
             <span className="xs muted">{person(n.besked.givenBy)?.name}, {formatDate(n.besked.at)}</span>
           </div>
+          {n.besked.nextStepOwnerId && <p className="small"><strong>{person(n.besked.nextStepOwnerId)?.name} äger nästa steg.</strong>{n.besked.nextStepOwnerId !== me?.id ? ' Du behöver inte göra något mer än att läsa beskedet.' : ''}</p>}
           {needsBeskedAction(n) && (n.authorId === me?.id || ownerId(n) === me?.id) && (
-            <div className="row">
-              <button className="btn btn-primary" onClick={() => ackBesked(n.id, true)}>Gör nästa steg till mitt åtagande</button>
-              <button className="btn" onClick={() => ackBesked(n.id, false)}>Jag har tagit emot beskedet</button>
-            </div>
+            n.besked.nextStepOwnerId && n.besked.nextStepOwnerId !== me?.id ? (
+              <div className="row"><button className="btn btn-primary" onClick={() => ackBesked(n.id, false)}>Jag har läst beskedet</button></div>
+            ) : (
+              <div className="row">
+                <button className="btn btn-primary" onClick={() => ackBesked(n.id, true)}>Gör nästa steg till mitt åtagande</button>
+                <button className="btn" onClick={() => ackBesked(n.id, false)}>Jag har tagit emot beskedet</button>
+              </div>
+            )
           )}
-          {n.beskedAck && <p className="xs muted">Mottaget av {person(n.beskedAck.by)?.name}, {formatDate(n.beskedAck.at)}{n.beskedAck.asCommitment ? '. Nästa steg är ett åtagande.' : '.'}</p>}
+          {n.beskedAck && <p className="xs muted">{n.besked.nextStepOwnerId && n.besked.nextStepOwnerId !== n.beskedAck.by ? 'Läst' : 'Mottaget'} av {person(n.beskedAck.by)?.name}, {formatDate(n.beskedAck.at)}{n.beskedAck.asCommitment ? '. Nästa steg är ett åtagande.' : '.'}</p>}
         </section>
       )}
 
@@ -235,6 +241,7 @@ function FullView({ need: n }: { need: Need }) {
       {lens !== 'larande' && (n.status === 'pagar' || (n.tests ?? []).length > 0) && <TestLoop need={n} />}
       {lens !== 'larande' && <Implementation need={n} />}
       {lens === 'helheten' && <Handovers need={n} iAmCoord={iAmCoord} />}
+      {lens === 'helheten' && n.status !== 'inskickat' && <ResponsibilityMap need={n} />}
       {lens === 'helheten' && <People need={n} />}
       {(lens === 'larande' || lens === 'helheten') && n.status !== 'inskickat' && (
         <details className="fold" open={lens === 'larande'}>
@@ -284,6 +291,7 @@ function BeskedForm({ need: n }: { need: Need }) {
   const [type, setType] = useState<BeskedType>('utforskning');
   const [reason, setReason] = useState('');
   const [next, setNext] = useState('');
+  const [iTake, setITake] = useState(false);
   const def = beskedDef(type);
   return (
     <section className="card card-accent stack" aria-labelledby="besked">
@@ -294,7 +302,15 @@ function BeskedForm({ need: n }: { need: Need }) {
         <span className="hint">{def.when}. Verksamheten får: {def.gets}. Nästa steg ägs av: {def.owner}.{def.needsCoordinator ? ' Du blir stödsamordnare.' : ' Ingen stödsamordnare utses.'}</span></div>
       <div className="field"><label htmlFor="skal">Skäl</label><textarea id="skal" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></div>
       <div className="field"><label htmlFor="nasta">Nästa steg</label><input id="nasta" type="text" value={next} onChange={(e) => setNext(e.target.value)} placeholder="Till exempel: Jag ringer dig senast fredag" /></div>
-      <button className="btn btn-primary" onClick={() => giveBesked(n.id, type, reason, next)}>Lämna beskedet</button>
+      <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+        <legend style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>Vem tar nästa steg?</legend>
+        <div className="row">
+          <label className={`checkbox ${!iTake ? 'checked' : ''}`} style={{ flex: '1 1 220px' }}><input type="radio" name="vem-nasta" checked={!iTake} onChange={() => setITake(false)} /> <span>Verksamheten själv</span></label>
+          <label className={`checkbox ${iTake ? 'checked' : ''}`} style={{ flex: '1 1 220px' }}><input type="radio" name="vem-nasta" checked={iTake} onChange={() => setITake(true)} /> <span>Jag tar det, verksamheten behöver bara läsa</span></label>
+        </div>
+        <span className="hint">Verksamheten ser då ”Läs beskedet” och vem som äger nästa steg, inte steget som sin egen uppgift.</span>
+      </fieldset>
+      <button className="btn btn-primary" onClick={() => giveBesked(n.id, type, reason, next, iTake)}>Lämna beskedet</button>
     </section>
   );
 }
@@ -446,6 +462,9 @@ function Commitments({ need: n }: { need: Need }) {
           </div>
         )}
         {items.some((c) => /intervju/i.test(c.what) && c.status !== 'klart') && <TipCard methodId="intervju" context={n.id} />}
+        {role && n.status === 'pagar' && !items.some((c) => /intervju|samtal|prata/i.test(c.what)) && (n.tests ?? []).length === 0 && (
+          <TipCard methodId="intervju" context={`${n.id}-forsta`} apply={{ label: 'Lägg till som mitt åtagande: tre samtal om senaste gången', onClick: () => proposeCommitment(n.id, { what: 'Prata med tre som berörs om den senaste gången det hände', proposedOwnerId: me?.id, due: addDays(todayISO(), 14) }) }} />
+        )}
       </div>
     </details>
   );
@@ -543,7 +562,7 @@ function Learning({ need: n, retroFor, onRetroDone }: { need: Need; retroFor?: s
         {n.decisions.map((d) => <RetroView key={d.id} d={d} />)}
         {role && !showForm && <button className="btn btn-small" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(true)}>+ Gör en återblick eller beslutsanteckning</button>}
         {showForm && <RetroForm key={retroFor ?? 'ny'} need={n} testId={retroFor || undefined} onDone={() => { setOpen(false); onRetroDone(); }} />}
-        <TipCard methodId="beslutsanteckning" context={n.id} />
+        <TipCard methodId="beslutsanteckning" context={n.id} apply={role && !showForm ? { label: 'Gör en återblick nu', onClick: () => setOpen(true) } : undefined} />
       </div>
     </details>
   );

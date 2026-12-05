@@ -14,6 +14,7 @@ import About from './pages/About';
 import Overview from './pages/Overview';
 import Learning from './pages/Learning';
 import Cases from './pages/Cases';
+import Colleagues from './pages/Colleagues';
 
 function Header() {
   const { db, me, login } = useStore();
@@ -32,7 +33,7 @@ function Header() {
               {me.isCoordinator && <NavLink to="/samordning">Samordning</NavLink>}
               <NavLink to="/oversikt">Översikt</NavLink>
               <NavLink to="/larande">Lärande</NavLink>
-              <NavLink to="/fall">Fall</NavLink>
+              <NavLink to="/fall" className={({ isActive }) => (isActive || location.hash.includes('/kollegor') ? 'active' : '')}>Lär av andra</NavLink>
               <NavLink to="/stod">Metoder</NavLink>
               <NavLink to="/profil">Min profil</NavLink>
             </>
@@ -92,6 +93,7 @@ export default function App() {
           <Route path="/larande" element={<Learning />} />
           <Route path="/fall" element={<Cases />} />
           <Route path="/fall/:id" element={<Cases />} />
+          <Route path="/kollegor" element={<Colleagues />} />
           <Route path="/metod/:id" element={<MethodPage />} />
           <Route path="/profil" element={<Profile />} />
           <Route path="/om" element={<About />} />

@@ -16,6 +16,26 @@ export interface Method {
   for: ('chef' | 'ledare' | 'medarbetare' | 'samordnare' | 'specialist')[];
 }
 
+/** Faserna i upptäcktskartan, och arbetsmomentet i behovet där metoden används. */
+export type Phase = 'forsta' | 'prova' | 'lara' | 'infora';
+export const PHASES: { id: Phase; label: string; question: string }[] = [
+  { id: 'forsta', label: 'Förstå', question: 'Vad händer egentligen, och för vem?' },
+  { id: 'prova', label: 'Pröva', question: 'Vad händer om vi ändrar något litet?' },
+  { id: 'lara', label: 'Besluta och lära', question: 'Vad betyder det vi såg?' },
+  { id: 'infora', label: 'Införa', question: 'Räcker det för att göra det till vardag?' },
+];
+export const METHOD_PHASE: Record<string, { phase: Phase; moment: string; anchor: 'atagande' | 'tester' | 'aterblick' | 'inforande' }> = {
+  intervju: { phase: 'forsta', moment: 'När ni ska förstå problemet, innan ni väljer lösning', anchor: 'atagande' },
+  premortem: { phase: 'prova', moment: 'När ni planerar ett test, innan ni startar', anchor: 'tester' },
+  test: { phase: 'prova', moment: 'När ni planerar och genomför ett test', anchor: 'tester' },
+  styrdiagram: { phase: 'prova', moment: 'När ni matar in mätpunkter och tolkar ett test', anchor: 'tester' },
+  omdaplan: { phase: 'prova', moment: 'När ett åtagande har stått still', anchor: 'atagande' },
+  beslutsanteckning: { phase: 'lara', moment: 'När ni har fattat ett beslut, till exempel efter ett test', anchor: 'aterblick' },
+  trygghet: { phase: 'lara', moment: 'När ni går igenom ett resultat tillsammans', anchor: 'aterblick' },
+  nytta: { phase: 'infora', moment: 'När ni besvarar vägvalets fråga om nytta och kostnad', anchor: 'inforande' },
+  oversikt: { phase: 'infora', moment: 'När ett test gått bra och ni överväger införande', anchor: 'inforande' },
+};
+
 export const METHODS: Method[] = [
   {
     id: 'intervju',

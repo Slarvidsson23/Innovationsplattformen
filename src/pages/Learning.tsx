@@ -32,7 +32,7 @@ export default function Learning() {
               <p className="eyebrow">Ditt nästa steg i arbetet · {work.kind}</p>
               <h2 id="nasta" className="h2" style={{ fontSize: 22, color: '#fff' }}>{work.title}</h2>
               <p className="small" style={{ color: '#D5DEE8' }}>{work.needTitle}. {TOPIC_PATH[work.topic ?? ''] ? `Det bygger erfarenhet i ”${TOPIC_PATH[work.topic ?? '']}”.` : 'Lärresan nedan visar vad du har gjort hittills.'}</p>
-              <Link to={`/behov/${work.needId}?till=${work.anchor}`} className="btn" style={{ alignSelf: 'flex-start' }}>Gör det nu</Link>
+              <Link to={work.href ?? `/behov/${work.needId}?till=${work.anchor}`} className="btn" style={{ alignSelf: 'flex-start' }}>Gör det nu</Link>
             </section>
           ) : next && (
             <section className="card card-dark stack" aria-labelledby="nasta">

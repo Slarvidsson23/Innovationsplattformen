@@ -229,3 +229,25 @@ select.input { min-height: 44px; border-radius: 10px; border: 1px solid var(--li
 .case-story > li::before { content: ''; position: absolute; left: -35px; top: 4px; width: 15px; height: 15px; border-radius: 50%; background: var(--progress); box-shadow: 0 0 0 4px var(--ground); }
 .case-story > li:last-child::before { background: var(--good); }
 .case-card { border-top: 4px solid var(--progress); }
+
+/* ---------- Etapp 3 ---------- */
+.tab-link { text-decoration: none; color: var(--ink-2); font-size: 14px; padding: 8px 14px; border-radius: 9px; min-height: 38px; display: inline-flex; align-items: center; }
+.tab-link[aria-selected="true"] { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(21,32,43,.12); }
+.rmap { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.rmap-col { background: var(--sunk); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.rmap-item { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--action); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.rmap-foreslaget { border-left-style: dashed; border-left-color: var(--muted); }
+.rmap-svarar, .rmap-samordnar { border-left-color: var(--progress); }
+.rmap-beslut { border-left-color: var(--ink); }
+.rmap-test { border-left-color: var(--good); }
+.rmap-late { background: var(--wait-tint); border-left-color: var(--wait); }
+.rmap-orphans { background: var(--wait-tint); border: 2px dashed var(--wait); }
+.rmap-orphan { border-left-color: var(--wait); gap: 6px; }
+.discovery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; position: relative; }
+.discovery-col { display: flex; flex-direction: column; gap: 10px; }
+.discovery-head { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--ink); color: #fff; }
+.discovery-head b { display: block; font-size: 16px; }
+.discovery-head span:not(.discovery-num) { display: block; font-size: 13px; color: #C9D3DE; }
+.discovery-num { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--progress); display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+@media (max-width: 860px) { .discovery { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { .discovery { grid-template-columns: 1fr; } }

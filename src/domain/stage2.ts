@@ -12,7 +12,7 @@ const canWork = (n: Need, personId: string) => {
 
 export function tests(n: Need): Test[] { return n.tests ?? []; }
 
-export function createTest(n: Need, personId: string, t: { change: string; prediction: string; measure: string; confidenceBefore: number; plannedEnd: string; baseline?: TestPoint[] }, now = new Date()): Need {
+export function createTest(n: Need, personId: string, t: { change: string; prediction: string; measure: string; confidenceBefore: number; plannedEnd: string; baseline?: TestPoint[]; template?: Test['template']; previousTestId?: string }, now = new Date()): Need {
   if (!canWork(n, personId)) throw new DomainError('Bara de som arbetar med behovet kan planera ett test.');
   if (t.change.trim().length < 5) throw new DomainError('Beskriv vilken förändring ni testar.');
   if (t.prediction.trim().length < 10) throw new DomainError('Skriv vad ni tror kommer att hända innan testet börjar. Det är det som gör att ni kan bli överraskade.');
@@ -22,7 +22,9 @@ export function createTest(n: Need, personId: string, t: { change: string; predi
     id: uid('test'), change: t.change.trim(), prediction: t.prediction.trim(), measure: t.measure.trim(),
     confidenceBefore: Math.max(0, Math.min(100, Math.round(t.confidenceBefore))), ownerId: lead, createdBy: personId,
     createdAt: now.toISOString(), plannedEnd: t.plannedEnd, baseline: t.baseline ?? [], points: [], status: 'planerat',
+    template: t.template, previousTestId: t.previousTestId,
   };
+  if (t.template && (t.template.differs.trim().length < 5 || t.template.retest.trim().length < 5)) throw new DomainError('Skriv vad som skiljer sig hos er och vad ni behöver pröva på nytt. Det andra teamets resultat gäller inte automatiskt hos er.');
   return { ...n, tests: [...tests(n), test] };
 }
 
@@ -51,13 +53,15 @@ export function addPoint(n: Need, testId: string, personId: string, p: TestPoint
   });
 }
 
-export function finishTest(n: Need, testId: string, personId: string, r: { result: string; predictionHeld: 'ja' | 'delvis' | 'nej'; confidenceAfter: number }): Need {
+export function finishTest(n: Need, testId: string, personId: string, r: { result: string; predictionHeld?: 'ja' | 'delvis' | 'nej'; confidenceAfter: number; surprise?: string }): Need {
   if (!canWork(n, personId)) throw new DomainError('Bara de som arbetar med behovet kan avsluta testet.');
   return mapTest(n, testId, (t) => {
     if (t.status !== 'pagar') throw new DomainError('Bara ett pågående test kan avslutas.');
     if (!t.points.length) throw new DomainError('Mata in minst en mätpunkt från testet först.');
     if (r.result.trim().length < 10) throw new DomainError('Skriv vad ni såg, med egna ord.');
-    return { ...t, status: 'klart', result: r.result.trim(), predictionHeld: r.predictionHeld, confidenceAfter: Math.max(0, Math.min(100, Math.round(r.confidenceAfter))) };
+    if (!r.predictionHeld) throw new DomainError('Välj om förutsägelsen höll. Jämför med det ni skrev innan testet.');
+    if (r.predictionHeld !== 'ja' && (r.surprise ?? '').trim().length < 5) throw new DomainError('Skriv vad som skilde sig från det ni trodde.');
+    return { ...t, status: 'klart', result: r.result.trim(), predictionHeld: r.predictionHeld, surprise: r.surprise?.trim() || undefined, confidenceAfter: Math.max(0, Math.min(100, Math.round(r.confidenceAfter))) };
   });
 }
 
@@ -65,6 +69,7 @@ export function finishTest(n: Need, testId: string, personId: string, r: { resul
 export function decideTest(n: Need, testId: string, personId: string, decision: TestDecision, text: string, now = new Date()): Need {
   const r = roleOf(n, personId);
   if (r !== 'helhetsagare' && r !== 'lokal') throw new DomainError('Beslutet om testet fattas av verksamheten: helhetsägaren eller den lokala arbetsledaren.');
+  if (text.trim().length < 10) throw new DomainError(DECISION_FOLLOWUP[decision] + ' Skriv några ord.');
   let next = mapTest(n, testId, (t) => {
     if (t.status !== 'klart') throw new DomainError('Avsluta testet med ett resultat innan ni beslutar.');
     return { ...t, status: 'beslutat', decision, decisionText: text.trim(), decidedBy: personId, decidedAt: now.toISOString() };
@@ -74,6 +79,14 @@ export function decideTest(n: Need, testId: string, personId: string, decision: 
   if (decision === 'infor') next = startImplementation(next, personId, testId, now);
   return next;
 }
+
+/** Följdfrågan som hör till varje beslut, så att beslutet bygger på det som faktiskt hände. */
+export const DECISION_FOLLOWUP: Record<TestDecision, string> = {
+  fortsatt: 'Vad i utfallet talar för att fortsätta?',
+  justera: 'Vad vill ni justera före nästa test?',
+  avsluta: 'Vad i utfallet talar för att avsluta?',
+  infor: 'Vad i utfallet talar för ett införande, och vad vet ni ännu inte?',
+};
 
 // ---------- Vägvalet för införandebeslut ----------
 
@@ -142,6 +155,7 @@ export function needsBeskedAction(n: Need): boolean {
 export function ackBesked(n: Need, personId: string, asCommitment: boolean, now = new Date()): Need {
   if (n.authorId !== personId && ownerId(n) !== personId) throw new DomainError('Beskedet tas emot av den som skickade in behovet eller helhetsägaren.');
   if (!n.besked) throw new DomainError('Det finns inget besked att ta emot.');
+  if (asCommitment && n.besked.nextStepOwnerId && n.besked.nextStepOwnerId !== personId) throw new DomainError('Nästa steg ägs redan av någon annan. Du behöver bara läsa beskedet.');
   const commitments = asCommitment
     ? [...n.commitments, { id: uid('c'), what: n.besked.nextStep, ownerId: personId, status: 'bekraftat' as const, due: addDays(todayISO(now), 14), kind: 'moment' as const }]
     : n.commitments;

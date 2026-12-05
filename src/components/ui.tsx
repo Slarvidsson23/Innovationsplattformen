@@ -54,7 +54,7 @@ export function HandoverChip({ h }: { h: Handover }) {
 }
 
 /** Tipstrappan: tips → förklaring → metodkort → kunskapsgrund. */
-export function TipCard({ methodId, context }: { methodId: string; context: string }) {
+export function TipCard({ methodId, context, apply }: { methodId: string; context: string; apply?: { label: string; onClick: () => void } }) {
   const { prefs, setPrefs, me } = useStore();
   const [step, setStep] = useState(1);
   const [open, setOpen] = useState(false);
@@ -73,6 +73,7 @@ export function TipCard({ methodId, context }: { methodId: string; context: stri
         {me && <button className="btn btn-ghost btn-small" aria-label="Dölj tipset" onClick={() => setPrefs({ dismissedTips: [...prefs.dismissedTips, key] })}><Icon name="x" size={18} /></button>}
       </div>
       <p style={{ fontWeight: 600, fontSize: 16, marginTop: 6 }}>{m.tip}</p>
+      {apply && <button className="btn btn-small btn-primary" style={{ marginTop: 10 }} onClick={apply.onClick}>{apply.label}</button>}
       {step >= 2 && <p className="small" style={{ marginTop: 8 }}>{m.why}</p>}
       {step >= 3 && <p className="small" style={{ marginTop: 8 }}><Link to={`/metod/${m.id}`}>Öppna metodkortet med övning och mall</Link></p>}
       {step >= 4 && <ul className="small" style={{ marginTop: 8, paddingLeft: 18 }}>{m.evidence.map((e, i) => <li key={i}>{e.url ? <a href={e.url} target="_blank" rel="noreferrer">{e.text}</a> : e.text}</li>)}</ul>}

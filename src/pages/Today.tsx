@@ -37,7 +37,7 @@ export default function Today() {
   const first = [...waiting, ...mine].sort((a, b) => rank(a) - rank(b) || (a.group === 'svar' ? -1 : 1))[0];
   const rest = waiting.filter((a) => a !== first);
   const mineRest = mine.filter((a) => a !== first);
-  const href = (a: Action) => `/behov/${a.needId}?till=${a.anchor}`;
+  const href = (a: Action) => a.href ?? `/behov/${a.needId}?till=${a.anchor}`;
   const myNeeds = db.needs.filter((n) => { const a = accessTo(n, me.id); return a.kind === 'deltagare' || a.kind === 'forfattare'; });
   const news = db.events.filter((e) => e.notify.includes(me.id)).slice(-8).reverse();
   const unread = news.filter((e) => !e.read.includes(me.id)).length;
@@ -117,7 +117,7 @@ export default function Today() {
                 {news.length === 0 && <li className="muted">Inga notiser ännu.</li>}
                 {news.map((e) => (
                   <li key={e.id} style={{ fontWeight: e.read.includes(me.id) ? 400 : 600 }}>
-                    <Link to={`/behov/${e.needId}`} style={{ color: 'inherit', textDecoration: 'none' }}>{e.text}</Link>
+                    <Link to={e.href ?? `/behov/${e.needId}`} style={{ color: 'inherit', textDecoration: 'none' }}>{e.text}</Link>
                     <div className="xs muted">{formatDateTime(e.at)}</div>
                   </li>
                 ))}

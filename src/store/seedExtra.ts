@@ -88,8 +88,8 @@ export function extraNeeds(d: D, iso: D): Need[] {
       },
       formulations: [{ text: 'Kundservice får samma frågor vid inställda avgångar', at: iso(-20), by: 'lars' }],
       participants: [{ personId: 'lars', role: 'helhetsagare' }, { personId: 'erik', role: 'samordnare' }],
-      besked: { type: 'vagvisning', reason: 'Samma problem som arbetet med byten vid störning. Bäst att ni pratar med varandra först.', nextStep: 'Erik bokar ett samtal med Sara Lind och Jonas Ahl.', givenBy: 'erik', at: d(-15) },
-      commitments: [{ id: 'ks-1', what: 'Boka samtal med arbetet om byten vid störning', ownerId: 'erik', status: 'bekraftat', due: d(5) }],
+      besked: { type: 'vagvisning', reason: 'Samma problem som arbetet med byten vid störning. Bäst att ni pratar med varandra först.', nextStep: 'Erik bokar ett samtal med Sara Lind och Jonas Ahl.', givenBy: 'erik', at: d(-15), nextStepOwnerId: 'erik' },
+      commitments: [{ id: 'ks-1', what: 'Boka ett samtal mellan kundservice och arbetet om byten vid störning', ownerId: 'erik', status: 'bekraftat', due: d(5) }],
     }),
     base({
       id: 'behov-ombokning', title: 'Invånare kan inte boka om sin tid digitalt', status: 'inskickat', authorId: 'fatima',

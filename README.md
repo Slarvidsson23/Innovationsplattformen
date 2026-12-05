@@ -15,6 +15,20 @@ Det här är en **fungerande demonstrationsversion**. Den bygger på design- och
 | Lokal arbetsledare | Ta på sig föreslagna steg, registrera ett eget test med observation, bekräfta avslut eller be om mer stöd |
 | Alla | Idag-vy med det som väntar på ens svar, notiser, beslutsanteckningar, hur bilden av problemet ändrats, metodkort med tipstrappa och en profil med egna inställningar |
 
+### Etapp 3: lärande och inspiration
+
+- **Metodbanken:** en upptäcktskarta med faserna Förstå, Pröva, Besluta och lära och Införa. Den går att filtrera per roll. Varje metodkort visar i vilket arbetsmoment det används och länkar direkt dit i ens egna behov.
+- **Tips:** tipsen är kopplade till verkliga arbetsmoment. Ett tips kan omsättas direkt, till exempel i en testplan, en återblick eller ett åtagande.
+- **Ansvarskarta:** i varje behov syns vem som äger vad, vad som är föreslaget och vad som saknar ägare. Man kan föreslå en ägare direkt.
+- **Fall:**
+  - Fallen är kopplade till Hitta en kollega.
+  - **Använd testupplägget som mall** för över ett fall till ett eget behov. Teamet måste då skriva vad som skiljer sig hos dem och vad de behöver pröva på nytt.
+- **Hitta en kollega** (`#/kollegor`):
+  - Erfarenhet härleds ur det personer faktiskt har gjort.
+  - Var och en väljer själv om hen vill synas.
+  - Pågående arbete visas med namn bara för dem som redan har tillgång till behovet.
+  - Frågor och svar går via Idag.
+
 ### Etapp 2: uppdrag och beslut
 
 - **Testslingan:** förändring och förutsägelse med säkerhet i procent. Förutsägelsen låses när testet startar. Därefter mätpunkter i ett kördiagram med mittlinje, där sex punkter i rad på samma sida markeras. Testet avslutas med ett resultat, säkerhet efter och verksamhetens beslut: fortsätta, justera, avsluta eller gå mot införande.
@@ -55,7 +69,7 @@ Kräver [Node.js](https://nodejs.org) 20 eller senare.
 ```bash
 npm install
 npm run dev      # startar på http://localhost:5173
-npm test         # kör domäntesterna (36 tester)
+npm test         # kör domäntesterna (45 tester)
 npm run build    # bygger till mappen dist/
 ```
 

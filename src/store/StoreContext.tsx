@@ -25,12 +25,14 @@ interface Store {
   deleteDraft: (id: string) => void;
   shareDraft: (needId: string, personId: string) => void;
   submitNeed: (draft: Need) => Need | undefined;
-  giveBesked: (needId: string, type: BeskedType, reason: string, nextStep: string) => void;
+  giveBesked: (needId: string, type: BeskedType, reason: string, nextStep: string, iTakeNextStep?: boolean) => void;
   sendHandover: (needId: string, toId: string, question: string, wantedAnswer: string, due: string) => void;
   handoverAction: (needId: string, handoverId: string, action: HandoverAction) => void;
   ownerChoose: (needId: string, handoverId: string, choice: Omit<OwnerChoice, 'at'>) => void;
   proposeCommitment: (needId: string, c: { what: string; proposedOwnerId?: string; due?: string; prepares?: string }) => void;
-  commitmentAction: (needId: string, cid: string, action: 'bekrafta' | 'pagar' | 'klart' | 'avbrutet' | 'datum', value?: string) => void;
+  commitmentAction: (needId: string, cid: string, action: 'bekrafta' | 'pagar' | 'klart' | 'avbrutet' | 'datum' | 'foresla', value?: string) => void;
+  askColleague: (toId: string, about: string, text: string) => void;
+  answerColleague: (qid: string, answer: string) => void;
   addDecision: (needId: string, note: Omit<DecisionNote, 'id' | 'at' | 'by'>, newFormulation?: string) => void;
   registerOwnTest: (needId: string, observation: string) => void;
   closure: (needId: string, action: 'foresla' | 'bekrafta' | 'mer_stod' | 'bevilja' | 'avsla', text?: string, date?: string) => void;
@@ -46,10 +48,10 @@ interface Store {
 }
 
 export type TestAct =
-  | { type: 'skapa'; change: string; prediction: string; measure: string; confidenceBefore: number; plannedEnd: string; baseline?: TestPoint[] }
+  | { type: 'skapa'; change: string; prediction: string; measure: string; confidenceBefore: number; plannedEnd: string; baseline?: TestPoint[]; template?: { fromNeedId: string; differs: string; retest: string }; previousTestId?: string }
   | { type: 'starta'; testId: string }
   | { type: 'punkt'; testId: string; point: TestPoint; phase: 'baseline' | 'test' }
-  | { type: 'avsluta'; testId: string; result: string; predictionHeld: 'ja' | 'delvis' | 'nej'; confidenceAfter: number }
+  | { type: 'avsluta'; testId: string; result: string; predictionHeld?: 'ja' | 'delvis' | 'nej'; confidenceAfter: number; surprise?: string }
   | { type: 'besluta'; testId: string; decision: TestDecision; text: string };
 
 const Ctx = createContext<Store | null>(null);
@@ -153,7 +155,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         return updated;
       },
 
-      giveBesked: (needId, type, reason, nextStep) =>
+      giveBesked: (needId, type, reason, nextStep, iTakeNextStep) =>
         mutateNeed(needId, (n) => {
           const m = require();
           if (!m.isCoordinator) throw new DomainError('Bara mottagningen kan lämna besked.');
@@ -166,8 +168,10 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
           const assignment = type === 'coachning' && !n.assignment
             ? { goal: nextStep, localLeadId: ownerId(n) ?? n.authorId, capabilities: [], alreadyCan: '', endDate: new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10), timeFromBusiness: '', timeFromSupport: '', closure: 'pagar' as const, observations: [] }
             : n.assignment;
+          if (!nextStep.trim()) throw new DomainError('Ett besked behöver ett nästa steg.');
+          const own = iTakeNextStep ? [{ id: uid('c'), what: nextStep.trim(), ownerId: m.id, status: 'bekraftat' as const, due: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10), kind: 'moment' as const }] : [];
           return {
-            need: { ...n, status, participants, assignment, besked: { type, reason: reason.trim(), nextStep: nextStep.trim(), givenBy: m.id, at: new Date().toISOString() } },
+            need: { ...n, status, participants, assignment, commitments: [...n.commitments, ...own], besked: { type, reason: reason.trim(), nextStep: nextStep.trim(), givenBy: m.id, at: new Date().toISOString(), nextStepOwnerId: iTakeNextStep ? m.id : undefined } },
             event: { text: `Besked på ”${n.title}”: ${def.label}. ${def.needsCoordinator ? `${m.name} håller ihop stödet.` : ''}`, notify: [ownerId(n) ?? n.authorId] },
             ok: `Beskedet ${def.label.toLowerCase()} är lämnat.`,
           };
@@ -249,6 +253,11 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
             if (c.proposedOwnerId !== m.id && !(c.proposedOwnerId === undefined && !c.ownerId)) throw new DomainError('Bara den föreslagna personen kan bekräfta.');
             next = { ...c, ownerId: m.id, proposedOwnerId: undefined, status: 'bekraftat' };
             if (roleOf(n, m.id) === 'lokal' && n.assignment) milestone = { at: new Date().toISOString(), text: 'Verksamheten tar över nästa moment' };
+          } else if (action === 'foresla') {
+            if (!roleOf(n, m.id)) throw new DomainError('Du deltar inte i behovet.');
+            if (c.ownerId) throw new DomainError('Åtagandet har redan en ägare.');
+            if (!value) throw new DomainError('Välj vem du föreslår.');
+            next = { ...c, proposedOwnerId: value, status: 'foreslaget' };
           } else if (action === 'datum') {
             const r = roleOf(n, m.id);
             if (c.ownerId !== m.id && r !== 'helhetsagare') throw new DomainError('Bara ägaren eller helhetsägaren kan ändra datum.');
@@ -262,7 +271,10 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
           const notifyTo = [ownerId(n), coordinatorId(n)].filter((x): x is string => !!x && x !== m.id);
           return {
             need: { ...n, commitments: n.commitments.map((x) => (x.id === cid ? next : x)), milestones: milestone && !n.milestones.some((x) => x.text === milestone!.text) ? [...n.milestones, milestone] : n.milestones },
-            event: { text: `${m.name}: ”${c.what}” är nu ${action === 'bekrafta' ? 'bekräftat' : action === 'datum' ? `flyttat till ${value}` : action}.`, notify: notifyTo },
+            event: action === 'foresla'
+              ? { text: `${m.name} föreslår att du tar: ”${c.what}”.`, notify: [value!].filter((x) => x !== m.id) }
+              : { text: `${m.name}: ”${c.what}” är nu ${action === 'bekrafta' ? 'bekräftat' : action === 'datum' ? `flyttat till ${value}` : action}.`, notify: notifyTo },
+            ok: action === 'foresla' ? `Föreslaget till ${name(value)}. Det blir hens först när hen bekräftar.` : undefined,
           };
         }),
 
@@ -352,6 +364,28 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         } else delete cur[signalId];
         commit({ ...db, signalWatches: cur });
         toast(w ? 'Du bevakar signalen.' : 'Bevakningen är borttagen.');
+      },
+
+      askColleague: (toId, about, text) => {
+        const m = me;
+        if (!m) return;
+        if (text.trim().length < 10) { toast('Skriv din fråga med några ord, så att kollegan kan svara utan att ringa upp.', 'fel'); return; }
+        const q = { id: uid('kf'), fromId: m.id, toId, about, text: text.trim(), at: new Date().toISOString() };
+        const ev: AppEvent = { id: uid('h'), at: q.at, actorId: m.id, needId: '', href: `/kollegor?fraga=${q.id}`, text: `${m.name} har en fråga om ${about}.`, notify: [toId], read: [] };
+        commit({ ...db, colleagueQuestions: [...(db.colleagueQuestions ?? []), q], events: [...db.events, ev] });
+        toast(`Frågan är skickad till ${name(toId)}. Svaret kommer i Idag.`);
+      },
+
+      answerColleague: (qid, answer) => {
+        const m = me;
+        const q = (db.colleagueQuestions ?? []).find((x) => x.id === qid);
+        if (!m || !q) return;
+        if (q.toId !== m.id) { toast('Frågan är ställd till någon annan.', 'fel'); return; }
+        if (answer.trim().length < 5) { toast('Skriv ett svar.', 'fel'); return; }
+        const at = new Date().toISOString();
+        const ev: AppEvent = { id: uid('h'), at, actorId: m.id, needId: '', href: '/kollegor', text: `${m.name} har svarat på din fråga om ${q.about}.`, notify: [q.fromId], read: [] };
+        commit({ ...db, colleagueQuestions: (db.colleagueQuestions ?? []).map((x) => (x.id === qid ? { ...x, answer: answer.trim(), answeredAt: at } : x)), events: [...db.events, ev] });
+        toast('Ditt svar är skickat.');
       },
 
       markRead: () => {

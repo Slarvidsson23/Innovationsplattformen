@@ -50,6 +50,11 @@ export default function Profile() {
       </section>
       <section className="card stack"><h2 className="h2">Tips i arbetet</h2><p className="small muted">Tips visas där du arbetar, kopplade till det du gör just då.</p>{radio('tips', [['manga', 'Visa tips när de passar'], ['fa', 'Visa färre tips'], ['av', 'Inga tips']])}</section>
       <section className="card stack">
+        <h2 className="h2">Hitta en kollega</h2>
+        <p className="small muted">Andra kan se vad du har gjort i behoven, till exempel att du lett ett test, och skicka en fråga till dig. Pågående arbete visas med namn bara för dem som redan har tillgång till behovet.</p>
+        <label className={`checkbox ${prefs.findable ? 'checked' : ''}`}><input type="checkbox" checked={prefs.findable} onChange={(e) => setPrefs({ findable: e.target.checked })} /> <span>Synas i Hitta en kollega</span></label>
+      </section>
+      <section className="card stack">
         <h2 className="h2">Frivillig övning</h2>
         <p className="small muted">En fråga om dagen som tar en minut, vald efter din roll och det du arbetar med. Den är skild från tipsen och kan stängas av för sig.</p>
         <label className={`checkbox ${prefs.exercises ? 'checked' : ''}`}><input type="checkbox" checked={prefs.exercises} onChange={(e) => setPrefs({ exercises: e.target.checked })} /> <span>Visa dagens övning</span></label>

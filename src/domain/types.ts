@@ -61,6 +61,8 @@ export interface Besked {
   nextStep: string;
   givenBy: string;
   at: ISODate;
+  /** Den som utför nästa steg, om det inte är verksamheten själv. Övriga behöver bara läsa beskedet. */
+  nextStepOwnerId?: string;
 }
 
 export type CommitmentStatus = 'foreslaget' | 'bekraftat' | 'pagar' | 'klart' | 'avbrutet';
@@ -161,6 +163,12 @@ export interface Test {
   status: TestStatus;
   result?: string;
   predictionHeld?: 'ja' | 'delvis' | 'nej';
+  /** Vad som skilde sig från förutsägelsen. */
+  surprise?: string;
+  /** Om testet bygger på ett annat teams fall. */
+  template?: { fromNeedId: string; differs: string; retest: string };
+  /** Om testet är en justering av ett tidigare test. */
+  previousTestId?: string;
   confidenceAfter?: number;
   decision?: TestDecision;
   decisionText?: string;
@@ -235,6 +243,8 @@ export interface AppEvent {
   at: ISODate;
   actorId: string;
   needId: string;
+  /** Länk när händelsen inte gäller ett behov, till exempel en kollegafråga. */
+  href?: string;
   text: string;
   notify: string[];
   read: string[];
@@ -259,6 +269,8 @@ export interface Preferences {
   practice: Record<string, { box: number; due: ISODate; answered: number; correct: number }>;
   /** Frivillig träning, en fråga om dagen. Skild från tipsen i arbetet. */
   exercises: boolean;
+  /** Om personen syns i Hitta en kollega. Personen väljer själv. */
+  findable: boolean;
 }
 
 export type RoleLens = 'samordnare' | 'specialist' | 'chef' | 'ledare' | 'medarbetare';
@@ -272,4 +284,8 @@ export interface Database {
   preferences: Record<string, Preferences>;
   /** Bevakning av signaler: vem bevakar, vad som skulle få oss att agera och vilket beslut det kan påverka. */
   signalWatches?: Record<string, { ownerId: string; trigger: string; decision: string; at: ISODate }>;
+  /** Frågor mellan kollegor via Hitta en kollega. */
+  colleagueQuestions?: ColleagueQuestion[];
 }
+
+export interface ColleagueQuestion { id: string; fromId: string; toId: string; about: string; text: string; at: ISODate; answer?: string; answeredAt?: ISODate }

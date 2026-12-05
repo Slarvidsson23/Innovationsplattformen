@@ -1,10 +1,10 @@
 // Etapp 2 i behovet: testslingan, återblicken, vägvalet för införande och förmågorna.
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { CapabilityState, DecisionNote, Need, Test, TestDecision } from '../domain/types';
 import { useStore } from '../store/StoreContext';
 import { roleOf, ownerId } from '../domain/access';
-import { CAPABILITY_LABEL, IMPLEMENTATION_QUESTIONS, implementationBlockers, implementationSteps, median, shiftDetected, tests } from '../domain/stage2';
+import { CAPABILITY_LABEL, DECISION_FOLLOWUP, IMPLEMENTATION_QUESTIONS, implementationBlockers, implementationSteps, median, shiftDetected, tests } from '../domain/stage2';
 import { addDays, formatDate, todayISO } from '../domain/util';
 import { CommitmentChip, Icon, PersonLine, TipCard } from '../components/ui';
 
@@ -16,28 +16,50 @@ export function TestLoop({ need: n }: { need: Need }) {
   const { me } = useStore();
   const role = roleOf(n, me?.id ?? null);
   const canPlan = role === 'helhetsagare' || role === 'lokal' || role === 'samordnare';
-  const [planning, setPlanning] = useState(false);
+  const { db } = useStore();
+  const [params, setParams] = useSearchParams();
+  const mallId = params.get('mall');
+  const mall = mallId ? db.needs.find((x) => x.id === mallId) : undefined;
+  const [planning, setPlanning] = useState<false | { from?: Test; mall?: Need }>(mall ? { mall } : false);
   const list = tests(n);
   if (!list.length && !canPlan) return null;
   return (
     <section id="tester" className="card stack" aria-labelledby="tester-h">
       <div className="row between">
         <h2 id="tester-h" className="h2">Tester</h2>
-        {canPlan && <button className="btn btn-small" onClick={() => setPlanning(!planning)}>+ Planera ett test</button>}
+        {canPlan && <button className="btn btn-small" onClick={() => setPlanning(planning ? false : {})}>+ Planera ett test</button>}
       </div>
       {!list.length && !planning && <p className="small muted">Inget test ännu. Ett litet test med en förutsägelse visar mer än en stor plan, och det går att ångra sig. <Link to="/fall/behov-bibliotek">Se hur biblioteket testade</Link>.</p>}
-      {planning && <PlanTest need={n} onDone={() => setPlanning(false)} />}
-      {list.map((t, i) => <TestCard key={t.id} need={n} t={t} index={i + 1} />)}
-      <TipCard methodId="test" context={`${n.id}-tester`} />
+      {planning && <PlanTest need={n} from={planning.from} mall={planning.mall} onDone={() => { setPlanning(false); if (mallId) { params.delete('mall'); setParams(params, { replace: true }); } }} />}
+      {list.map((t, i) => <TestCard key={t.id} need={n} t={t} index={i + 1} onPlanNext={() => setPlanning({ from: t })} />)}
+      <TipCard methodId="test" context={`${n.id}-tester`} apply={canPlan && !planning ? { label: 'Planera ett test med förutsägelse', onClick: () => setPlanning({}) } : undefined} />
     </section>
   );
 }
 
-function PlanTest({ need: n, onDone }: { need: Need; onDone: () => void }) {
+function PlanTest({ need: n, onDone, from, mall }: { need: Need; onDone: () => void; from?: Test; mall?: Need }) {
   const { testAction } = useStore();
-  const [f, setF] = useState({ change: '', prediction: '', measure: '', confidenceBefore: 60, plannedEnd: addDays(todayISO(), 28), baseline: '' });
+  const src = from ?? (mall ? tests(mall).find((t) => t.status === 'beslutat') : undefined);
+  const [f, setF] = useState({
+    change: src ? (from ? `${src.change}, justerat` : src.change) : '', prediction: '', measure: src?.measure ?? '', confidenceBefore: 60, plannedEnd: addDays(todayISO(), 28),
+    baseline: from ? [...from.baseline, ...from.points].map((p) => p.value).join(', ') : '',
+  });
+  const [tpl, setTpl] = useState({ differs: '', retest: '' });
   return (
     <div className="card card-tight card-tint stack">
+      {from && <p className="small"><strong>Nästa test efter test med ”{from.change}”.</strong> Ni ville justera: {from.decisionText}</p>}
+      {mall && src && (
+        <div className="card card-tight stack" style={{ background: '#fff' }}>
+          <p className="eyebrow">Mall från fallet ”{mall.title}”, {mall.unit}</p>
+          <div className="grid small" style={{ gap: 10 }}>
+            <div><p className="xs muted">De undersökte</p><p>{mall.formulations.at(-1)?.text}</p></div>
+            <div><p className="xs muted">De mätte</p><p>{src.measure}</p></div>
+            <div><p className="xs muted">De lärde sig</p><p>{mall.assignment?.nextTimeAnswer}</p></div>
+          </div>
+          <div className="field"><label htmlFor="t-diff">Vad skiljer sig hos er?</label><textarea id="t-diff" rows={2} value={tpl.differs} onChange={(e) => setTpl({ ...tpl, differs: e.target.value })} placeholder="Andra besökare, andra system, annan tid på dygnet …" /></div>
+          <div className="field"><label htmlFor="t-retest">Vad behöver ni pröva på nytt?</label><textarea id="t-retest" rows={2} value={tpl.retest} onChange={(e) => setTpl({ ...tpl, retest: e.target.value })} placeholder="Det andra teamets resultat gäller inte automatiskt hos er." /></div>
+        </div>
+      )}
       <div className="field"><label htmlFor="t-change">Vilken förändring testar ni?</label><input id="t-change" type="text" value={f.change} onChange={(e) => setF({ ...f, change: e.target.value })} placeholder="Den minsta förändring som kan ge ett svar" /></div>
       <div className="field">
         <label htmlFor="t-pred">Vad tror ni kommer att hända?</label>
@@ -58,8 +80,8 @@ function PlanTest({ need: n, onDone }: { need: Need; onDone: () => void }) {
         <button className="btn btn-primary" onClick={() => {
           const vals = f.baseline.trim() ? f.baseline.trim().split(/\s*;\s*|\s*,\s+|\s+/).map((x) => Number(x.replace(',', '.'))).filter(Number.isFinite) : [];
           const baseline = vals.map((v, i) => ({ at: addDays(todayISO(), -7 * (vals.length - i)), value: v }));
-          testAction(n.id, { type: 'skapa', change: f.change, prediction: f.prediction, measure: f.measure, confidenceBefore: f.confidenceBefore, plannedEnd: f.plannedEnd, baseline });
-          if (f.change.trim().length >= 5 && f.prediction.trim().length >= 10 && f.measure.trim()) onDone();
+          testAction(n.id, { type: 'skapa', change: f.change, prediction: f.prediction, measure: f.measure, confidenceBefore: f.confidenceBefore, plannedEnd: f.plannedEnd, baseline, previousTestId: from?.id, template: mall ? { fromNeedId: mall.id, ...tpl } : undefined });
+          if (f.change.trim().length >= 5 && f.prediction.trim().length >= 10 && f.measure.trim() && (!mall || (tpl.differs.trim().length >= 5 && tpl.retest.trim().length >= 5))) onDone();
         }}>Spara testet</button>
         <button className="btn btn-ghost" onClick={onDone}>Avbryt</button>
       </div>
@@ -71,15 +93,15 @@ const STEPS: { id: Test['status'] | 'mat'; label: string }[] = [
   { id: 'planerat', label: 'Förutsägelse' }, { id: 'pagar', label: 'Genomförande och mätning' }, { id: 'klart', label: 'Resultat' }, { id: 'beslutat', label: 'Beslut' },
 ];
 
-function TestCard({ need: n, t, index }: { need: Need; t: Test; index: number }) {
-  const { me, person, testAction } = useStore();
+function TestCard({ need: n, t, index, onPlanNext }: { need: Need; t: Test; index: number; onPlanNext: () => void }) {
+  const { me, person, testAction, db } = useStore();
   const role = roleOf(n, me?.id ?? null);
   const canWork = role === 'helhetsagare' || role === 'lokal' || role === 'samordnare';
   const canDecide = role === 'helhetsagare' || role === 'lokal';
   const [val, setVal] = useState('');
   const [date, setDate] = useState(todayISO());
-  const [res, setRes] = useState({ result: '', held: 'delvis' as 'ja' | 'delvis' | 'nej', conf: t.confidenceBefore });
-  const [dec, setDec] = useState<{ d: TestDecision; text: string }>({ d: 'fortsatt', text: '' });
+  const [res, setRes] = useState<{ result: string; held?: 'ja' | 'delvis' | 'nej'; conf: number; surprise: string }>({ result: '', conf: t.confidenceBefore, surprise: '' });
+  const [dec, setDec] = useState<{ d?: TestDecision; text: string }>({ text: '' });
   const cur = STEPS.findIndex((s) => s.id === t.status);
   const shift = shiftDetected(t);
   return (
@@ -108,13 +130,16 @@ function TestCard({ need: n, t, index }: { need: Need; t: Test; index: number })
           <details>
             <summary className="small" style={{ cursor: 'pointer', color: 'var(--action)', fontWeight: 600 }}>Dokumentera vad ni såg och avsluta testet</summary>
             <div className="stack" style={{ marginTop: 10 }}>
-              <div className="field"><label htmlFor={`r-${t.id}`}>Vad såg ni?</label><textarea id={`r-${t.id}`} rows={2} value={res.result} onChange={(e) => setRes({ ...res, result: e.target.value })} /></div>
+              <p className="small" style={{ background: 'var(--progress-tint)', padding: '8px 12px', borderRadius: 10 }}><strong>Ni trodde:</strong> {t.prediction}</p>
+              <div className="field"><label htmlFor={`r-${t.id}`}>Vad såg ni?</label><textarea id={`r-${t.id}`} rows={2} value={res.result} onChange={(e) => setRes({ ...res, result: e.target.value })} placeholder="Med ett tal om det går, så att det går att jämföra med förutsägelsen" /></div>
               <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
                 <legend style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>Höll förutsägelsen?</legend>
                 <div className="row">{(Object.keys(HELD) as (keyof typeof HELD)[]).map((k) => <label key={k} className={`checkbox ${res.held === k ? 'checked' : ''}`} style={{ flex: '1 1 160px' }}><input type="radio" name={`held-${t.id}`} checked={res.held === k} onChange={() => setRes({ ...res, held: k })} /> <span>{HELD[k]}</span></label>)}</div>
+                <span className="hint">Jämför med det ni skrev innan. Inget är förvalt.</span>
               </fieldset>
+              {res.held && res.held !== 'ja' && <div className="field"><label htmlFor={`s-${t.id}`}>Vad skilde sig från det ni trodde?</label><textarea id={`s-${t.id}`} rows={2} value={res.surprise} onChange={(e) => setRes({ ...res, surprise: e.target.value })} /></div>}
               <div className="field"><label htmlFor={`c-${t.id}`}>Hur säkra är ni nu på att förändringen ger det ni vill? {res.conf} %</label><input id={`c-${t.id}`} type="range" min={0} max={100} step={5} value={res.conf} onChange={(e) => setRes({ ...res, conf: Number(e.target.value) })} /></div>
-              <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => testAction(n.id, { type: 'avsluta', testId: t.id, result: res.result, predictionHeld: res.held, confidenceAfter: res.conf })}>Spara resultatet</button>
+              <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} disabled={!res.held} onClick={() => testAction(n.id, { type: 'avsluta', testId: t.id, result: res.result, predictionHeld: res.held, confidenceAfter: res.conf, surprise: res.surprise })}>Spara resultatet</button>
             </div>
           </details>
         </div>
@@ -123,19 +148,23 @@ function TestCard({ need: n, t, index }: { need: Need; t: Test; index: number })
         <div className="card card-tight stack" style={{ background: 'var(--sunk)' }}>
           <p className="xs muted">Resultat · förutsägelsen höll: {HELD[t.predictionHeld ?? 'delvis'].toLowerCase()}</p>
           <p>{t.result}</p>
+          {t.surprise && <p className="small"><strong>Det som skilde sig:</strong> {t.surprise}</p>}
         </div>
       )}
       {t.status === 'klart' && (canDecide ? (
         <div className="card card-tight card-accent stack">
           <strong>Ert beslut om testet</strong>
+          <p className="small muted">Ni trodde: {t.prediction} Ni såg: {t.result}</p>
           <div className="grid" style={{ gap: 8 }}>{(Object.keys(DECISION_LABEL) as TestDecision[]).map((k) => <label key={k} className={`checkbox ${dec.d === k ? 'checked' : ''}`}><input type="radio" name={`dec-${t.id}`} checked={dec.d === k} onChange={() => setDec({ ...dec, d: k })} /> <span>{DECISION_LABEL[k]}</span></label>)}</div>
-          <div className="field"><label htmlFor={`dt-${t.id}`}>Varför?</label><textarea id={`dt-${t.id}`} rows={2} value={dec.text} onChange={(e) => setDec({ ...dec, text: e.target.value })} /></div>
+          {dec.d && <div className="field"><label htmlFor={`dt-${t.id}`}>{DECISION_FOLLOWUP[dec.d]}</label><textarea id={`dt-${t.id}`} rows={2} value={dec.text} onChange={(e) => setDec({ ...dec, text: e.target.value })} /></div>}
           {dec.d === 'infor' && <p className="xs muted">Ett test kan ge ett bra svar utan att räcka för ett brett införande. Vägvalet för införande startar med fem frågor, var och en med ägare och datum.</p>}
-          <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => testAction(n.id, { type: 'besluta', testId: t.id, decision: dec.d, text: dec.text })}>Spara beslutet</button>
+          <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} disabled={!dec.d} onClick={() => dec.d && testAction(n.id, { type: 'besluta', testId: t.id, decision: dec.d, text: dec.text })}>Spara beslutet</button>
           <p className="xs muted">Ett välgrundat beslut att avsluta räknas också som ett resultat.</p>
         </div>
       ) : <p className="small muted">Resultatet väntar på verksamhetens beslut.</p>)}
       {t.status === 'beslutat' && <p className="small"><strong>Beslut:</strong> {DECISION_LABEL[t.decision!]}{t.decisionText ? `. ${t.decisionText}` : ''} <span className="xs muted">{person(t.decidedBy)?.name}, {formatDate(t.decidedAt)}</span></p>}
+      {t.status === 'beslutat' && t.decision === 'justera' && canWork && !tests(n).some((x) => x.previousTestId === t.id) && <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={onPlanNext}>Planera nästa test med justeringen</button>}
+      {t.template && <p className="xs muted">Bygger på fallet ”{db.needs.find((x) => x.id === t.template!.fromNeedId)?.title}”. Det som skiljer sig: {t.template.differs.replace(/\.$/, '')}. Prövas på nytt: {t.template.retest.replace(/\.$/, '')}.</p>}
     </article>
   );
 }

@@ -16,9 +16,10 @@ export const DEFAULT_PREFS: Preferences = {
   inferenceOff: [],
   practice: {},
   exercises: true,
+  findable: true,
 };
 
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 
 export function seed(now: Date = new Date()): Database {
   const t = todayISO(now);

@@ -7,6 +7,10 @@ import { tests } from '../domain/stage2';
 import { formatDate } from '../domain/util';
 import { RunChart, DECISION_LABEL } from './Stage2';
 import { Icon } from '../components/ui';
+import { LearnTabs } from './Colleagues';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { roleOf } from '../domain/access';
 
 export function isCase(n: Need) {
   return n.status === 'avslutad' && !!n.assignment?.nextTimeAnswer;
@@ -20,6 +24,7 @@ export default function Cases() {
   if (id && c) return <CaseView n={c} />;
   return (
     <div className="page stack-lg">
+      <LearnTabs current="fall" />
       <div>
         <h1 className="h1">Se hur andra gjort</h1>
         <p className="lead" style={{ marginTop: 6 }}>Fall från verksamheter i regionen. Varje fall visar vad som hände, vad verksamheten lärde sig och vad nästa team kan pröva.</p>
@@ -97,6 +102,7 @@ function CaseView({ n }: { n: Need }) {
 
       <section className="card card-tint stack" aria-labelledby="prova">
         <h2 id="prova" className="h2" style={{ fontSize: 18 }}>Det här kan nästa team pröva</h2>
+        {done.length > 0 && <UseAsTemplate n={n} />}
         <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
           {done.map((t) => <li key={t.id}>Samma test i er verksamhet: {t.change.charAt(0).toLowerCase() + t.change.slice(1)}. Mät {t.measure.toLowerCase()} i minst sex veckor före.</li>)}
           {retro?.canChange && <li>Bestäm i förväg vad som skulle ändra ert beslut. De bestämde: {retro.canChange.charAt(0).toLowerCase() + retro.canChange.slice(1)}</li>}
@@ -110,10 +116,30 @@ function CaseView({ n }: { n: Need }) {
           <>
             <p className="small">De här personerna ledde arbetet och kan berätta mer:</p>
             {[lead, owner].filter((x, i, arr) => x && arr.indexOf(x) === i).map((pid) => <p key={pid} className="small"><strong>{person(pid)?.name}</strong>, {person(pid)?.title}</p>)}
-            <p className="xs muted">I en riktig version kan du skicka en fråga direkt härifrån. Personerna väljer själva om de vill synas här.</p>
+            <Link to={`/kollegor?q=${encodeURIComponent(n.title.split(' ')[0])}`} className="btn btn-small" style={{ alignSelf: 'flex-start' }}>Fråga dem via Hitta en kollega</Link>
+            <p className="xs muted">Personerna väljer själva om de vill synas.</p>
           </>
         ) : <p className="small">Logga in för att se vem som ledde arbetet och kan berätta mer.</p>}
       </section>
+    </div>
+  );
+}
+
+/** Använd testupplägget som mall i ett eget behov. */
+function UseAsTemplate({ n }: { n: Need }) {
+  const { db, me } = useStore();
+  const nav = useNavigate();
+  const mine = me ? db.needs.filter((x) => x.id !== n.id && x.status === 'pagar' && ['helhetsagare', 'lokal', 'samordnare'].includes(roleOf(x, me.id) ?? '')) : [];
+  const [target, setTarget] = useState(mine[0]?.id ?? '');
+  if (!me) return <p className="small"><strong>Använd testupplägget som mall:</strong> logga in för att föra över det till ett eget behov.</p>;
+  if (!mine.length) return <p className="small"><strong>Använd testupplägget som mall:</strong> du behöver ett pågående behov först. <Link to="/guide?ny=1">Beskriv ett behov</Link>.</p>;
+  return (
+    <div className="row" style={{ alignItems: 'flex-end' }}>
+      <div className="field" style={{ flex: '1 1 260px' }}>
+        <label htmlFor="mall-till">Använd testupplägget som mall i</label>
+        <select id="mall-till" className="input" value={target} onChange={(e) => setTarget(e.target.value)}>{mine.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</select>
+      </div>
+      <button className="btn btn-primary" onClick={() => nav(`/behov/${target}?till=tester&mall=${n.id}`)}>Använd som mall</button>
     </div>
   );
 }

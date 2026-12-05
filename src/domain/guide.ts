@@ -35,25 +35,41 @@ export function adviseNextStep(answers: Record<string, Answer>): { title: string
   const firstUnknown = QUESTIONS.find((q) => answers[q.id]?.unknown);
   const subject = who ? `${who.charAt(0).toLowerCase()}${who.slice(1)}` : 'de som berörs';
 
-  // Vad vill personen ta reda på? Det avgör om rådet blir observation, intervju eller mätning.
-  const asked = ['hjalp', 'idag', 'battre'].map((k) => answers[k]?.text ?? '').join(' ').toLowerCase();
-  const intent: 'observera' | 'intervju' | 'mata' | undefined =
-    /(^|\s)var(\s|$)|var någonstans|hittar|tar fel|vägen|tvekar|vilse|ingång|skylt|letar/.test(asked) ? 'observera'
-    : /varför|förstå|anledning|orsak|vad de tycker/.test(asked) ? 'intervju'
-    : /hur ofta|hur många|antal|andel|mäta|räkna/.test(asked) ? 'mata' : undefined;
+  // Vad vill personen ta reda på inför nästa beslut? Den frågan väger tyngst när rådet väljs:
+  // observation när frågan gäller var eller när något går fel, samtal när den gäller varför, räkning när den gäller hur ofta.
+  const intentOf = (text: string): 'observera' | 'intervju' | 'mata' | undefined => {
+    const t = text.toLowerCase();
+    if (/hur många|hur ofta|hur vanligt|omfattning|antal|andel|mäta|räkna/.test(t)) return 'mata';
+    if (/(^|\s)var(\s|$)|var någonstans|när de|först|osäker|tvekar|hittar|tar fel|vägen|vilse|ingång|skylt|letar/.test(t)) return 'observera';
+    if (/varför|förstå|anledning|orsak|vad de tycker|hur de tänker/.test(t)) return 'intervju';
+    return undefined;
+  };
+  const fromDecision = intentOf(answers.hjalp?.text ?? '');
+  const fromStory = intentOf([answers.idag?.text, answers.battre?.text].join(' '));
+  const intent = fromDecision ?? (firstUnknown && firstUnknown.id !== 'vem' && firstUnknown.id !== 'provat' ? fromStory : undefined);
+  const basis = fromDecision ? ' Rådet utgår från frågan ni vill besvara inför nästa beslut.' : '';
 
-  if (intent === 'observera' && (firstUnknown?.id === 'sett' || firstUnknown?.id === 'battre' || firstUnknown?.id === 'hjalp' || firstUnknown?.id === 'idag')) {
+  if (intent === 'observera') {
     return {
       title: 'Föreslagen första observation',
-      text: `Följ några ${subject} på plats, från det att de kommer, och se var de tvekar eller tar fel väg. Skriv ner platsen, vad de letade efter och vad de gjorde i stället.`,
-      why: 'När frågan är var något går fel ger en observation på plats mer än en räkning. Ni ser det som ingen tänker på att berätta.',
+      text: `Följ några ${subject} på deras väg och markera var de först blir osäkra eller tvekar. Skriv ner platsen, vad de letade efter och vad de gjorde sedan.`,
+      why: `När frågan är var eller när något går fel ger en observation på plats mer än en räkning. Ni ser det som ingen tänker på att berätta.${basis}`,
     };
   }
-  if (intent === 'intervju' && (firstUnknown?.id === 'sett' || firstUnknown?.id === 'battre')) {
+  if (intent === 'intervju') {
     return {
       title: 'Föreslaget första samtal',
       text: `Prata med tre av ${subject} om den senaste gången det hände. Fråga vad de försökte göra, vad som var svårt och vad de gjorde i stället.`,
-      why: 'När frågan är varför något händer ger den senaste konkreta händelsen säkrare svar än frågor om vad man tycker i allmänhet.',
+      why: `När frågan är varför något händer ger den senaste konkreta händelsen säkrare svar än frågor om vad man tycker i allmänhet.${basis}`,
+    };
+  }
+  if (intent === 'mata') {
+    return {
+      title: 'Föreslagen första räkning',
+      text: today
+        ? `Räkna under två veckor varje gång ”${today.charAt(0).toLowerCase()}${today.slice(1)}”, och notera var och när.`
+        : `Räkna under två veckor varje gång problemet uppstår för ${subject}, och notera var och när.`,
+      why: `När frågan är hur ofta eller hur många ger en enkel räkning ett svar ni kan jämföra med senare.${basis}`,
     };
   }
 
