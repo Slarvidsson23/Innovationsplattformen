@@ -9,6 +9,7 @@ import { needsBeskedAction } from '../domain/stage2';
 import { Capabilities, Certificate, Implementation, RetroForm, RetroView, TestLoop } from './Stage2';
 import { ResponsibilityMap } from './ResponsibilityMap';
 import { RiskPanel, TeamProgress } from './Stage4';
+import { AssessmentPanel, Exploration, PromiseBar } from './Promise';
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { BeskedType, Handover, Need } from '../domain/types';
@@ -19,7 +20,7 @@ import { blockersForClosure } from '../domain/closure';
 import { situation } from '../domain/situation';
 import { QUESTIONS } from '../domain/guide';
 import { addDays, formatDate, formatDateTime, todayISO } from '../domain/util';
-import { CommitmentChip, Empty, HandoverChip, Icon, PersonLine, TipCard } from '../components/ui';
+import { CommitmentChip, Empty, HandoverChip, Icon, PersonLine, TipCard, TipSlotProvider } from '../components/ui';
 
 export default function NeedPage() {
   const { id = '' } = useParams();
@@ -46,7 +47,7 @@ export default function NeedPage() {
       </div>
     );
   }
-  return <FullView key={`${n.id}-${me?.id ?? ""}`} need={n} />;
+  return <TipSlotProvider><FullView key={`${n.id}-${me?.id ?? ""}`} need={n} /></TipSlotProvider>;
 }
 
 /* ---------------- Mottagarens avgränsade vy ---------------- */
@@ -181,6 +182,7 @@ function FullView({ need: n }: { need: Need }) {
         <div className="row"><span className="chip">{n.unit || 'Okänd verksamhet'}</span><span className="chip chip-action">{situation(n)}</span>{n.assignment && n.assignment.closure !== 'avslutat' && <span className="xs muted">Coachning till {formatDate(n.assignment.endDate)}</span>}</div>
         <h1 className="h1" style={{ marginTop: 10 }}>{n.title}</h1>
         {n.formulations.at(-1) && <p className="lead" style={{ marginTop: 6 }}>{n.formulations.at(-1)!.text}</p>}
+        <PromiseBar need={n} />
         <p className="xs muted" style={{ marginTop: 8 }}>Du ser behovet som {({ helhetsagare: 'helhetsägare', lokal: 'lokal arbetsledare', samordnare: 'stödsamordnare', bidrag: 'bidragsgivare' } as const)[role ?? 'bidrag'] ?? 'författare'}</p>
       </div>
 
@@ -190,6 +192,7 @@ function FullView({ need: n }: { need: Need }) {
         ))}
       </div>
 
+      {n.status === 'inskickat' && me?.isCoordinator && <AssessmentPanel need={n} />}
       {n.status === 'inskickat' && (me?.isCoordinator ? <BeskedForm need={n} /> : <div className="card card-wait"><p><strong>Skickat till mottagningen.</strong> Du får ett besked med en namngiven mottagare.</p></div>)}
 
       {lens !== 'larande' && n.status !== 'inskickat' && (
@@ -244,6 +247,7 @@ function FullView({ need: n }: { need: Need }) {
 
       {lens !== 'larande' && n.status !== 'inskickat' && <Commitments need={n} />}
       {lens === 'risk' && <RiskPanel need={n} />}
+      {(lens === 'nasta' || lens === 'helheten') && n.status === 'pagar' && !(n.tests ?? []).some((t) => t.status === 'beslutat') && <Exploration need={n} />}
       {(lens === 'nasta' || lens === 'helheten') && (n.status === 'pagar' || (n.tests ?? []).length > 0) && <TestLoop need={n} />}
       {(lens === 'nasta' || lens === 'helheten') && <Implementation need={n} />}
       {(lens === 'helheten' || lens === 'risk') && <Handovers need={n} iAmCoord={iAmCoord} detailed={detailed} />}
@@ -293,31 +297,55 @@ function Similar({ need: n }: { need: Need }) {
   );
 }
 
+/** Besked där stödet äger nästa steg. Övriga besked lämnar nästa steg till verksamheten. */
+const SUPPORT_OWNS: BeskedType[] = ['utforskning', 'overlamning', 'strategiskt'];
+
 function BeskedForm({ need: n }: { need: Need }) {
-  const { giveBesked } = useStore();
+  const { giveBesked, me, person } = useStore();
   const [type, setType] = useState<BeskedType>('utforskning');
   const [reason, setReason] = useState('');
   const [next, setNext] = useState('');
-  const [iTake, setITake] = useState(false);
+  const [iTake, setITake] = useState(SUPPORT_OWNS.includes('utforskning'));
+  const owner = ownerId(n) ?? n.authorId;
+  const [pause, setPause] = useState({ ownerId: owner, condition: '', until: addDays(todayISO(), 90) });
   const def = beskedDef(type);
+  const pick = (t: BeskedType) => { setType(t); setITake(SUPPORT_OWNS.includes(t)); };
+  const doer = type === 'paus' ? pause.ownerId : iTake ? me?.id : owner;
   return (
     <section className="card card-accent stack" aria-labelledby="besked">
       <h2 id="besked" className="h2">Lämna besked</h2>
       <p className="small muted">Inskickat {formatDateTime(n.submittedAt)}. Beskedet avgör vem som äger nästa steg.</p>
       <div className="field"><label htmlFor="typ">Besked</label>
-        <select id="typ" className="input" value={type} onChange={(e) => setType(e.target.value as BeskedType)}>{BESKED.map((b) => <option key={b.type} value={b.type}>{b.label}</option>)}</select>
+        <select id="typ" className="input" value={type} onChange={(e) => pick(e.target.value as BeskedType)}>{BESKED.map((b) => <option key={b.type} value={b.type}>{b.label}</option>)}</select>
         <span className="hint">{def.when}. Verksamheten får: {def.gets}. Nästa steg ägs av: {def.owner}.{def.needsCoordinator ? ' Du blir stödsamordnare.' : ' Ingen stödsamordnare utses.'}</span></div>
       <div className="field"><label htmlFor="skal">Skäl</label><textarea id="skal" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></div>
       <div className="field"><label htmlFor="nasta">Nästa steg</label><input id="nasta" type="text" value={next} onChange={(e) => setNext(e.target.value)} placeholder="Till exempel: Jag ringer dig senast fredag" /></div>
-      <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>Vem tar nästa steg?</legend>
-        <div className="row">
-          <label className={`checkbox ${!iTake ? 'checked' : ''}`} style={{ flex: '1 1 220px' }}><input type="radio" name="vem-nasta" checked={!iTake} onChange={() => setITake(false)} /> <span>Verksamheten själv</span></label>
-          <label className={`checkbox ${iTake ? 'checked' : ''}`} style={{ flex: '1 1 220px' }}><input type="radio" name="vem-nasta" checked={iTake} onChange={() => setITake(true)} /> <span>Jag tar det, verksamheten behöver bara läsa</span></label>
+      {type === 'paus' ? (
+        <div className="card card-tight stack">
+          <strong className="small">Pausen behöver en ägare och ett villkor eller datum</strong>
+          <div className="row">
+            <div className="field" style={{ flex: '1 1 200px' }}><label htmlFor="paus-agare">Vem tar upp frågan igen?</label><select id="paus-agare" className="input" value={pause.ownerId} onChange={(e) => setPause({ ...pause, ownerId: e.target.value })}>{[owner, me?.id].filter((x, i, a): x is string => !!x && a.indexOf(x) === i).map((id) => <option key={id} value={id}>{person(id)?.name}</option>)}</select></div>
+            <div className="field" style={{ flex: '1 1 160px' }}><label htmlFor="paus-datum">Senast</label><input id="paus-datum" type="date" value={pause.until} onChange={(e) => setPause({ ...pause, until: e.target.value })} /></div>
+          </div>
+          <div className="field"><label htmlFor="paus-villkor">Villkor för att återuppta</label><input id="paus-villkor" type="text" value={pause.condition} onChange={(e) => setPause({ ...pause, condition: e.target.value })} placeholder="Till exempel: när det nya intranätet är infört" /></div>
         </div>
-        <span className="hint">Verksamheten ser då ”Läs beskedet” och vem som äger nästa steg, inte steget som sin egen uppgift.</span>
-      </fieldset>
-      <button className="btn btn-primary" onClick={() => giveBesked(n.id, type, reason, next, iTake)}>Lämna beskedet</button>
+      ) : (
+        <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>Vem tar nästa steg?</legend>
+          <div className="row">
+            <label className={`checkbox ${!iTake ? 'checked' : ''}`} style={{ flex: '1 1 220px' }}><input type="radio" name="vem-nasta" checked={!iTake} onChange={() => setITake(false)} /> <span>Verksamheten själv ({person(owner)?.name})</span></label>
+            <label className={`checkbox ${iTake ? 'checked' : ''}`} style={{ flex: '1 1 220px' }}><input type="radio" name="vem-nasta" checked={iTake} onChange={() => setITake(true)} /> <span>Jag tar det, verksamheten behöver bara läsa</span></label>
+          </div>
+          <span className="hint">Förvalt efter stödformen: {SUPPORT_OWNS.includes(type) ? 'vid den här formen äger stödet nästa steg.' : 'vid den här formen äger verksamheten nästa steg.'}</span>
+        </fieldset>
+      )}
+      <div className="card card-tight preview" aria-label="Så här ser beskedet ut för mottagaren">
+        <p className="xs muted">Så här ser {person(owner)?.name} beskedet</p>
+        <p className="eyebrow">{doer && doer !== owner ? 'Läs beskedet' : 'Ditt nästa steg efter beskedet'}</p>
+        <p style={{ fontWeight: 600 }}>{doer && doer !== owner ? `Läs beskedet. ${person(doer)?.name.split(' ')[0]} äger nästa steg.` : next || 'Skriv nästa steg ovan'}</p>
+        <p className="small">{def.label}: {reason || 'skälet visas här'}.{type === 'paus' ? ` Tas upp igen senast ${formatDate(pause.until)}${pause.condition ? `, eller ${pause.condition.toLowerCase()}` : ''}.` : ''}</p>
+      </div>
+      <button className="btn btn-primary" onClick={() => giveBesked(n.id, type, reason, next, type === 'paus' ? pause.ownerId === me?.id : iTake, type === 'paus' ? pause : undefined)}>Lämna beskedet</button>
     </section>
   );
 }
@@ -421,7 +449,7 @@ function Commitments({ need: n }: { need: Need }) {
         {items.length === 0 ? <Empty>Inga åtaganden ännu.</Empty> : view === 'lista' ? (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Åtagande</th><th>Ägare</th><th>Status</th><th>Senast</th><th><span className="sr-only">Handling</span></th></tr></thead>
+              <thead><tr><th>Åtagande</th><th>Ägare</th><th>Status</th><th>Åtagandet klart senast</th><th><span className="sr-only">Handling</span></th></tr></thead>
               <tbody>
                 {items.map((c) => {
                   const mineOwned = c.ownerId === me?.id;
@@ -586,6 +614,7 @@ function AssignmentPanel({ need: n }: { need: Need }) {
   const isLocal = role === 'lokal' || role === 'helhetsagare';
   const [obs, setObs] = useState('');
   const [nextTime, setNextTime] = useState(a.nextTimeAnswer ?? '');
+  const [ans, setAns] = useState({ selfLead: '', nextStepBy: a.localLeadId, returnWhen: '' });
   const [more, setMore] = useState('');
   const [askMore, setAskMore] = useState(false);
   const [reply, setReply] = useState('');
@@ -631,9 +660,14 @@ function AssignmentPanel({ need: n }: { need: Need }) {
             <div><p className="eyebrow">Det här finns kvar</p><ul style={{ paddingLeft: 18, margin: '6px 0 0' }}>{leftOpen.length ? leftOpen.map((x) => <li key={x}>{x}</li>) : <li>Inga öppna åtaganden</li>}</ul></div>
             <div><p className="eyebrow">Det ni har visat</p><ul style={{ paddingLeft: 18, margin: '6px 0 0' }}>{n.milestones.length ? n.milestones.map((m, i) => <li key={i}>{m.text}{m.observation ? `: ${m.observation}` : ''}</li>) : <li>Inget registrerat ännu</li>}</ul></div>
           </div>
+          <div className="grid">
+            <div className="field"><label htmlFor="sj-leder">Vad leder ni själva nu?</label><textarea id="sj-leder" rows={2} value={ans.selfLead} onChange={(e) => setAns({ ...ans, selfLead: e.target.value })} placeholder="Till exempel: vi planerar och tolkar nästa test själva" /></div>
+            <div className="field"><label htmlFor="sj-vem">Vem tar nästa steg?</label><select id="sj-vem" className="input" value={ans.nextStepBy} onChange={(e) => setAns({ ...ans, nextStepBy: e.target.value })}><option value="">Välj</option>{n.participants.filter((p) => p.role !== 'samordnare').map((p) => <option key={p.personId} value={p.personId}>{person(p.personId)?.name}</option>)}</select></div>
+            <div className="field"><label htmlFor="sj-nar">När behöver ni återkomma?</label><textarea id="sj-nar" rows={2} value={ans.returnWhen} onChange={(e) => setAns({ ...ans, returnWhen: e.target.value })} placeholder="Till exempel: när vi vill införa på fler enheter" /></div>
+          </div>
           <div className="field"><label htmlFor="nasta-gang">Hur tar ni er an nästa liknande fråga?</label><textarea id="nasta-gang" rows={2} value={nextTime} onChange={(e) => setNextTime(e.target.value)} placeholder="Vi skulle börja med att …" /></div>
           <div className="row">
-            <button className="btn btn-primary" onClick={() => closure(n.id, 'bekrafta', nextTime)}>Bekräfta att vi tar över</button>
+            <button className="btn btn-primary" onClick={() => closure(n.id, 'bekrafta', nextTime, undefined, ans)}>Bekräfta att vi tar över</button>
             <button className="btn" onClick={() => setAskMore(!askMore)}>Vi behöver stöd lite till</button>
           </div>
           {askMore && (

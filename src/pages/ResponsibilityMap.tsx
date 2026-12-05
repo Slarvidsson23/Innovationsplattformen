@@ -40,9 +40,15 @@ export function ResponsibilityMap({ need: n }: { need: Need }) {
   const owned = open.filter((c) => c.ownerId).length;
   const proposed = open.filter((c) => !c.ownerId && c.proposedOwnerId).length;
   const canPropose = !!roleOf(n, me?.id ?? null);
+  const history = [
+    ...n.commitments.filter((c) => c.status === 'klart').map((c) => `Klart: ${c.what} (${person(c.ownerId)?.name})`),
+    ...n.commitments.filter((c) => c.status === 'avbrutet').map((c) => `Avbrutet: ${c.what}`),
+    ...n.handovers.filter((h) => h.ownerChoice).map((h) => `Vägval gjort efter beskedet om ”${h.question}”`),
+    ...n.handovers.filter((h) => h.status === 'klar').map((h) => `Besvarat: ${h.question} (${person(h.toId)?.name})`),
+  ];
   return (
     <details id="ansvar" className="fold" open>
-      <summary>Ansvarskarta <span className="row xs muted" style={{ fontWeight: 400 }}>{orphans.length ? `${orphans.length} utan ägare` : 'allt har en ägare'} <span className="chev" aria-hidden="true">›</span></span></summary>
+      <summary>Ansvarskarta <span className="row xs muted" style={{ fontWeight: 400 }}>{orphans.length ? `${orphans.length} utan ägare` : proposed ? `${proposed} föreslagna, inte bekräftade` : 'alla har en bekräftad ägare'} <span className="chev" aria-hidden="true">›</span></span></summary>
       <div className="fold-body stack">
         <div className="row between">
           <p className="small">Bekräftad ägare: <b>{owned}</b> · Föreslagna: <b>{proposed}</b> · Utan ägare: <b>{orphans.length}</b></p>
@@ -97,7 +103,13 @@ export function ResponsibilityMap({ need: n }: { need: Need }) {
             )}
           </div>
         )}
-        <p className="xs muted">Ett föreslaget åtagande blir personens först när hen bekräftat. Kartan visar bara det som någon annan väntar på.</p>
+        {history.length > 0 && (
+          <details>
+            <summary className="small" style={{ cursor: 'pointer', fontWeight: 600 }}>Historik: {history.length} avslutade eller ersatta</summary>
+            <ul className="small muted" style={{ marginTop: 6, paddingLeft: 18 }}>{history.map((h, i) => <li key={i}>{h}</li>)}</ul>
+          </details>
+        )}
+        <p className="xs muted">Ett föreslaget åtagande blir personens först när hen bekräftat. Kartan visar bara det som någon annan väntar på. Det som är klart eller ersatt ligger under historik.</p>
       </div>
     </details>
   );

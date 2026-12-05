@@ -15,6 +15,7 @@ import Overview from './pages/Overview';
 import Learning from './pages/Learning';
 import Cases from './pages/Cases';
 import Colleagues from './pages/Colleagues';
+import OpenData from './pages/OpenData';
 
 function Header() {
   const { db, me, login } = useStore();
@@ -94,6 +95,7 @@ export default function App() {
           <Route path="/fall" element={<Cases />} />
           <Route path="/fall/:id" element={<Cases />} />
           <Route path="/kollegor" element={<Colleagues />} />
+          <Route path="/oppna-data" element={<OpenData />} />
           <Route path="/metod/:id" element={<MethodPage />} />
           <Route path="/profil" element={<Profile />} />
           <Route path="/om" element={<About />} />
@@ -104,6 +106,7 @@ export default function App() {
         <div className="footer-in">
           <span>Skriv inte patient- eller personuppgifter i dina beskrivningar.</span>
           <Link to="/om">Om demonstrationen och dina uppgifter</Link>
+          <Link to="/oppna-data">Öppna data</Link>
         </div>
       </footer>
       <Toasts />

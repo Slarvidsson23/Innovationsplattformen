@@ -262,3 +262,15 @@ select.input { min-height: 44px; border-radius: 10px; border: 1px solid var(--li
 .exp-row .seg button { min-height: 32px; padding: 4px 10px; font-size: 13px; }
 .unexplored { border-style: dashed; background: #FBFCFD; }
 @media (max-width: 1240px) { .nav a { padding: 8px 9px; font-size: 14px; } .userbox select { max-width: 190px; } }
+
+/* ---------- Feedback och etapp 5 ---------- */
+.promise { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin-top: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; overflow: hidden; }
+.promise > div { padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; border-left: 1px solid var(--line); }
+.promise > div:first-child { border-left: 0; background: var(--action-tint); }
+.promise span { color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.promise b { font-size: 14px; line-height: 1.35; }
+@media (max-width: 720px) { .promise { grid-template-columns: 1fr; } .promise > div { border-left: 0; border-top: 1px solid var(--line); } .promise > div:first-child { border-top: 0; } }
+.preview { border: 2px dashed var(--line-2); background: var(--sunk); }
+.counter { border-left: 3px solid var(--progress); padding-left: 10px; }
+.compare td, .compare th { vertical-align: top; min-width: 180px; }
+.signal-utifran { border-top-color: #6B4FA0; }

@@ -47,8 +47,8 @@ describe('signaler', () => {
 describe('mätning', () => {
   test('måtten räknas ur behoven', () => {
     const m = Object.fromEntries(metrics(db, now).map((x) => [x.id, x.value]));
-    expect(m.lardom).toBe('3 av 3');
-    expect(m.beslut).toBe('6');
+    expect(m.lardom).toBe('4 av 4');
+    expect(m.beslut).toBe('7');
   });
 });
 

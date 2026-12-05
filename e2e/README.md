@@ -9,4 +9,5 @@ python3 e2e/genomspelning-etapp1.py
 python3 e2e/genomspelning-etapp2.py
 python3 e2e/genomspelning-etapp3.py
 python3 e2e/genomspelning-etapp4.py
+python3 e2e/genomspelning-etapp5.py
 ```

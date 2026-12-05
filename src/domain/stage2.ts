@@ -98,16 +98,20 @@ export const IMPLEMENTATION_QUESTIONS: { q: string; who: string; to: 'agare' | '
   { q: 'Vem fattar beslutet, och på vilken nivå?', who: 'Verksamheten inom eget mandat, annars ledningen', to: 'agare' },
 ];
 
-export function startImplementation(n: Need, personId: string, testId?: string, now = new Date()): Need {
+/** Vilka av vägvalets frågor som behöver besvaras för en viss omfattning. */
+export const SCOPE_QUESTIONS: Record<'enhet' | 'forvaltning' | 'region', number[]> = { enhet: [0, 1, 3, 4], forvaltning: [0, 1, 2, 3, 4], region: [0, 1, 2, 3, 4] };
+export const SCOPE_LABEL: Record<'enhet' | 'forvaltning' | 'region', string> = { enhet: 'Den egna enheten', forvaltning: 'Flera enheter i förvaltningen', region: 'Hela regionen' };
+
+export function startImplementation(n: Need, personId: string, testId?: string, now = new Date(), scope: 'enhet' | 'forvaltning' | 'region' = 'forvaltning'): Need {
   if (roleOf(n, personId) !== 'helhetsagare' && roleOf(n, personId) !== 'lokal') throw new DomainError('Vägvalet för införande startas av verksamheten.');
   if (n.implementation && !n.implementation.decisionId) throw new DomainError('Vägvalet för införande pågår redan.');
   const owner = ownerId(n), coord = coordinatorId(n);
-  const steps: Commitment[] = IMPLEMENTATION_QUESTIONS.map((x, i) => ({
+  const steps: Commitment[] = IMPLEMENTATION_QUESTIONS.map((x, i) => ({ x, i })).filter(({ i }) => SCOPE_QUESTIONS[scope].includes(i)).map(({ x, i }) => ({
     id: uid('infor'), what: x.q, kind: 'infor', status: 'foreslaget',
     proposedOwnerId: x.to === 'samordnare' ? coord ?? owner : owner,
     due: addDays(todayISO(now), 14 + i * 7), prepares: 'Införandebeslut', reason: x.who,
   }));
-  return { ...n, implementation: { startedAt: now.toISOString(), startedBy: personId, testId }, commitments: [...n.commitments, ...steps] };
+  return { ...n, implementationScope: scope, implementation: { startedAt: now.toISOString(), startedBy: personId, testId }, commitments: [...n.commitments, ...steps] };
 }
 
 export function implementationSteps(n: Need): Commitment[] {

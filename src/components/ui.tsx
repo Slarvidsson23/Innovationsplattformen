@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Commitment, Handover, Person } from '../domain/types';
 import { HANDOVER_LABEL, isUnanswered } from '../domain/handover';
@@ -55,6 +55,15 @@ export function HandoverChip({ h }: { h: Handover }) {
 }
 
 /** Tipstrappan: tips → förklaring → metodkort → kunskapsgrund. */
+/** Högst ett tips per vy: det första tipset i vyn visas helt, övriga som en kort rad. */
+const TipSlot = createContext<{ active: string | null; claim: (k: string) => void; release: (k: string) => void } | null>(null);
+export function TipSlotProvider({ children }: { children: ReactNode }) {
+  const [queue, setQueue] = useState<string[]>([]);
+  const claim = useCallback((k: string) => setQueue((q) => (q.includes(k) ? q : [...q, k])), []);
+  const release = useCallback((k: string) => setQueue((q) => q.filter((x) => x !== k)), []);
+  return <TipSlot.Provider value={{ active: queue[0] ?? null, claim, release }}>{children}</TipSlot.Provider>;
+}
+
 export function TipCard({ methodId, context, apply }: { methodId: string; context: string; apply?: { label: string; onClick: () => void } }) {
   const { prefs, setPrefs, me, db } = useStore();
   // Stöd som trappas ned: mer handledning första gången, mindre när personen har gjort det förut eller är van.
@@ -64,8 +73,17 @@ export function TipCard({ methodId, context, apply }: { methodId: string; contex
   const m = methodById(methodId);
   const key = `${methodId}:${context}`;
   const tips = effectiveTips(prefs);
-  if (!m || tips === 'av' || prefs.dismissedTips.includes(key) || hidesTipFor(prefs, methodId)) return null;
-  if ((tips === 'fa' || level === 'minimalt') && !open) {
+  const slot = useContext(TipSlot);
+  const visible = !!m && tips !== 'av' && !prefs.dismissedTips.includes(key) && !hidesTipFor(prefs, methodId);
+  const claim = slot?.claim, release = slot?.release;
+  useEffect(() => {
+    if (!visible || !claim || !release) return;
+    claim(key);
+    return () => release(key);
+  }, [visible, key, claim, release]);
+  if (!m || !visible) return null;
+  const secondary = !!slot && slot.active !== null && slot.active !== key;
+  if ((tips === 'fa' || level === 'minimalt' || secondary) && !open) {
     return <button className="btn btn-small btn-ghost" style={{ alignSelf: 'flex-start', color: 'var(--action)' }} onClick={() => setOpen(true)}>Visa tips: {m.action.toLowerCase()}</button>;
   }
   const fb = prefs.tipFeedback[key];

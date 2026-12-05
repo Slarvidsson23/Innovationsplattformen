@@ -15,6 +15,48 @@ Det här är en **fungerande demonstrationsversion**. Den bygger på design- och
 | Lokal arbetsledare | Ta på sig föreslagna steg, registrera ett eget test med observation, bekräfta avslut eller be om mer stöd |
 | Alla | Idag-vy med det som väntar på ens svar, notiser, beslutsanteckningar, hur bilden av problemet ändrats, metodkort med tipstrappa och en profil med egna inställningar |
 
+### Etapp 5: mönster, framsyn och öppenhet
+
+- **Hinder** (`#/oversikt/hinder`):
+  - Ett hinder har en ägande funktion, en beslutsnivå och en status, och är kopplat till flera behov.
+  - Förvaltningen eller ledningen kan registrera sitt beslut.
+  - Möjliga hinder föreslås utifrån frågor som fått ”inte nu” eller ”inte vi”.
+- **Signalkort och bevakning:**
+  - Mönster i behoven och signaler utifrån, till exempel från en Idékraft-ambassadör, med fyra frågor: vad vi såg, varifrån observationen kommer, vilket beslut den kan påverka och vad som skulle få oss att agera.
+  - Kollegor kan ansluta till en signal och pröva den i ett första test.
+  - Teman kan bevakas. Den som bevakar får en notis utan behovets innehåll.
+- **Portföljlandskapet** kan filtreras på tema och verksamhet.
+- **Påverkan för ledningen:** hinder som behöver beslut, resultat, omprövade antaganden och mönster, plus ett ledningsunderlag som kan kopieras.
+- **Öppet API:**
+  - `api/index.json`, `api/fall.json` och `api/metoder.json` skapas vid varje bygge.
+  - Fallen innehåller inga personnamn.
+  - Sidan `#/oppna-data` beskriver filerna.
+
+### Feedback efter etapp 4
+
+- **Löftet överst i varje behov:** vem gör nästa steg, vilket stöd vi har lovat och vad verksamheten ska kunna själv efteråt.
+- **Besked:**
+  - Stödformen styr vem som föreslås äga nästa steg.
+  - Mottagarens vy visas innan beskedet lämnas.
+  - En paus kräver en namngiven ägare och ett villkor eller datum.
+- **Samordning för stödteamet:**
+  - Gemensam bedömning med sex kriterier och koppling till styrdokument. Omdömena räknas aldrig ihop till en poäng.
+  - Behov som konkurrerar om samma kapacitet syns bredvid varandra.
+  - Det lovade stödet visas med tak och återlämningsdatum, och vem som kan hjälpa den huvudansvariga.
+- **Omprövning före test:** tre frågor och motexempel från kollegor.
+- **Ansvarskartan:** skiljer bekräftade från föreslagna ägare och visar historik.
+- **Testflödet:**
+  - Efter ”justera” lyfts nästa test fram och införande erbjuds inte.
+  - Vägvalet för införande har en vald omfattning med de frågor som gäller för den.
+  - Kördiagrammet förklarar när underlaget är för litet.
+- **Förmågor:** vem som ledde momentet, vilket underlag som visar det och vem som gör det nästa gång.
+- **Avslutet:** chefens tre frågor, ”Vad leder ni själva nu?”, ”Vem tar nästa steg?” och ”När behöver ni återkomma?”.
+- **Fall:**
+  - Ursprunget är märkt, så att det syns om fallet är dokumenterat eller ett demoexempel.
+  - Varje fall beskriver vad som ändrades i vardagen, hur det följs upp och vad nästa team ska undersöka.
+  - Ett nytt fall från en intern stödfunktion.
+- **Tips:** högst ett fullständigt tips per vy.
+
 ### Etapp 4: anpassning och engagemang
 
 - **Linser på behovet:**
@@ -94,7 +136,7 @@ Kräver [Node.js](https://nodejs.org) 20 eller senare.
 ```bash
 npm install
 npm run dev      # startar på http://localhost:5173
-npm test         # kör domäntesterna (56 tester)
+npm test         # kör domäntesterna (62 tester)
 npm run build    # bygger till mappen dist/
 ```
 

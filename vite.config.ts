@@ -1,11 +1,24 @@
-/// <reference types="vitest" />
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { seed } from './src/store/seed';
+import { apiIndex, casesFeed, methodsFeed } from './src/domain/openData';
 
-// base: './' gör att appen fungerar oavsett vilken undermapp den publiceras i,
-// till exempel https://<konto>.github.io/innovationsplattformen/
+/** Öppet API: fall och metoder som statiska JSON-filer i dist/api. */
+function openData(): Plugin {
+  return {
+    name: 'oppna-data',
+    generateBundle() {
+      const db = seed();
+      const emit = (fileName: string, data: unknown) => this.emitFile({ type: 'asset', fileName, source: JSON.stringify(data, null, 2) });
+      emit('api/index.json', apiIndex());
+      emit('api/fall.json', casesFeed(db));
+      emit('api/metoder.json', methodsFeed());
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  plugins: [react(), openData()],
   test: { globals: true, environment: 'node' },
 });

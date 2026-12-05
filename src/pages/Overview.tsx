@@ -5,11 +5,15 @@ import { metrics, signals, visibleInOverview, waitingBySupport, weeklySeries, ty
 import { Landscape, MetricTiles, RepToggle, Tabs, WaitBars, WeekBars, useRepresentation } from '../components/viz';
 import { Icon } from '../components/ui';
 import { networkGoal } from '../domain/engagement';
+import { OBSTACLE_STATUS } from '../domain/coordination';
+import { roleOf } from '../domain/access';
+import type { Obstacle } from '../domain/types';
+import { formatDate } from '../domain/util';
 import { tests } from '../domain/stage2';
 import { DECISION_LABEL } from './Stage2';
 import type { TestDecision } from '../domain/types';
 
-type Tab = 'landskap' | 'vantar' | 'signaler' | 'matning' | 'paverkan';
+type Tab = 'landskap' | 'vantar' | 'signaler' | 'hinder' | 'matning' | 'paverkan';
 
 const SIGNAL_LABEL: Record<Signal['kind'], string> = { liknande: 'Liknande behov', flaskhals: 'Väntar hos stödet', tema: 'Återkommande tema', larande: 'Lärdom att dela' };
 
@@ -24,7 +28,10 @@ export default function Overview() {
     const hit = (x: Signal) => x.needIds.some((id) => prefs.interests.includes(db.needs.find((n) => n.id === id)?.theme ?? ''));
     return Number(hit(b)) - Number(hit(a));
   });
-  const t = (['landskap', 'vantar', 'signaler', 'matning', 'paverkan'].includes(tab) ? tab : 'landskap') as Tab;
+  const t = (['landskap', 'vantar', 'signaler', 'hinder', 'matning', 'paverkan'].includes(tab) ? tab : 'landskap') as Tab;
+  const [theme, setTheme] = useState('');
+  const [unit, setUnit] = useState('');
+  const shown = live.filter((n) => (!theme || n.theme === theme) && (!unit || n.unit === unit));
 
   return (
     <div className="page stack-lg">
@@ -39,6 +46,7 @@ export default function Overview() {
         ['landskap', <><Icon name="map" size={18} /> Landskap</>],
         ['vantar', <><Icon name="hub" size={18} /> Var det väntar</>],
         ['signaler', <><Icon name="spark" size={18} /> Signaler {sigs.length > 0 && <span className="badge">{sigs.length}</span>}</>],
+        ['hinder', <><Icon name="x" size={18} /> Hinder {(db.obstacles ?? []).filter((o) => o.status !== 'lost').length > 0 && <span className="badge">{(db.obstacles ?? []).filter((o) => o.status !== 'lost').length}</span>}</>],
         ['matning', <><Icon name="chart" size={18} /> Mätning</>],
         ['paverkan', <><Icon name="flag" size={18} /> Påverkan</>],
       ]} />
@@ -49,7 +57,12 @@ export default function Overview() {
             <h2 id="ls" className="h2">Portföljlandskapet</h2>
             <p className="small muted">Varje prick är ett behov. Den flyttar åt höger när arbetet går framåt. {me?.isCoordinator ? 'Som stödsamordnare ser du alla behov.' : 'Du ser namnet på de behov du deltar i.'}</p>
           </div>
-          <Landscape needs={live} me={me} rep={rep} />
+          <div className="row">
+            <div className="field" style={{ flex: '0 1 220px' }}><label htmlFor="f-tema">Tema</label><select id="f-tema" className="input" value={theme} onChange={(e) => setTheme(e.target.value)}><option value="">Alla teman</option>{[...new Set(live.map((n) => n.theme))].sort().map((x) => <option key={x}>{x}</option>)}</select></div>
+            <div className="field" style={{ flex: '0 1 240px' }}><label htmlFor="f-forv">Verksamhet</label><select id="f-forv" className="input" value={unit} onChange={(e) => setUnit(e.target.value)}><option value="">Alla verksamheter</option>{[...new Set(live.map((n) => n.unit))].sort().map((x) => <option key={x}>{x}</option>)}</select></div>
+            {(theme || unit) && <button className="btn btn-small btn-ghost" style={{ alignSelf: 'flex-end' }} onClick={() => { setTheme(''); setUnit(''); }}>Visa alla</button>}
+          </div>
+          <Landscape needs={shown} me={me} rep={rep} />
         </section>
       )}
 
@@ -74,6 +87,7 @@ export default function Overview() {
             <h2 id="sg" className="h2">Signaler</h2>
             <p className="small muted">Mönster som verktyget ser i behoven. En signal är ett förslag att titta närmare, inte en slutsats.</p>
           </div>
+          <ThemeWatch />
           {sigs.length === 0 && <p className="muted">Inga signaler just nu.</p>}
           <div className="grid">
             {sigs.map((s) => (
@@ -93,6 +107,8 @@ export default function Overview() {
         </section>
       )}
 
+      {t === 'signaler' && <ExternalSignals />}
+      {t === 'hinder' && <Obstacles />}
       {t === 'matning' && <Measures />}
       {t === 'paverkan' && <Impact />}
     </div>
@@ -127,7 +143,9 @@ function Watch({ signalId }: { signalId: string }) {
 
 /** Påverkan: linsen för ledningen. Sammanställda resultat, mönster och hinder över många behov. */
 function Impact() {
-  const { db, me } = useStore();
+  const { db, me, toast } = useStore();
+  const [showBrief, setShowBrief] = useState(false);
+  const [brief, setBrief] = useState('');
   const live = db.needs.filter((n) => n.status !== 'utkast');
   const decided = live.flatMap((n) => tests(n).filter((t) => t.status === 'beslutat'));
   const byDecision = (['fortsatt', 'justera', 'avsluta', 'infor'] as TestDecision[]).map((d) => ({ d, n: decided.filter((t) => t.decision === d).length }));
@@ -139,7 +157,28 @@ function Impact() {
   const vis = (id: string) => visibleInOverview(db.needs.find((x) => x.id === id)!, me);
   return (
     <div className="stack-lg">
-      <p className="lead" style={{ maxWidth: 760 }}>Linsen för ledningen: vad stödet har lett till, vilka antaganden som omprövats och vilka hinder som går över en enskild verksamhet.</p>
+      <div className="row between">
+        <p className="lead" style={{ maxWidth: 760 }}>Linsen för ledningen: vad stödet har lett till, vilka antaganden som omprövats och vilka hinder som går över en enskild verksamhet.</p>
+        <button className="btn" onClick={() => {
+          const ob = (db.obstacles ?? []).filter((o) => o.status !== 'lost');
+          const text = ['Ledningsunderlag från Innovationsplattformen', '',
+            'Hinder som behöver beslut:', ...ob.map((o) => `- ${o.description} Ägs av: ${o.owningFunction}. Nivå: ${o.level === 'regionledning' ? 'regionledningen' : 'förvaltningen'}. ${o.needIds.length} behov berörs.`), '',
+            'Beslut efter test:', ...byDecision.map((x) => `- ${DECISION_LABEL[x.d]}: ${x.n}`), '',
+            'Införandebeslut:', ...infor.map(({ n, d }) => `- ${n.unit}: ${d.decision}`), '',
+            'Antaganden som omprövats:', ...reframed.map(({ n, d }) => `- ${d.doubleLoopText} (${n.unit})`), '',
+            'Mönster:', ...sigs.map((x) => `- ${x.title}. ${x.seen}`)].join('\n');
+          try { navigator.clipboard?.writeText(text).then(() => toast('Ledningsunderlaget är kopierat.'), () => toast('Kunde inte kopiera. Markera texten under Visa underlaget.', 'fel')); } catch { /* visas nedan */ }
+          setShowBrief(!showBrief); setBrief(text);
+        }}>Kopiera som ledningsunderlag</button>
+      </div>
+      {showBrief && <pre className="export" aria-label="Ledningsunderlaget som text">{brief}</pre>}
+      {(db.obstacles ?? []).filter((o) => o.status !== 'lost').length > 0 && (
+        <section className="card card-wait stack">
+          <h2 className="h2" style={{ fontSize: 18 }}>Hinder som behöver beslut</h2>
+          {(db.obstacles ?? []).filter((o) => o.status !== 'lost').map((o) => <p key={o.id} className="small"><b>{o.owningFunction}</b> · {o.level === 'regionledning' ? 'regionledningen' : 'förvaltningen'} beslutar · {o.needIds.length} behov: {o.description}{o.decision ? <> <span className="chip chip-good">Beslut: {o.decision.text}</span></> : null}</p>)}
+          <Link to="/oversikt/hinder" className="small">Till hindren</Link>
+        </section>
+      )}
       <section className="grid">
         <div className="card stack">
           <h2 className="h2" style={{ fontSize: 18 }}>Beslut efter test</h2>
@@ -169,6 +208,134 @@ function Impact() {
         </div>
       </section>
     </div>
+  );
+}
+
+function ThemeWatch() {
+  const { db, me, watchTheme } = useStore();
+  if (!me) return null;
+  const themes = [...new Set(db.needs.filter((n) => n.status !== 'utkast').map((n) => n.theme))].sort();
+  return (
+    <div className="card card-tight stack">
+      <p className="small"><b>Bevaka ett tema.</b> Du får en notis när ett nytt behov inom temat kommer in. Du ser vad det gäller först om du deltar i behovet.</p>
+      <div className="row">{themes.map((t) => { const on = (db.themeWatches?.[t] ?? []).includes(me.id); return <button key={t} className={`btn btn-small ${on ? 'btn-primary' : ''}`} aria-pressed={on} onClick={() => watchTheme(t, !on)}>{on ? '✓ ' : ''}{t}</button>; })}</div>
+    </div>
+  );
+}
+
+/** Signaler utifrån: en observation som en Idékraft-ambassadör eller en kollega delar. */
+function ExternalSignals() {
+  const { db, me, person, externalSignal } = useStore();
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ seen: '', source: '', decision: '', trigger: '', linkedNeedId: '', linkedQuestion: '' });
+  const mine = me ? db.needs.filter((n) => n.status !== 'utkast' && n.status !== 'avslutad' && roleOf(n, me.id)) : [];
+  const list = db.externalSignals ?? [];
+  return (
+    <section className="stack" aria-labelledby="utifran">
+      <div className="row between">
+        <div><h2 id="utifran" className="h2">Signaler utifrån</h2><p className="small muted">Observationer från omvärlden, kopplade till en fråga i en egen verksamhet. Samla kollegor kring dem och pröva i liten skala.</p></div>
+        {me && !open && <button className="btn" onClick={() => setOpen(true)}>Dela en observation</button>}
+      </div>
+      {open && (
+        <div className="card stack">
+          <div className="grid">
+            <div className="field"><label htmlFor="es-sett">Vad såg vi?</label><textarea id="es-sett" rows={2} value={f.seen} onChange={(e) => setF({ ...f, seen: e.target.value })} /></div>
+            <div className="field"><label htmlFor="es-kalla">Varifrån kommer observationen?</label><textarea id="es-kalla" rows={2} value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} /></div>
+            <div className="field"><label htmlFor="es-beslut">Vilket beslut kan den påverka?</label><textarea id="es-beslut" rows={2} value={f.decision} onChange={(e) => setF({ ...f, decision: e.target.value })} /></div>
+            <div className="field"><label htmlFor="es-agera">Vad skulle få oss att agera?</label><textarea id="es-agera" rows={2} value={f.trigger} onChange={(e) => setF({ ...f, trigger: e.target.value })} /></div>
+          </div>
+          <div className="row">
+            <div className="field" style={{ flex: '1 1 240px' }}><label htmlFor="es-behov">Koppla till ett av dina behov</label><select id="es-behov" className="input" value={f.linkedNeedId} onChange={(e) => setF({ ...f, linkedNeedId: e.target.value })}><option value="">Inget</option>{mine.map((n) => <option key={n.id} value={n.id}>{n.title}</option>)}</select></div>
+            <div className="field" style={{ flex: '1 1 240px' }}><label htmlFor="es-fraga">eller en fråga i din verksamhet</label><input id="es-fraga" type="text" value={f.linkedQuestion} onChange={(e) => setF({ ...f, linkedQuestion: e.target.value })} /></div>
+          </div>
+          <div className="row"><button className="btn btn-primary" onClick={() => { externalSignal({ type: 'skapa', ...f }); if (f.seen.trim().length >= 10 && f.source.trim() && f.decision.trim() && f.trigger.trim()) setOpen(false); }}>Dela signalen</button><button className="btn btn-ghost" onClick={() => setOpen(false)}>Avbryt</button></div>
+        </div>
+      )}
+      <div className="grid">
+        {list.map((x) => {
+          const linked = db.needs.find((n) => n.id === x.linkedNeedId);
+          const canSee = linked && visibleInOverview(linked, me);
+          const with_ = x.supporters.includes(me?.id ?? '');
+          return (
+            <article key={x.id} className="card stack signal signal-utifran">
+              <span className="eyebrow">Signal utifrån · {person(x.by)?.name}, {formatDate(x.at)}</span>
+              <p className="small"><b>Vad vi såg:</b> {x.seen}</p>
+              <p className="small"><b>Varifrån:</b> {x.source}</p>
+              <p className="small"><b>Kan påverka beslutet:</b> {x.decision}</p>
+              <p className="small"><b>Vi agerar om:</b> {x.trigger}</p>
+              {(linked || x.linkedQuestion) && <p className="small"><b>Kopplad till:</b> {linked ? (canSee ? <Link to={`/behov/${linked.id}`}>{linked.title}</Link> : `ett behov i ${linked.unit}`) : x.linkedQuestion}</p>}
+              <p className="xs muted">{x.supporters.length ? `${x.supporters.map((id) => person(id)?.name.split(' ')[0]).join(', ')} ser också det här.` : 'Ingen har anslutit ännu.'}</p>
+              {me && (
+                <div className="row">
+                  <button className="btn btn-small" aria-pressed={with_} onClick={() => externalSignal({ type: 'stod', id: x.id })}>{with_ ? '✓ Jag ser också det här' : 'Jag ser också det här'}</button>
+                  {canSee && <Link className="btn btn-small btn-primary" to={`/behov/${linked!.id}?till=tester`}>Pröva i ett första test</Link>}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** Hinder: något som stoppar arbete i flera behov och som en ansvarig funktion behöver lösa. */
+function Obstacles() {
+  const { db, me, person, obstacle } = useStore();
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState<{ description: string; owningFunction: string; level: Obstacle['level']; needIds: string[] }>({ description: '', owningFunction: '', level: 'forvaltning', needIds: [] });
+  const [dec, setDec] = useState<Record<string, string>>({});
+  const [link, setLink] = useState<Record<string, string>>({});
+  const visible = db.needs.filter((n) => n.status !== 'utkast' && visibleInOverview(n, me));
+  const canDecide = !!me && (me.isCoordinator || db.needs.some((n) => roleOf(n, me.id) === 'helhetsagare'));
+  const list = db.obstacles ?? [];
+  return (
+    <section className="stack" aria-labelledby="hinder-h">
+      <div className="row between">
+        <div><h2 id="hinder-h" className="h2">Hinder</h2><p className="small muted">Det som stoppar arbete i flera behov och som en ansvarig funktion eller ledningen behöver lösa. Ett hinder har en ägande funktion och en nivå som beslutar.</p></div>
+        {me && !open && <button className="btn" onClick={() => setOpen(true)}>Registrera ett hinder</button>}
+      </div>
+      {open && (
+        <div className="card stack">
+          <div className="field"><label htmlFor="h-besk">Vad stoppar arbetet?</label><textarea id="h-besk" rows={2} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></div>
+          <div className="row">
+            <div className="field" style={{ flex: '1 1 260px' }}><label htmlFor="h-funk">Vilken funktion äger frågan?</label><input id="h-funk" type="text" value={f.owningFunction} onChange={(e) => setF({ ...f, owningFunction: e.target.value })} placeholder="Till exempel: Systemförvaltningen för vårdens tidbok" /></div>
+            <div className="field" style={{ flex: '1 1 200px' }}><label htmlFor="h-niva">Vem behöver besluta?</label><select id="h-niva" className="input" value={f.level} onChange={(e) => setF({ ...f, level: e.target.value as Obstacle['level'] })}><option value="forvaltning">Förvaltningen</option><option value="regionledning">Regionledningen</option></select></div>
+          </div>
+          <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}><legend style={{ fontSize: 14, fontWeight: 600 }}>Vilka behov stoppas?</legend>
+            <div className="row">{visible.map((n) => <label key={n.id} className={`checkbox ${f.needIds.includes(n.id) ? 'checked' : ''}`} style={{ flex: '1 1 240px' }}><input type="checkbox" checked={f.needIds.includes(n.id)} onChange={(e) => setF({ ...f, needIds: e.target.checked ? [...f.needIds, n.id] : f.needIds.filter((x) => x !== n.id) })} /> <span className="small">{n.title}</span></label>)}</div>
+          </fieldset>
+          <div className="row"><button className="btn btn-primary" onClick={() => { obstacle({ type: 'skapa', ...f }); if (f.description.trim().length >= 10 && f.owningFunction.trim() && f.needIds.length) { setOpen(false); setF({ description: '', owningFunction: '', level: 'forvaltning', needIds: [] }); } }}>Registrera</button><button className="btn btn-ghost" onClick={() => setOpen(false)}>Avbryt</button></div>
+        </div>
+      )}
+      {list.length === 0 && <p className="muted">Inga hinder registrerade.</p>}
+      {list.map((o) => (
+        <article key={o.id} className="card stack">
+          <div className="row between"><span className={`chip ${o.status === 'lost' ? 'chip-good' : o.status === 'nytt' ? 'chip-wait' : 'chip-action'}`}>{OBSTACLE_STATUS[o.status]}</span><span className="xs muted">Registrerat av {person(o.createdBy)?.name}, {formatDate(o.at)}</span></div>
+          <p style={{ fontWeight: 600 }}>{o.description}</p>
+          <p className="small"><b>Ägs av:</b> {o.owningFunction}{o.ownerId ? `, ${person(o.ownerId)?.name}` : ''} · <b>Beslutas av:</b> {o.level === 'regionledning' ? 'regionledningen' : 'förvaltningen'}</p>
+          <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{o.needIds.map((id) => { const n = db.needs.find((x) => x.id === id); return n ? <li key={id}>{visibleInOverview(n, me) ? <Link to={`/behov/${id}`}>{n.title}</Link> : `Ett behov i ${n.unit}`}</li> : null; })}</ul>
+          {o.decision && <p className="small card card-tight card-good"><b>Beslut:</b> {o.decision.text} <span className="xs muted">· {person(o.decision.by)?.name}, {formatDate(o.decision.at)}</span></p>}
+          {me?.isCoordinator && o.status !== 'lost' && (
+            <div className="row">
+              {(['agt', 'pagar', 'lost'] as Obstacle['status'][]).filter((x) => x !== o.status).map((x) => <button key={x} className="btn btn-small" onClick={() => obstacle({ type: 'status', id: o.id, status: x })}>Markera: {OBSTACLE_STATUS[x].toLowerCase()}</button>)}
+            </div>
+          )}
+          {me && o.status !== 'lost' && (
+            <div className="row" style={{ alignItems: 'flex-end' }}>
+              <div className="field" style={{ flex: '1 1 240px' }}><label htmlFor={`hk-${o.id}`}>Koppla ett behov till</label><select id={`hk-${o.id}`} className="input" value={link[o.id] ?? ''} onChange={(e) => setLink({ ...link, [o.id]: e.target.value })}><option value="">Välj</option>{visible.filter((n) => !o.needIds.includes(n.id)).map((n) => <option key={n.id} value={n.id}>{n.title}</option>)}</select></div>
+              <button className="btn btn-small" disabled={!link[o.id]} onClick={() => obstacle({ type: 'koppla', id: o.id, needId: link[o.id] })}>Koppla</button>
+            </div>
+          )}
+          {canDecide && !o.decision && o.status !== 'lost' && (
+            <div className="row" style={{ alignItems: 'flex-end' }}>
+              <div className="field" style={{ flex: '1 1 300px' }}><label htmlFor={`hb-${o.id}`}>Beslut i {o.level === 'regionledning' ? 'regionledningen' : 'förvaltningen'}</label><input id={`hb-${o.id}`} type="text" value={dec[o.id] ?? ''} onChange={(e) => setDec({ ...dec, [o.id]: e.target.value })} /></div>
+              <button className="btn btn-small btn-primary" onClick={() => obstacle({ type: 'besluta', id: o.id, text: dec[o.id] ?? '' })}>Spara beslutet</button>
+            </div>
+          )}
+        </article>
+      ))}
+    </section>
   );
 }
 

@@ -22,6 +22,8 @@ export interface SupportActor {
   duration: string;
   requires: string;
   contactPersonIds: string[];
+  /** Tak för hur många fördjupade uppdrag stödaktören tar samtidigt. */
+  cap?: number;
 }
 
 export type NeedStatus = 'utkast' | 'inskickat' | 'besked' | 'pagar' | 'pausad' | 'avslutad';
@@ -206,8 +208,12 @@ export interface Assignment {
   /** Vilket konkret arbete som ska visa att verksamheten kan göra mer själv. */
   proofWork?: string;
   /** Uppföljning per avtalad förmåga. Inget betyg, bara vad som visar det. */
-  capabilityStatus?: Record<string, { state: CapabilityState; evidence?: string; at: ISODate; by: string }>;
+  capabilityStatus?: Record<string, { state: CapabilityState; evidence?: string; at: ISODate; by: string; ledBy?: string; nextBy?: string }>;
   certificateAt?: ISODate;
+  /** Vem i stödteamet som kan hjälpa den huvudansvariga. */
+  backupId?: string;
+  /** Avslutets tre frågor till chefen. */
+  closureAnswers?: { selfLead: string; nextStepBy: string; returnWhen: string };
 }
 
 export interface Need {
@@ -238,6 +244,16 @@ export interface Need {
   challenges?: { id: string; text: string; until: ISODate; chosenBy: string; doneAt?: ISODate }[];
   /** Vägvalet för införandebeslut. Stegen är åtaganden av typen 'infor'. */
   implementation?: { startedAt: ISODate; startedBy: string; testId?: string; decisionId?: string };
+  /** Gemensam bedömning mellan inflöde och besked. Flera i stödteamet kan bidra. */
+  assessments?: Assessment[];
+  /** Omprövning innan ett test bestäms: vad vi sett, annan förklaring och vad som skulle ändra uppfattningen. */
+  exploration?: { seen: string; alternative: string; wouldChange: string; by: string; at: ISODate }[];
+  /** Motexempel från kollegor. */
+  counterExamples?: { id: string; by: string; text: string; at: ISODate }[];
+  /** Omfattning för införandet. Styr vilka frågor som behöver besvaras. */
+  implementationScope?: 'enhet' | 'forvaltning' | 'region';
+  /** Uppgifter för publicerade fall. */
+  caseInfo?: { origin: 'demo' | 'dokumenterat'; behaviourChange: string; followUp: string; investigate: string };
   /** Den som tagit emot ett besked och tagit nästa steg själv. */
   beskedAck?: { by: string; at: ISODate; asCommitment: boolean };
 }
@@ -302,6 +318,31 @@ export interface Database {
   signalWatches?: Record<string, { ownerId: string; trigger: string; decision: string; at: ISODate }>;
   /** Frågor mellan kollegor via Hitta en kollega. */
   colleagueQuestions?: ColleagueQuestion[];
+  obstacles?: Obstacle[];
+  externalSignals?: ExternalSignal[];
+  /** Bevakning av teman: vem som får en notis när ett nytt behov inom temat kommer in. */
+  themeWatches?: Record<string, string[]>;
+}
+
+export type CriterionVerdict = 'starkt' | 'klarlaggas' | 'svagt';
+export interface Assessment {
+  id: string; by: string; at: ISODate;
+  criteria: Record<string, { verdict: CriterionVerdict; note: string }>;
+  known: string; uncertain: string; nextDecision: string; capability: string;
+  proposal: 'coachning' | 'vagvisning' | 'paus' | 'inget_stod' | 'utforskning' | 'overlamning' | 'vagledning' | 'strategiskt';
+}
+
+/** Ett hinder som en ansvarig funktion behöver lösa. Kopplat till flera behov. */
+export interface Obstacle {
+  id: string; description: string; owningFunction: string; level: 'forvaltning' | 'regionledning';
+  status: 'nytt' | 'agt' | 'pagar' | 'lost'; needIds: string[]; createdBy: string; at: ISODate;
+  ownerId?: string; decision?: { text: string; at: ISODate; by: string };
+}
+
+/** En observation utifrån, till exempel från en Idékraft-ambassadör. */
+export interface ExternalSignal {
+  id: string; by: string; at: ISODate; seen: string; source: string; decision: string; trigger: string;
+  linkedNeedId?: string; linkedQuestion?: string; supporters: string[];
 }
 
 export interface ColleagueQuestion { id: string; fromId: string; toId: string; about: string; text: string; at: ISODate; answer?: string; answeredAt?: ISODate }

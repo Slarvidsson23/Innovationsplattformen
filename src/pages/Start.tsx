@@ -41,7 +41,7 @@ export default function Start() {
         <Link to="/fall" className="card card-link">
           <span className="icon-box" style={{ background: 'var(--progress-tint)' }}><Icon name="book" color="var(--progress)" /></span>
           <h2 style={{ fontSize: 22, marginTop: 18 }}>Se hur andra gjort</h2>
-          <p className="muted" style={{ marginTop: 8 }}>Verkliga fall: vad som hände, vad verksamheten lärde sig och vad nästa team kan pröva.</p>
+          <p className="muted" style={{ marginTop: 8 }}>Fall: vad som hände, vad verksamheten lärde sig och vad nästa team kan pröva. Varje fall visar om det är dokumenterat eller ett demoexempel.</p>
           <p style={{ marginTop: 18, fontWeight: 600, color: 'var(--progress)' }}>Läs fallen →</p>
         </Link>
       </section>

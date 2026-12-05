@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import type { CapabilityState, DecisionNote, Need, Test, TestDecision } from '../domain/types';
 import { useStore } from '../store/StoreContext';
 import { roleOf, ownerId } from '../domain/access';
-import { CAPABILITY_LABEL, DECISION_FOLLOWUP, IMPLEMENTATION_QUESTIONS, implementationBlockers, implementationSteps, median, shiftDetected, tests } from '../domain/stage2';
+import { CAPABILITY_LABEL, DECISION_FOLLOWUP, SCOPE_LABEL, implementationBlockers, implementationSteps, median, shiftDetected, tests } from '../domain/stage2';
 import { addDays, formatDate, todayISO } from '../domain/util';
 import { CommitmentChip, Icon, PersonLine, TipCard } from '../components/ui';
 
@@ -105,14 +105,15 @@ function TestCard({ need: n, t, index, onPlanNext }: { need: Need; t: Test; inde
   const cur = STEPS.findIndex((s) => s.id === t.status);
   const shift = shiftDetected(t);
   return (
-    <article className="card card-tight stack test-card" aria-label={`Test ${index}`}>
+    <article className={`card card-tight stack test-card ${t.previousTestId && t.status !== 'beslutat' ? 'card-accent' : ''}`} aria-label={`Test ${index}`}>
+      {t.previousTestId && t.status !== 'beslutat' && <p className="eyebrow" style={{ color: 'var(--action-ink)' }}>Det beslutade nästa testet</p>}
       <div className="row between"><h3 className="h2" style={{ fontSize: 18 }}>Test {index}: {t.change}</h3><span className="xs muted">Leds av {person(t.ownerId)?.name}</span></div>
       <ol className="loop" aria-label="Testslingan">
         {STEPS.map((s, i) => <li key={s.id} className={i < cur ? 'done' : i === cur ? 'now' : ''}><span>{i < cur ? '✓' : i + 1}</span>{s.label}</li>)}
       </ol>
       <div className="grid small" style={{ gap: 12 }}>
         <div className="prediction"><p className="xs muted">Förutsägelse {t.status === 'planerat' ? '(kan ändras tills ni startar)' : '· låst'}</p><p style={{ fontWeight: 600 }}>{t.prediction}</p><p className="xs muted">Säkerhet före: {t.confidenceBefore} %{t.confidenceAfter !== undefined ? ` · efter: ${t.confidenceAfter} %` : ''}</p></div>
-        <div><p className="xs muted">Mått</p><p>{t.measure}</p><p className="xs muted">Planerat slut {formatDate(t.plannedEnd)}</p></div>
+        <div><p className="xs muted">Mått</p><p>{t.measure}</p><p className="xs muted">Testperiodens planerade slut: {formatDate(t.plannedEnd)}</p></div>
       </div>
       {(t.baseline.length > 0 || t.points.length > 0) && <RunChart t={t} />}
       {shift && <p className="small chip chip-good" style={{ alignSelf: 'flex-start' }}>Sex mätpunkter i rad {shift === 'under' ? 'under' : 'över'} mittlinjen. Det tyder på en verklig förändring, inte slump.</p>}
@@ -201,7 +202,10 @@ export function RunChart({ t }: { t: Test }) {
           <text x={w - R} y={H - 6} fontSize="11" textAnchor="end" fill="var(--muted)">{formatDate(all.at(-1)?.at)}</text>
         </svg>
       </div>
-      <figcaption className="xs muted">Ofyllda punkter är mätningar före testet. Mittlinjen är medianen av dem. Sex punkter i rad på samma sida tyder på en verklig förändring.</figcaption>
+      <figcaption className="xs muted">{all.length < 2 ? 'En observation sparad. Det finns ännu för lite underlag för att bedöma förändring över tid.'
+        : !t.baseline.length ? `${t.points.length} observationer sparade. Utan mätningar före testet finns ingen mittlinje att jämföra med.`
+        : t.points.length < 6 ? `Ofyllda punkter är mätningar före testet, mittlinjen är medianen av dem. Med ${t.points.length} mätpunkter under testet är det för tidigt att säga om förändringen är verklig.`
+        : 'Ofyllda punkter är mätningar före testet. Mittlinjen är medianen av dem. Sex punkter i rad på samma sida tyder på en verklig förändring.'}</figcaption>
     </figure>
   );
 }
@@ -215,26 +219,31 @@ export function Implementation({ need: n }: { need: Need }) {
   const [d, setD] = useState({ text: '', level: 'verksamheten' as 'verksamheten' | 'ledningen', basis: '' });
   const decision = n.decisions.find((x) => x.id === n.implementation?.decisionId);
   const open = implementationBlockers(n);
+  const [scope, setScope] = useState<'enhet' | 'forvaltning' | 'region'>('enhet');
   if (!n.implementation) {
-    if (!(role === 'helhetsagare' || role === 'lokal') || !tests(n).some((t) => t.status === 'beslutat')) return null;
+    const latest = tests(n).filter((t) => t.status === 'beslutat').at(-1);
+    // Efter ”justera” är nästa test det beslutade steget. Införande erbjuds först efter fortsätt eller införande.
+    if (!(role === 'helhetsagare' || role === 'lokal') || !latest || latest.decision === 'justera' || latest.decision === 'avsluta') return null;
     return (
       <section id="inforande" className="card card-tight stack">
         <strong>Vill ni införa det ni har testat?</strong>
-        <p className="small">Ett test kan ge ett bra svar på en avgränsad fråga utan att räcka för ett bredare införande. Vägvalet gör fem frågor till steg med ägare och datum.</p>
-        <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => implementation(n.id, { type: 'starta' })}>Starta vägvalet för införande</button>
+        <p className="small">Ett test kan ge ett bra svar på en avgränsad fråga utan att räcka för ett bredare införande. Välj omfattning, så visas de frågor som behöver besvaras för just den nivån.</p>
+        <div className="row">{(Object.keys(SCOPE_LABEL) as (keyof typeof SCOPE_LABEL)[]).map((k) => <label key={k} className={`checkbox ${scope === k ? 'checked' : ''}`} style={{ flex: '1 1 180px' }}><input type="radio" name="omfattning" checked={scope === k} onChange={() => setScope(k)} /> <span>{SCOPE_LABEL[k]}</span></label>)}</div>
+        <p className="xs muted">{scope === 'enhet' ? 'Fyra frågor. Finansiering och förvaltning efter införandet behövs bara när fler enheter berörs.' : 'Alla fem frågor.'}{scope === 'region' ? ' Beslutet fattas i regel av ledningen.' : ''}</p>
+        <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => implementation(n.id, { type: 'starta', scope })}>Starta vägvalet för införande</button>
       </section>
     );
   }
   return (
     <section id="inforande" className="card stack" aria-labelledby="inf-h">
-      <div className="row between"><h2 id="inf-h" className="h2">Vägvalet för införandebeslut</h2><span className="chip">{decision ? 'Beslutat' : `${steps.length - open.length} av ${steps.length} besvarade`}</span></div>
+      <div className="row between"><h2 id="inf-h" className="h2">Vägvalet för införandebeslut{n.implementationScope ? ` · ${SCOPE_LABEL[n.implementationScope].toLowerCase()}` : ''}</h2><span className="chip">{decision ? 'Beslutat' : `${steps.length - open.length} av ${steps.length} besvarade`}</span></div>
       <ol className="stack" style={{ margin: 0, paddingLeft: 0, listStyle: 'none' }}>
         {steps.map((c, i) => {
           const mine = c.ownerId === me?.id;
           return (
             <li key={c.id} className="card card-tight stack" style={{ gap: 6 }}>
               <div className="row between"><strong className="small">{i + 1}. {c.what}</strong><CommitmentChip c={c} /></div>
-              <p className="xs muted">Besvaras av: {IMPLEMENTATION_QUESTIONS[i]?.who ?? c.reason} · {c.ownerId ? <>ägare {person(c.ownerId)?.name}</> : <>föreslaget till {person(c.proposedOwnerId)?.name}</>} · senast {formatDate(c.due)}</p>
+              <p className="xs muted">Besvaras av: {c.reason} · {c.ownerId ? <>ägare {person(c.ownerId)?.name}</> : <>föreslaget till {person(c.proposedOwnerId)?.name}</>} · senast {formatDate(c.due)}</p>
               {c.answer && <p className="small"><b>Svar:</b> {c.answer}</p>}
               {!c.ownerId && c.proposedOwnerId === me?.id && <button className="btn btn-small" style={{ alignSelf: 'flex-start' }} onClick={() => commitmentAction(n.id, c.id, 'bekrafta')}>Ta på dig steget</button>}
               {mine && c.status !== 'klart' && c.status !== 'avbrutet' && (
@@ -275,7 +284,8 @@ export function Capabilities({ need: n }: { need: Need }) {
   const a = n.assignment!;
   const role = roleOf(n, me?.id ?? null);
   const can = role === 'helhetsagare' || role === 'lokal' || role === 'samordnare';
-  const [edit, setEdit] = useState<{ cap: string; state: CapabilityState; ev: string } | null>(null);
+  const [edit, setEdit] = useState<{ cap: string; state: CapabilityState; ev: string; ledBy: string; nextBy: string } | null>(null);
+  const locals = n.participants.filter((p) => p.role === 'lokal' || p.role === 'helhetsagare' || p.role === 'bidrag').map((p) => p.personId);
   if (!a.capabilities.length) return null;
   return (
     <div className="stack" style={{ gap: 8 }}>
@@ -287,14 +297,19 @@ export function Capabilities({ need: n }: { need: Need }) {
           <div key={c} className="cap">
             <div className="row between"><span className="small" style={{ fontWeight: 600 }}>{c}</span><span className={`chip ${st?.state === 'sjalva' ? 'chip-good' : st?.state === 'med_stod' ? 'chip-action' : ''}`}>{CAPABILITY_LABEL[st?.state ?? 'ovar']}</span></div>
             <div className="dots" aria-hidden="true" style={{ maxWidth: 220 }}>{[0, 1, 2].map((j) => <span key={j} className={j <= i ? 'on' : ''} />)}</div>
-            {st?.evidence && <p className="xs muted">{st.evidence} · {person(st.by)?.name}, {formatDate(st.at)}</p>}
+            {st?.evidence && <p className="xs muted">Underlag: {st.evidence} · {formatDate(st.at)}</p>}
+            {(st?.ledBy || st?.nextBy) && <p className="xs">{st.ledBy && <>Ledde momentet: <b>{person(st.ledBy)?.name}</b>. </>}{st.nextBy && <>Gör det nästa gång: <b>{person(st.nextBy)?.name}</b>.</>}</p>}
             {can && a.closure !== 'avslutat' && (edit?.cap === c ? (
               <div className="stack" style={{ marginTop: 6 }}>
                 <div className="row">{(Object.keys(CAPABILITY_LABEL) as CapabilityState[]).map((k) => <label key={k} className={`checkbox ${edit.state === k ? 'checked' : ''}`} style={{ flex: '1 1 150px' }}><input type="radio" name={`cap-${c}`} checked={edit.state === k} onChange={() => setEdit({ ...edit, state: k })} /> <span>{CAPABILITY_LABEL[k]}</span></label>)}</div>
-                <div className="field"><label htmlFor={`ev-${c}`}>Vad visar det?</label><input id={`ev-${c}`} type="text" value={edit.ev} onChange={(e) => setEdit({ ...edit, ev: e.target.value })} placeholder="Ett konkret arbete, till exempel: David planerade test 2 utan stöd" /></div>
-                <div className="row"><button className="btn btn-small btn-primary" onClick={() => { capability(n.id, c, edit.state, edit.ev); if (edit.state !== 'sjalva' || edit.ev.trim().length >= 10) setEdit(null); }}>Spara</button><button className="btn btn-small btn-ghost" onClick={() => setEdit(null)}>Avbryt</button></div>
+                <div className="field"><label htmlFor={`ev-${c}`}>Vilket underlag visar det?</label><input id={`ev-${c}`} type="text" value={edit.ev} onChange={(e) => setEdit({ ...edit, ev: e.target.value })} placeholder="Ett konkret arbete, till exempel: David planerade test 2 utan stöd" /></div>
+                <div className="row">
+                  <div className="field" style={{ flex: '1 1 180px' }}><label htmlFor={`led-${c}`}>Vem ledde momentet?</label><select id={`led-${c}`} className="input" value={edit.ledBy} onChange={(e) => setEdit({ ...edit, ledBy: e.target.value })}><option value="">Välj</option>{locals.map((id) => <option key={id} value={id}>{person(id)?.name}</option>)}</select></div>
+                  <div className="field" style={{ flex: '1 1 180px' }}><label htmlFor={`nxt-${c}`}>Vem kan göra det nästa gång?</label><select id={`nxt-${c}`} className="input" value={edit.nextBy} onChange={(e) => setEdit({ ...edit, nextBy: e.target.value })}><option value="">Välj</option>{locals.map((id) => <option key={id} value={id}>{person(id)?.name}</option>)}</select></div>
+                </div>
+                <div className="row"><button className="btn btn-small btn-primary" onClick={() => { capability(n.id, c, edit.state, edit.ev, edit.ledBy, edit.nextBy); if (edit.state !== 'sjalva' || edit.ev.trim().length >= 10) setEdit(null); }}>Spara</button><button className="btn btn-small btn-ghost" onClick={() => setEdit(null)}>Avbryt</button></div>
               </div>
-            ) : <button className="btn btn-small btn-ghost" style={{ alignSelf: 'flex-start', color: 'var(--action)', padding: 0 }} onClick={() => setEdit({ cap: c, state: st?.state ?? 'ovar', ev: st?.evidence ?? '' })}>Uppdatera</button>)}
+            ) : <button className="btn btn-small btn-ghost" style={{ alignSelf: 'flex-start', color: 'var(--action)', padding: 0 }} onClick={() => setEdit({ cap: c, state: st?.state ?? 'ovar', ev: st?.evidence ?? '', ledBy: st?.ledBy ?? '', nextBy: st?.nextBy ?? '' })}>Uppdatera</button>)}
           </div>
         );
       })}
@@ -315,10 +330,17 @@ export function Certificate({ need: n }: { need: Need }) {
       <h3 className="h2">{n.unit} leder nu arbetet med ”{n.title}”</h3>
       <div className="grid small">
         <div><p className="xs muted">Mål</p><p>{a.goal}</p></div>
-        <div><p className="xs muted">Förmågor</p><ul style={{ margin: 0, paddingLeft: 18 }}>{a.capabilities.map((c) => <li key={c}>{c}: {CAPABILITY_LABEL[a.capabilityStatus?.[c]?.state ?? 'ovar'].toLowerCase()}</li>)}</ul></div>
+        <div><p className="xs muted">Förmågor som finns kvar</p><ul style={{ margin: 0, paddingLeft: 18 }}>{a.capabilities.map((c) => { const st = a.capabilityStatus?.[c]; return <li key={c}>{c}: {CAPABILITY_LABEL[st?.state ?? 'ovar'].toLowerCase()}{st?.ledBy ? `. Ledde: ${person(st.ledBy)?.name}` : ''}{st?.nextBy ? `. Nästa gång: ${person(st.nextBy)?.name}` : ''}{st?.evidence ? `. Underlag: ${st.evidence}` : ''}</li>; })}</ul></div>
         <div><p className="xs muted">Tester och beslut</p><p>{done.length ? done.map((t) => `${t.change}: ${DECISION_LABEL[t.decision!].toLowerCase()}`).join('. ') : 'Inga tester i verktyget'}</p></div>
         <div><p className="xs muted">Nästa gång</p><p>{a.nextTimeAnswer || '–'}</p></div>
       </div>
+      {a.closureAnswers && (
+        <div className="grid small">
+          <div><p className="xs muted">Vad leder ni själva nu?</p><p>{a.closureAnswers.selfLead}</p></div>
+          <div><p className="xs muted">Vem tar nästa steg?</p><p>{person(a.closureAnswers.nextStepBy)?.name}</p></div>
+          <div><p className="xs muted">När behöver ni återkomma?</p><p>{a.closureAnswers.returnWhen}</p></div>
+        </div>
+      )}
       <p className="xs muted">Bekräftat av {person(a.closureConfirmedBy)?.name ?? 'verksamheten'}. Stödsamordnaren hör av sig om ungefär tre månader: vad har ni gjort sedan dess, och vem gjorde det?</p>
     </section>
   );

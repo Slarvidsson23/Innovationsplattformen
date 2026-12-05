@@ -34,7 +34,7 @@ export default function Cases() {
           const t = tests(n).find((x) => x.status === 'beslutat');
           return (
             <Link key={n.id} to={`/fall/${n.id}`} className="card card-link stack case-card">
-              <span className="eyebrow">{n.unit} · {n.theme}{prefs.interests.includes(n.theme) ? ' · ditt intresseområde' : ''}</span>
+              <span className="row" style={{ gap: 6 }}><Origin n={n} /><span className="eyebrow">{n.unit} · {n.theme}{prefs.interests.includes(n.theme) ? ' · ditt intresseområde' : ''}</span></span>
               <h2 className="h2" style={{ fontSize: 20 }}>{n.title}</h2>
               <p className="small"><span className="muted">Först trodde de:</span> {n.formulations[0]?.text}</p>
               <p className="small"><span className="muted">Sedan såg de:</span> {n.formulations.at(-1)?.text}</p>
@@ -44,7 +44,7 @@ export default function Cases() {
           );
         })}
       </div>
-      <p className="xs muted">Fallen är påhittade exempel i demonstrationen. I en riktig version publiceras ett fall först när verksamheten har granskat det.</p>
+      <p className="xs muted">Varje fall är märkt med sitt ursprung. Ett dokumenterat fall är granskat av verksamheten. Ett demoexempel är påhittat för att visa formatet. Alla fall i demonstrationen är demoexempel.</p>
     </div>
   );
 }
@@ -62,7 +62,7 @@ function CaseView({ n }: { n: Need }) {
     <div className="page page-narrow stack-lg">
       <Link to="/fall" className="small">← Alla fall</Link>
       <div>
-        <p className="eyebrow">{n.unit} · {n.theme} · avslutat för stödets del</p>
+        <div className="row" style={{ gap: 6 }}><Origin n={n} /><p className="eyebrow">{n.unit} · {n.theme} · avslutat för stödets del</p></div>
         <h1 className="h1" style={{ marginTop: 6 }}>{n.title}</h1>
       </div>
 
@@ -89,6 +89,13 @@ function CaseView({ n }: { n: Need }) {
           ))}
           {infor && <p className="small"><strong>Införandebeslut:</strong> {infor.decision} <span className="muted">({infor.level === 'ledningen' ? 'ledningen' : 'inom eget mandat'}, {formatDate(infor.at)})</span></p>}
         </li>
+        {n.caseInfo && (
+          <li>
+            <h2 className="h2" style={{ fontSize: 18 }}>Vad som ändrades i vardagen</h2>
+            <p>{n.caseInfo.behaviourChange}</p>
+            <p className="small"><strong>Så följer verksamheten upp det:</strong> {n.caseInfo.followUp}</p>
+          </li>
+        )}
         <li>
           <h2 className="h2" style={{ fontSize: 18 }}>Det verksamheten sedan kunde göra själv</h2>
           {selfShown.length ? <ul style={{ margin: 0, paddingLeft: 18 }}>{selfShown.map((x, i) => <li key={i}>{x}</li>)}</ul> : <p className="muted">Inte registrerat.</p>}
@@ -102,6 +109,7 @@ function CaseView({ n }: { n: Need }) {
 
       <section className="card card-tint stack" aria-labelledby="prova">
         <h2 id="prova" className="h2" style={{ fontSize: 18 }}>Det här kan nästa team pröva</h2>
+        {n.caseInfo && <p className="small"><strong>Undersök i er egen miljö:</strong> {n.caseInfo.investigate}</p>}
         {done.length > 0 && <UseAsTemplate n={n} />}
         <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
           {done.map((t) => <li key={t.id}>Samma test i er verksamhet: {t.change.charAt(0).toLowerCase() + t.change.slice(1)}. Mät {t.measure.toLowerCase()} i minst sex veckor före.</li>)}
@@ -142,4 +150,9 @@ function UseAsTemplate({ n }: { n: Need }) {
       <button className="btn btn-primary" onClick={() => nav(`/behov/${target}?till=tester&mall=${n.id}`)}>Använd som mall</button>
     </div>
   );
+}
+
+function Origin({ n }: { n: Need }) {
+  const doc = n.caseInfo?.origin === 'dokumenterat';
+  return <span className={`chip ${doc ? 'chip-good' : ''}`} title={doc ? 'Granskat av verksamheten' : 'Påhittat för att visa formatet'}>{doc ? 'Dokumenterat fall' : 'Demoexempel'}</span>;
 }
