@@ -1,0 +1,126 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useStore } from '../store/StoreContext';
+import { answerExercise, INTERVALS, learningPaths, nextStep, pickExercise } from '../domain/learning';
+import { lensFor } from '../domain/adapt';
+import { METHODS, methodById } from '../content/methods';
+import { formatDate } from '../domain/util';
+import { Icon } from '../components/ui';
+
+export default function Learning() {
+  const { db, me, prefs } = useStore();
+  if (!me) return <div className="page page-narrow"><h1 className="h1">Lärande</h1><p className="lead">Logga in uppe till höger för att se din lärresa.</p></div>;
+  const paths = learningPaths(db, me.id, prefs);
+  const next = nextStep(paths);
+  const lessons = db.needs.filter((n) => n.assignment?.nextTimeAnswer);
+  const lens = lensFor(db, me.id, prefs);
+  const forMe = METHODS.filter((m) => m.for.includes(lens));
+
+  return (
+    <div className="page stack-lg">
+      <div>
+        <h1 className="h1">Lärande</h1>
+        <p className="lead" style={{ marginTop: 6 }}>Det du lär dig i arbetet, synligt för dig. Inga poäng, inga nivåer och inga topplistor.</p>
+      </div>
+      <div className="split">
+        <div className="main stack-lg">
+          {next && (
+            <section className="card card-dark stack" aria-labelledby="nasta">
+              <p className="eyebrow">Nästa steg i din lärresa · {next.path.title}</p>
+              <h2 id="nasta" className="h2" style={{ fontSize: 22, color: '#fff' }}>{next.step.text}</h2>
+              <p className="small" style={{ color: '#D5DEE8' }}>{next.step.how}</p>
+              {next.step.link && <Link to={next.step.link} className="btn" style={{ alignSelf: 'flex-start' }}>Gör det nu</Link>}
+            </section>
+          )}
+          <section className="stack" aria-labelledby="resa">
+            <h2 id="resa" className="h2">Din lärresa</h2>
+            <div className="grid">
+              {paths.map((p) => {
+                const done = p.steps.filter((s) => s.done).length;
+                return (
+                  <article key={p.id} className="card card-tight stack">
+                    <div className="row between"><h3 className="h2" style={{ fontSize: 17 }}>{p.title}</h3><span className="xs muted">{done} av {p.steps.length}</span></div>
+                    <div className="dots" aria-hidden="true">{p.steps.map((s) => <span key={s.id} className={s.done ? 'on' : ''} />)}</div>
+                    <ul className="steps">
+                      {p.steps.map((s) => (
+                        <li key={s.id} className={s.done ? 'done' : ''}>
+                          <span className="step-mark" aria-hidden="true">{s.done ? <Icon name="check" size={14} color="#fff" /> : ''}</span>
+                          <span>{s.text}<span className="sr-only">{s.done ? ' (gjort)' : ' (inte gjort ännu)'}</span></span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="xs muted">{p.why}</p>
+                  </article>
+                );
+              })}
+            </div>
+            {!prefs.milestones && <p className="xs muted">Du har stängt av milstolpar i din profil. Lärresan visas ändå här, men inte i andra vyer.</p>}
+          </section>
+
+          <section className="stack" aria-labelledby="lardomar">
+            <h2 id="lardomar" className="h2">Lärdomar från avslutade behov</h2>
+            <p className="small muted">Svaret på ”vad gör ni annorlunda nästa gång?”, delat när stödet avslutades.</p>
+            {lessons.map((n) => (
+              <blockquote key={n.id} className="card card-tight lesson">
+                <p style={{ fontSize: 17 }}>”{n.assignment!.nextTimeAnswer}”</p>
+                <footer className="xs muted" style={{ marginTop: 8 }}>{n.title} · {n.unit}</footer>
+              </blockquote>
+            ))}
+          </section>
+        </div>
+        <aside className="side stack">
+          <Exercise />
+          <section className="card card-tight stack" aria-labelledby="metoder">
+            <h2 id="metoder" className="h2" style={{ fontSize: 17 }}>Metoder för din roll</h2>
+            {forMe.map((m) => <Link key={m.id} to={`/metod/${m.id}`} className="row" style={{ gap: 8 }}><Icon name="book" size={18} />{m.action}</Link>)}
+            <Link to="/stod" className="small">Alla metoder</Link>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+/** Dagens övning: en fråga, med repetition efter 1, 3, 7, 14 och 30 dagar. */
+export function Exercise({ compact }: { compact?: boolean }) {
+  const { prefs, setPrefs, me } = useStore();
+  const [picked] = useState(() => pickExercise(METHODS.map((m) => m.id), prefs));
+  const [chosen, setChosen] = useState<number | null>(null);
+  const m = picked ? methodById(picked) : undefined;
+  if (!me) return null;
+  if (!m) {
+    const upcoming = Object.entries(prefs.practice).sort((a, b) => a[1].due.localeCompare(b[1].due))[0];
+    return (
+      <section className="card card-tight card-good stack">
+        <p className="eyebrow">Dagens övning</p>
+        <p style={{ fontWeight: 600 }}>Klart för idag.</p>
+        {upcoming && <p className="small">Nästa repetition {formatDate(upcoming[1].due, true)}.</p>}
+      </section>
+    );
+  }
+  const answered = chosen !== null;
+  const right = chosen === m.quiz.correct;
+  const box = prefs.practice[m.id]?.box ?? 0;
+  return (
+    <section className="card card-tight stack" aria-labelledby="ovning" style={{ borderColor: '#C8DAF1' }}>
+      <p className="eyebrow" style={{ color: 'var(--action)' }}>Dagens övning · en minut</p>
+      <h2 id="ovning" style={{ fontSize: 16, fontWeight: 700 }}>{m.quiz.q}</h2>
+      <div className="stack" style={{ gap: 8 }}>
+        {m.quiz.options.map((o, i) => (
+          <button key={i} className={`btn quiz-opt ${answered && i === m.quiz.correct ? 'quiz-right' : ''} ${answered && i === chosen && !right ? 'quiz-wrong' : ''}`} disabled={answered}
+            onClick={() => { setChosen(i); setPrefs({ practice: answerExercise(prefs, m.id, i === m.quiz.correct) }); }}>
+            {o}
+          </button>
+        ))}
+      </div>
+      {answered && (
+        <div className="stack" style={{ gap: 6 }} aria-live="polite">
+          <p className="small" style={{ fontWeight: 600 }}>{right ? 'Rätt.' : 'Inte riktigt.'}</p>
+          <p className="small">{m.quiz.explain}</p>
+          <p className="xs muted">{right ? `Frågan kommer tillbaka om ${INTERVALS[Math.min(box + 1, INTERVALS.length - 1)]} dagar.` : 'Frågan kommer tillbaka i morgon.'} <Link to={`/metod/${m.id}`}>Metodkortet</Link></p>
+        </div>
+      )}
+      {!compact && <details className="xs muted"><summary>Varför övningar?</summary><p style={{ marginTop: 6 }}>Att plocka fram kunskap ur minnet befäster den bättre än att läsa om (Roediger och Karpicke 2006). Repetition med ökande mellanrum gör att den sitter längre (Cepeda m.fl. 2006).</p></details>}
+    </section>
+  );
+}

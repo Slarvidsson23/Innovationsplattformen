@@ -190,7 +190,19 @@ export interface Preferences {
   digest: 'direkt' | 'dagligen' | 'veckovis';
   dismissedTips: string[];
   tipFeedback: Record<string, 'upp' | 'ned'>;
+  /** Hur personen helst ser saker: som bild, som text eller låt verktyget välja. */
+  representation: 'auto' | 'visuell' | 'text';
+  /** Vald startvy. Tom = härleds från personens roller. */
+  lens: '' | RoleLens;
+  /** Senaste valen per vy, t.ex. lista eller tidslinje. Används för att lära sig vad personen föredrar. */
+  viewChoices: Record<string, string[]>;
+  /** Slutsatser personen har stängt av. */
+  inferenceOff: string[];
+  /** Övningar med utspridd repetition (Leitner-lådor). */
+  practice: Record<string, { box: number; due: ISODate; answered: number; correct: number }>;
 }
+
+export type RoleLens = 'samordnare' | 'specialist' | 'chef' | 'ledare' | 'medarbetare';
 
 export interface Database {
   version: number;

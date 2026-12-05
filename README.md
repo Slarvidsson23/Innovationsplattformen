@@ -15,6 +15,25 @@ Det här är en **fungerande demonstrationsversion**. Den bygger på design- och
 | Lokal arbetsledare | Ta på sig föreslagna steg, registrera ett eget test med observation, bekräfta avslut eller be om mer stöd |
 | Alla | Idag-vy med det som väntar på ens svar, notiser, beslutsanteckningar, hur bilden av problemet ändrats, metodkort med tipstrappa och en profil med egna inställningar |
 
+### Översikt, lärande och anpassning
+
+- **Översikt** (`#/oversikt`):
+  - Portföljlandskapet, där verksamheterna står på rader och var i arbetet de är på kolumner. Behov man inte deltar i visas utan namn.
+  - Var det väntar, uppdelat per stödfunktion.
+  - Signaler: liknande behov från olika verksamheter, flaskhalsar, återkommande teman och lärdomar att dela.
+  - Mätning av flöde och lärande, med trender vecka för vecka.
+  - Allt går att visa både som bild och som text.
+- **Behovets resa**: en tidslinje i varje behov med formuleringar, beslut, överlämningar, åtaganden och milstolpar. Under den visas liknande behov.
+- **Lärande** (`#/larande`):
+  - En lärresa som byggs av det man faktiskt har gjort. Inga poäng, nivåer eller topplistor.
+  - Dagens övning, som bygger på hämtningsövning och utspridd repetition.
+  - Lärdomar från avslutade behov och metoder för den egna rollen.
+  - Nio metodkort med källor.
+- **Anpassning**:
+  - Startsidan anpassas efter rollen i behoven: samordnare, chef, lokal ledare, specialist eller medarbetare.
+  - Verktyget lär sig av ens egna val, till exempel lista eller tidslinje, bild eller text, och vilka tips som hjälpte.
+  - Varje slutsats visas i profilen med en förklaring och kan stängas av.
+
 Prova hela fallet genom att byta person uppe till höger. Startsidan har snabbknappar och **Om demonstrationen** beskriver stegen.
 
 ## Kom igång lokalt
@@ -24,7 +43,7 @@ Kräver [Node.js](https://nodejs.org) 20 eller senare.
 ```bash
 npm install
 npm run dev      # startar på http://localhost:5173
-npm test         # kör domäntesterna
+npm test         # kör domäntesterna (27 tester)
 npm run build    # bygger till mappen dist/
 ```
 

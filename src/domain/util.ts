@@ -2,14 +2,15 @@ export function uid(prefix = 'id'): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}${Date.now().toString(36).slice(-3)}`;
 }
 
+/** Dagens datum i användarens tidszon. */
 export function todayISO(now: Date = new Date()): string {
-  return now.toISOString().slice(0, 10);
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
 export function addDays(iso: string, days: number): string {
   const d = new Date(iso.length === 10 ? iso + 'T12:00:00' : iso);
   d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  return todayISO(d);
 }
 
 export function isPast(iso: string | undefined, now: Date = new Date()): boolean {

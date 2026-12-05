@@ -5,12 +5,18 @@ import { accessTo, ownerId, coordinatorId, roleOf } from '../domain/access';
 import { isUnanswered } from '../domain/handover';
 import { situation } from '../domain/situation';
 import { formatDate, formatDateTime, isPast } from '../domain/util';
-import { Empty, HandoverChip, TipCard } from '../components/ui';
+import { Empty, HandoverChip, Icon, TipCard } from '../components/ui';
+import { LENS_LABEL, lensFor } from '../domain/adapt';
+import { learningPaths, nextStep } from '../domain/learning';
+import { signals, STAGES, stageOf } from '../domain/insights';
+import { risksFor } from '../domain/risks';
+import { Exercise } from './Learning';
+import type { RoleLens } from '../domain/types';
 
 interface Item { key: string; needId: string; kind: string; title: string; meta: string; tone: 'action' | 'progress' | 'wait' }
 
 export default function Today() {
-  const { db, me, person, deviceDrafts, markRead } = useStore();
+  const { db, me, person, deviceDrafts, markRead, prefs } = useStore();
   if (!me) {
     return (
       <div className="page page-narrow stack">
@@ -40,6 +46,12 @@ export default function Today() {
     if (a?.moreSupport?.status === 'vantar' && coordinatorId(n) === me.id) waiting.push({ key: n.id + 'm', needId: n.id, kind: 'Begäran om mer stöd', title: a.moreSupport.text, meta: n.title, tone: 'wait' });
   }
 
+  const lens = lensFor(db, me.id, prefs);
+  const order: Record<RoleLens, Item['tone'][]> = {
+    chef: ['progress', 'action', 'wait'], samordnare: ['wait', 'action', 'progress'], specialist: ['action', 'wait', 'progress'],
+    ledare: ['action', 'progress', 'wait'], medarbetare: ['action', 'progress', 'wait'],
+  };
+  waiting.sort((a, b) => order[lens].indexOf(a.tone) - order[lens].indexOf(b.tone));
   const myNeeds = db.needs.filter((n) => { const a = accessTo(n, me.id); return a.kind === 'deltagare' || a.kind === 'forfattare'; });
   const news = db.events.filter((e) => e.notify.includes(me.id)).slice(-8).reverse();
   const unread = news.filter((e) => !e.read.includes(me.id)).length;
@@ -52,6 +64,7 @@ export default function Today() {
         <p className="lead" style={{ marginTop: 6 }}>
           {waiting.length === 0 ? 'Inget väntar på ditt svar just nu.' : waiting.length === 1 ? 'En sak väntar på ditt svar.' : `${waiting.length} saker väntar på ditt svar.`}
         </p>
+        <p className="xs muted" style={{ marginTop: 4 }}>Din startsida visar {LENS_LABEL[lens].focus.toLowerCase()}. <Link to="/profil">Ändra</Link></p>
       </div>
       <div className="split">
         <div className="main stack-lg">
@@ -96,6 +109,7 @@ export default function Today() {
         </div>
 
         <aside className="side stack">
+          <LensWidget lens={lens} />
           <section className="card card-tight" aria-labelledby="nytt">
             <div className="row between">
               <h2 id="nytt" className="h2" style={{ fontSize: 17 }}>Nytt sedan sist</h2>
@@ -117,6 +131,7 @@ export default function Today() {
               {n.handovers.map((h) => <div key={h.id} className="stack" style={{ gap: 4 }}><span className="small">{h.question}</span><HandoverChip h={h} /></div>)}
             </section>
           ))}
+          <Exercise compact />
           <TipCard methodId={mine.some((m) => /intervju/i.test(m.c.what)) ? 'intervju' : 'beslutsanteckning'} context="idag" />
         </aside>
       </div>
@@ -126,4 +141,65 @@ export default function Today() {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="stack" aria-label={title}><h2 className="h2">{title}</h2>{children}</section>;
+}
+
+/** Det som är mest användbart för personens roll, högst upp i sidofältet. */
+function LensWidget({ lens }: { lens: RoleLens }) {
+  const { db, me, prefs } = useStore();
+  if (!me) return null;
+  if (lens === 'samordnare') {
+    const sigs = signals(db);
+    const risks = db.needs.flatMap((n) => risksFor(n));
+    return (
+      <section className="card card-tight stack" aria-label="Läget">
+        <p className="eyebrow">Läget i portföljen</p>
+        <Link to="/samordning" className="row between card-link" style={{ border: 0, padding: 0 }}><span>Frågor som behöver besked</span><b style={{ fontSize: 22 }}>{risks.length}</b></Link>
+        <Link to="/oversikt/signaler" className="row between card-link" style={{ border: 0, padding: 0 }}><span>Signaler att titta på</span><b style={{ fontSize: 22 }}>{sigs.length}</b></Link>
+        {sigs[0] && <p className="small"><Icon name="spark" size={16} /> {sigs[0].title}</p>}
+      </section>
+    );
+  }
+  if (lens === 'chef') {
+    const mine = db.needs.filter((n) => n.participants.some((p) => p.personId === me.id && p.role === 'helhetsagare') && n.status !== 'avslutad');
+    return (
+      <section className="card card-tight stack" aria-label="Dina behov">
+        <p className="eyebrow">Dina behov, var i arbetet</p>
+        {mine.map((n) => {
+          const i = STAGES.findIndex((s) => s.id === stageOf(n));
+          return (
+            <Link key={n.id} to={`/behov/${n.id}`} className="stack" style={{ gap: 4, textDecoration: 'none', color: 'inherit' }}>
+              <span className="small" style={{ fontWeight: 600 }}>{n.title}</span>
+              <span className="dots" aria-label={`${STAGES[i].label}, steg ${i + 1} av 5`}>{STAGES.slice(0, 5).map((s, j) => <span key={s.id} className={j <= i ? 'on' : ''} />)}</span>
+              <span className="xs muted">{STAGES[i].label}{risksFor(n).length ? ' · något behöver besked' : ''}</span>
+            </Link>
+          );
+        })}
+        <Link to="/oversikt" className="small">Hela landskapet</Link>
+      </section>
+    );
+  }
+  if (lens === 'specialist') {
+    const mine = db.needs.flatMap((n) => n.handovers.filter((h) => h.toId === me.id));
+    const open = mine.filter((h) => ['skickad', 'bekraftad'].includes(h.status)).length;
+    const answered = mine.filter((h) => h.history.some((e) => e.by === me.id && e.action !== 'skickad'));
+    const inTime = answered.filter((h) => h.history.find((e) => e.by === me.id && e.action !== 'skickad')!.at.slice(0, 10) <= h.due);
+    return (
+      <section className="card card-tight stack" aria-label="Dina svar">
+        <p className="eyebrow">Frågor till dig</p>
+        <p><b style={{ fontSize: 22 }}>{open}</b> <span className="small">öppna</span></p>
+        <p className="small">{answered.length ? `${inTime.length} av ${answered.length} besvarade före fristen.` : 'Inga besvarade ännu.'}</p>
+        <p className="xs muted">Bara du ser det här. Svara ”inte nu” med ett datum om du inte hinner.</p>
+      </section>
+    );
+  }
+  const next = nextStep(learningPaths(db, me.id, prefs));
+  if (!next || !prefs.milestones) return null;
+  return (
+    <section className="card card-tight stack" aria-label="Nästa steg i lärresan">
+      <p className="eyebrow">Nästa steg i din lärresa</p>
+      <p style={{ fontWeight: 600 }}>{next.step.text}</p>
+      <p className="small muted">{next.step.how}</p>
+      <Link to="/larande" className="small">Hela lärresan</Link>
+    </section>
+  );
 }

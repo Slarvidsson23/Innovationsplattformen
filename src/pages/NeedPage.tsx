@@ -1,6 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
+import { preferredView, rememberChoice } from '../domain/adapt';
+import { needText, similarNeeds, visibleInOverview, wordFor } from '../domain/insights';
+import { NeedJourney } from '../components/viz';
 import type { BeskedType, Handover, Need } from '../domain/types';
 import { accessTo, coordinatorId, ownerId, roleOf } from '../domain/access';
 import { allowedActions, isUnanswered } from '../domain/handover';
@@ -199,7 +202,14 @@ function FullView({ need: n }: { need: Need }) {
       {lens !== 'larande' && n.status !== 'inskickat' && <Commitments need={n} />}
       {lens === 'helheten' && <Handovers need={n} iAmCoord={iAmCoord} />}
       {lens === 'helheten' && <People need={n} />}
+      {(lens === 'larande' || lens === 'helheten') && n.status !== 'inskickat' && (
+        <details className="fold" open={lens === 'larande'}>
+          <summary>Behovets resa över tid <span className="chev" aria-hidden="true">›</span></summary>
+          <div className="fold-body"><NeedJourney need={n} /></div>
+        </details>
+      )}
       {(lens === 'larande' || lens === 'helheten') && <Learning need={n} />}
+      {lens !== 'nasta' && <Similar need={n} />}
       {n.assignment && lens !== 'larande' && <AssignmentPanel need={n} />}
       {n.assignment && lens === 'larande' && <AssignmentSummary need={n} />}
 
@@ -210,6 +220,28 @@ function FullView({ need: n }: { need: Need }) {
         </div>
       </details>
     </div>
+  );
+}
+
+/** Liknande behov. Bara det personen får se visas med namn, resten som ett erbjudande att kopplas ihop. */
+function Similar({ need: n }: { need: Need }) {
+  const { db, me, person } = useStore();
+  const sim = similarNeeds(n, db.needs);
+  if (!sim.length) return null;
+  const coord = person(coordinatorId(n) ?? db.people.find((p) => p.isCoordinator)?.id);
+  return (
+    <section className="card card-tight stack" aria-labelledby="liknande">
+      <div className="row" style={{ gap: 8 }}><Icon name="link" size={20} color="var(--action)" /><h2 id="liknande" className="h2" style={{ fontSize: 17 }}>Liknande behov</h2></div>
+      <ul className="stack small" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+        {sim.map(({ need: o, shared }) => (
+          <li key={o.id} className="row between">
+            <span>{visibleInOverview(o, me) ? <Link to={`/behov/${o.id}`}>{o.title}</Link> : <>Ett behov i {o.unit}</>}{o.assignment?.nextTimeAnswer && <span className="chip chip-good" style={{ marginLeft: 8 }}>Har en lärdom</span>}</span>
+            <span className="xs muted">gemensamt: {shared.slice(0, 3).map((w) => wordFor(w, [needText(n), needText(o)])).join(', ')}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="xs muted">{me?.isCoordinator ? 'Föreslå ett gemensamt samtal om helhetsägarna vill.' : `${coord?.name ?? 'Stödsamordnaren'} kan koppla ihop er om ni vill.`}</p>
+    </section>
   );
 }
 
@@ -290,8 +322,9 @@ function ChoicePanel({ need: n, h }: { need: Need; h: Handover }) {
 }
 
 function Commitments({ need: n }: { need: Need }) {
-  const { me, person, commitmentAction, proposeCommitment, db } = useStore();
-  const [view, setView] = useState<'lista' | 'tid'>('lista');
+  const { me, person, commitmentAction, proposeCommitment, db, prefs, setPrefs } = useStore();
+  const [view, setViewState] = useState<'lista' | 'tid'>(() => preferredView(prefs, 'atagande', 'lista'));
+  const setView = (v: 'lista' | 'tid') => { setViewState(v); if (me) setPrefs(rememberChoice(prefs, 'atagande', v)); };
   const [adding, setAdding] = useState(false);
   const [what, setWhat] = useState('');
   const [who, setWho] = useState('');

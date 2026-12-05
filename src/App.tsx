@@ -11,6 +11,8 @@ import Support from './pages/Support';
 import MethodPage from './pages/MethodPage';
 import Profile from './pages/Profile';
 import About from './pages/About';
+import Overview from './pages/Overview';
+import Learning from './pages/Learning';
 
 function Header() {
   const { db, me, login } = useStore();
@@ -27,7 +29,9 @@ function Header() {
             <>
               <NavLink to="/idag">Idag{unread > 0 && <span className="badge" aria-label={`${unread} nya`}>{unread}</span>}</NavLink>
               {me.isCoordinator && <NavLink to="/samordning">Samordning</NavLink>}
-              <NavLink to="/stod">Stöd och metoder</NavLink>
+              <NavLink to="/oversikt">Översikt</NavLink>
+              <NavLink to="/larande">Lärande</NavLink>
+              <NavLink to="/stod">Metoder</NavLink>
               <NavLink to="/profil">Min profil</NavLink>
             </>
           ) : (
@@ -80,6 +84,9 @@ export default function App() {
           <Route path="/behov/:id" element={<NeedPage />} />
           <Route path="/samordning" element={<Coordination />} />
           <Route path="/stod" element={<Support />} />
+          <Route path="/oversikt" element={<Overview />} />
+          <Route path="/oversikt/:tab" element={<Overview />} />
+          <Route path="/larande" element={<Learning />} />
           <Route path="/metod/:id" element={<MethodPage />} />
           <Route path="/profil" element={<Profile />} />
           <Route path="/om" element={<About />} />

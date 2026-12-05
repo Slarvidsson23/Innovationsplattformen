@@ -10,6 +10,10 @@ export interface Method {
   template: string[];
   evidence: { text: string; url?: string }[];
   follows: string;
+  /** Kort övning för hämtningsövning: en fråga, svarsalternativ och förklaring. */
+  quiz: { q: string; options: string[]; correct: number; explain: string };
+  /** Vilka roller metoden oftast hjälper. */
+  for: ('chef' | 'ledare' | 'medarbetare' | 'samordnare' | 'specialist')[];
 }
 
 export const METHODS: Method[] = [
@@ -29,6 +33,8 @@ export const METHODS: Method[] = [
       { text: 'Erfarenhetsbaserad samskapande design och etnografiskt informerat behovsarbete. Malteruds begrepp information power för hur många intervjuer som behövs.' },
     ],
     follows: 'Om teamet ändrade sin bild av problemet efter intervjuerna.',
+    quiz: { q: 'Vilken fråga ger mest användbara svar i en intervju om ett problem?', options: ['Vad tycker du om vår information?', 'Berätta om senaste gången det här hände.', 'Skulle du använda en app för det här?'], correct: 1, explain: 'En konkret, nyligen inträffad händelse går att minnas och pröva. Åsikter och hypotetiska frågor ger svar som ofta inte stämmer med vad folk gör.' },
+    for: ['ledare', 'medarbetare'],
   },
   {
     id: 'test',
@@ -47,6 +53,8 @@ export const METHODS: Method[] = [
       { text: 'PDSA-cykler. Taylor m.fl. visar att förutsägelse och data över tid ofta saknas i publicerade tillämpningar.', url: 'https://pubmed.ncbi.nlm.nih.gov/24025320/' },
     ],
     follows: 'Om testet ledde till ett beslut, även ett beslut att avsluta.',
+    quiz: { q: 'Vad ska ni skriva ner innan ett test börjar?', options: ['Vem som ska presentera resultatet', 'Vad ni tror kommer att hända och hur det märks', 'Hur mycket en fullskalig lösning kostar'], correct: 1, explain: 'Förutsägelsen gör det möjligt att bli överraskad. Utan den är det lätt att i efterhand tycka att resultatet var väntat.' },
+    for: ['ledare', 'chef'],
   },
   {
     id: 'beslutsanteckning',
@@ -58,6 +66,8 @@ export const METHODS: Method[] = [
     template: ['Vad trodde vi', 'Vad såg vi', 'Vad ändrades', 'Vad gör vi härnäst'],
     evidence: [{ text: 'Metaanalys om teamreflektion och debriefing.', url: 'https://pubmed.ncbi.nlm.nih.gov/23516804/' }],
     follows: 'Om anteckningarna används igen i nästa fråga.',
+    quiz: { q: 'Vilka fyra delar har en beslutsanteckning?', options: ['Mål, budget, tidplan, risker', 'Vad vi trodde, vad vi såg, vad som ändrades, vad vi gör härnäst', 'Problem, lösning, ansvarig, datum'], correct: 1, explain: 'Att skriva vad man trodde innan gör lärandet synligt. Det är det som gör anteckningen användbar för nästa person.' },
+    for: ['ledare', 'chef', 'samordnare'],
   },
   {
     id: 'nytta',
@@ -69,6 +79,8 @@ export const METHODS: Method[] = [
     template: ['Nytta för vem', 'Kostnad för vem', 'Vad ett införande kräver', 'Osäkerheter'],
     evidence: [{ text: 'Värdemodellen: genomförandeanalys och nyttokalkyl (SKR).', url: 'https://skr.se/halsaochsjukvard/implementeringavinnovationerivarden/nyttoochgenomforandekalkylforinnovationerivarden/genomforandeanalysochnyttokalkylforinnovationer.9410.html' }],
     follows: 'Om införandebeslutet fattades med underlaget.',
+    quiz: { q: 'När behövs en fullständig nyttokalkyl?', options: ['Innan ni gör den första intervjun', 'När ett beslut om införande ska fattas', 'Aldrig, en känsla räcker'], correct: 1, explain: 'Tidigt räcker en enkel värdehypotes. En fullständig kalkyl kostar tid och blir bättre när ni vet mer.' },
+    for: ['chef', 'samordnare'],
   },
   {
     id: 'oversikt',
@@ -80,6 +92,60 @@ export const METHODS: Method[] = [
     template: ['Nyttoägare', 'Kunskapsläge', 'Förvaltning och finansiering', 'Specialistbesked', 'Beslutsfattare'],
     evidence: [{ text: 'MRC:s ramverk för komplexa interventioner.', url: 'https://www.bmj.com/content/374/bmj.n2061.full' }],
     follows: 'Om beslutet fattades på rätt nivå.',
+    quiz: { q: 'Ett test på en enhet gick bra. Räcker det för att införa i hela regionen?', options: ['Ja, om resultatet var tydligt', 'Inte alltid. Användning, effekt, kostnad och följder behöver bedömas där beslutet ska gälla', 'Ja, om chefen vill'], correct: 1, explain: 'Ett test svarar på en avgränsad fråga. Ett brett införande kräver underlag på den nivå där beslutet gäller.' },
+    for: ['chef', 'samordnare'],
+  },
+  {
+    id: 'premortem',
+    action: 'Gör en förhandsobduktion',
+    answers: 'Vad som kan gå fel, innan det händer.',
+    tip: 'Tänk er att testet har misslyckats. Skriv varför det gick så.',
+    why: 'Att föreställa sig att något redan har hänt gör det lättare att se orsaker. Det ger också den tystaste i rummet en ursäkt att säga det som ingen vill säga.',
+    exercise: ['Säg: det är tre månader senare och testet misslyckades.', 'Alla skriver i tysthet ner orsaker i fem minuter.', 'Gå laget runt, en orsak i taget.', 'Välj de två viktigaste och gör något åt dem nu.'],
+    template: ['Det gick fel för att', 'Hur troligt', 'Vad vi gör nu', 'Vem'],
+    evidence: [{ text: 'Klein (2007), förhandsobduktion. Mitchell, Russo och Pennington (1989): att föreställa sig ett utfall som redan inträffat ger fler förklaringar.' }],
+    follows: 'Om ni ändrade något i planen efteråt.',
+    quiz: { q: 'Hur inleds en förhandsobduktion?', options: ['Vi listar allt som kan gå bra', 'Vi tänker oss att det redan har misslyckats och skriver varför', 'Vi frågar chefen vad hen tror'], correct: 1, explain: 'Att utgå från att misslyckandet redan har skett gör det lättare att se och säga orsakerna.' },
+    for: ['ledare', 'chef', 'samordnare'],
+  },
+  {
+    id: 'omdaplan',
+    action: 'Gör en om–då-plan',
+    answers: 'Hur ett åtagande faktiskt blir av.',
+    tip: 'Skriv när och var det ska göras: ”Om det är tisdag efter morgonmötet, då ringer jag tre resenärer.”',
+    why: 'Planer som anger en konkret situation och en handling genomförs betydligt oftare än allmänna avsikter.',
+    exercise: ['Välj ett åtagande som har stått still.', 'Skriv: Om (situation), då (handling).', 'Lägg in situationen i kalendern.'],
+    template: ['Om', 'Då', 'Om något hindrar, då'],
+    evidence: [{ text: 'Gollwitzer och Sheeran (2006), metaanalys av om–då-planer: medelstor till stor effekt på att mål blir av.' }],
+    follows: 'Om åtagandet blev klart till sitt datum.',
+    quiz: { q: 'Vilken formulering gör det mest troligt att åtagandet blir av?', options: ['Jag ska försöka intervjua några resenärer snart', 'Om det är tisdag efter morgonmötet, då ringer jag tre resenärer', 'Intervjuer är viktiga för oss'], correct: 1, explain: 'En konkret situation kopplad till en handling fungerar som en påminnelse när situationen uppstår.' },
+    for: ['ledare', 'medarbetare', 'specialist'],
+  },
+  {
+    id: 'styrdiagram',
+    action: 'Följ data över tid',
+    answers: 'Om en förändring verkligen gjorde skillnad.',
+    tip: 'Mät varje vecka och rita en linje. Två mätpunkter, före och efter, kan lura er.',
+    why: 'Allt varierar. Först när ni ser variationen över tid kan ni skilja en verklig förändring från slumpen.',
+    exercise: ['Välj ett enkelt mått som redan finns, till exempel uteblivna besök per vecka.', 'Rita minst åtta veckor före testet.', 'Fortsätt rita under testet och markera när ni ändrade något.'],
+    template: ['Mått', 'Var data finns', 'Vem ritar', 'Ändringar och datum'],
+    evidence: [{ text: 'Benneyan, Lloyd och Plsek (2003): statistisk processtyrning för förbättringsarbete i vården.', url: 'https://qualitysafety.bmj.com/content/12/6/458' }],
+    follows: 'Om beslutet byggde på data över tid.',
+    quiz: { q: 'Uteblivna besök gick från 20 till 15 efter testet. Vad bör ni göra?', options: ['Konstatera att testet fungerade', 'Titta på hur måttet varierade vecka för vecka före och under testet', 'Avbryta, skillnaden är för liten'], correct: 1, explain: 'Utan att se den vanliga variationen går det inte att veta om 15 är en förändring eller en vanlig vecka.' },
+    for: ['ledare', 'specialist', 'samordnare'],
+  },
+  {
+    id: 'trygghet',
+    action: 'Skapa trygghet att säga emot',
+    answers: 'Hur teamet vågar säga att något inte fungerar.',
+    tip: 'Fråga ”vad har vi missat?” och tacka för svaret, även när det är obekvämt.',
+    why: 'Team där man vågar ta upp problem och misstag lär sig mer. Det är chefens och ledarens beteende som sätter tonen.',
+    exercise: ['Börja nästa möte med att berätta om något du själv har haft fel om.', 'Fråga varje person: vad tror du att vi har missat?', 'Säg tack och skriv upp svaret utan att försvara dig.'],
+    template: ['Vad vi har missat', 'Vem tog upp det', 'Vad vi gör'],
+    evidence: [{ text: 'Edmondson (1999): psykologisk trygghet och lärande i arbetsgrupper.' }],
+    follows: 'Om fler säger emot på mötena.',
+    quiz: { q: 'Vad ökar mest chansen att teamet berättar om problem?', options: ['Att chefen själv berättar om något hen haft fel om och tackar för invändningar', 'Att problem rapporteras anonymt varje kvartal', 'Att bara goda resultat redovisas'], correct: 0, explain: 'Ledarens eget beteende visar om det är tryggt att säga emot.' },
+    for: ['chef', 'ledare'],
   },
 ];
 

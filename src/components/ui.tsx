@@ -5,8 +5,9 @@ import { HANDOVER_LABEL, isUnanswered } from '../domain/handover';
 import { formatDate } from '../domain/util';
 import { methodById } from '../content/methods';
 import { useStore } from '../store/StoreContext';
+import { effectiveTips, hidesTipFor } from '../domain/adapt';
 
-export function Icon({ name, size = 22, color = 'currentColor' }: { name: 'pen' | 'search' | 'book' | 'check' | 'flag' | 'arrow' | 'up' | 'down' | 'x' | 'hub'; size?: number; color?: string }) {
+export function Icon({ name, size = 22, color = 'currentColor' }: { name: 'pen' | 'search' | 'book' | 'check' | 'flag' | 'arrow' | 'up' | 'down' | 'x' | 'hub' | 'map' | 'spark' | 'chart' | 'link'; size?: number; color?: string }) {
   const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: color, strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
   switch (name) {
     case 'pen': return <svg {...p}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>;
@@ -18,6 +19,10 @@ export function Icon({ name, size = 22, color = 'currentColor' }: { name: 'pen' 
     case 'up': return <svg {...p}><path d="M7 10v11H4V10zM7 10l4-7a2 2 0 0 1 3 2l-1 5h6a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 21H7" /></svg>;
     case 'down': return <svg {...p}><path d="M17 14V3h3v11zM17 14l-4 7a2 2 0 0 1-3-2l1-5H5a2 2 0 0 1-2-2.3l1.3-7A2 2 0 0 1 6.3 3H17" /></svg>;
     case 'x': return <svg {...p}><path d="M18 6 6 18M6 6l12 12" /></svg>;
+    case 'map': return <svg {...p}><circle cx="6" cy="7" r="2.5" /><circle cx="17" cy="6" r="2" /><circle cx="12" cy="16" r="3" /><path d="m8 8.5 2.5 5M15.5 7.5l-2 6" /></svg>;
+    case 'spark': return <svg {...p}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" /></svg>;
+    case 'chart': return <svg {...p}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>;
+    case 'link': return <svg {...p}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>;
     case 'hub': return <svg {...p}><path d="M12 3v4M12 17v4M3 12h4M17 12h4" /><circle cx="12" cy="12" r="4" /></svg>;
   }
 }
@@ -52,13 +57,18 @@ export function HandoverChip({ h }: { h: Handover }) {
 export function TipCard({ methodId, context }: { methodId: string; context: string }) {
   const { prefs, setPrefs, me } = useStore();
   const [step, setStep] = useState(1);
+  const [open, setOpen] = useState(false);
   const m = methodById(methodId);
   const key = `${methodId}:${context}`;
-  if (!m || prefs.tips === 'av' || prefs.dismissedTips.includes(key)) return null;
+  const tips = effectiveTips(prefs);
+  if (!m || tips === 'av' || prefs.dismissedTips.includes(key) || hidesTipFor(prefs, methodId)) return null;
+  if (tips === 'fa' && !open) {
+    return <button className="btn btn-small btn-ghost" style={{ alignSelf: 'flex-start', color: 'var(--action)' }} onClick={() => setOpen(true)}>Visa tips: {m.action.toLowerCase()}</button>;
+  }
   const fb = prefs.tipFeedback[key];
   return (
     <aside className="card card-tight" aria-label="Tips" style={{ borderColor: '#C8DAF1' }}>
-      <div className="row between">
+      <div className="row between" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
         <span className="eyebrow" style={{ color: 'var(--action)' }}>Tips · {m.action}</span>
         {me && <button className="btn btn-ghost btn-small" aria-label="Dölj tipset" onClick={() => setPrefs({ dismissedTips: [...prefs.dismissedTips, key] })}><Icon name="x" size={18} /></button>}
       </div>

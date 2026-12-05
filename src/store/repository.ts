@@ -3,7 +3,7 @@
 // utan att sidorna behöver ändras.
 
 import type { Database, Need } from '../domain/types';
-import { seed } from './seed';
+import { DB_VERSION, seed } from './seed';
 
 export interface Repository {
   load(): Database;
@@ -36,7 +36,7 @@ export class LocalRepository implements Repository {
     if (raw) {
       try {
         const db = JSON.parse(raw) as Database;
-        if (db.version === 1) return db;
+        if (db.version === DB_VERSION) return db;
       } catch { /* trasig data: börja om */ }
     }
     const fresh = seed();

@@ -1,6 +1,7 @@
 // Exempeldata för demonstration. Alla personer och behov är påhittade.
 import type { Database, Need, Preferences } from '../domain/types';
 import { addDays, todayISO } from '../domain/util';
+import { extraNeeds, extraPeople } from './seedExtra';
 
 export const DEFAULT_PREFS: Preferences = {
   detail: 'kort',
@@ -9,7 +10,14 @@ export const DEFAULT_PREFS: Preferences = {
   digest: 'dagligen',
   dismissedTips: [],
   tipFeedback: {},
+  representation: 'auto',
+  lens: '',
+  viewChoices: {},
+  inferenceOff: [],
+  practice: {},
 };
+
+export const DB_VERSION = 2;
 
 export function seed(now: Date = new Date()): Database {
   const t = todayISO(now);
@@ -112,7 +120,7 @@ export function seed(now: Date = new Date()): Database {
   };
 
   return {
-    version: 1,
+    version: DB_VERSION,
     people: [
       { id: 'lina', name: 'Lina Holm', title: 'Medarbetare, kulturhuset', unit: 'Kultur och bildning', initials: 'LH' },
       { id: 'omar', name: 'Omar Said', title: 'Enhetschef, kulturhuset', unit: 'Kultur och bildning', initials: 'OS' },
@@ -123,6 +131,7 @@ export function seed(now: Date = new Date()): Database {
       { id: 'per', name: 'Per Lund', title: 'Systemförvaltare', unit: 'Systemförvaltningen', initials: 'PL', supportActorId: 'system' },
       { id: 'maria', name: 'Maria Ek', title: 'Dataskyddsombud', unit: 'Dataskydd', initials: 'ME', supportActorId: 'dataskydd' },
       { id: 'karin', name: 'Karin Sjö', title: 'Kvalitetsutvecklare', unit: 'Kvalitetsstödet', initials: 'KS', supportActorId: 'kvalitet' },
+      ...extraPeople,
     ],
     supportActors: [
       { id: 'innovation', name: 'Innovationsstödet', helpsWith: 'Att förstå ett viktigt problem, pröva ett nytt arbetssätt och bli bättre på att göra det själva', duration: 'Från ett samtal till några månaders coachning', requires: 'En chef som äger frågan och avsatt tid för en lokal arbetsledare vid coachning', contactPersonIds: ['erik'] },
@@ -130,7 +139,7 @@ export function seed(now: Date = new Date()): Database {
       { id: 'dataskydd', name: 'Dataskyddsombudet', helpsWith: 'Råd om behandling av personuppgifter. Beslutet fattas av verksamheten', duration: 'Råd inom fyra veckor', requires: 'En avgränsad fråga och underlag', contactPersonIds: ['maria'] },
       { id: 'kvalitet', name: 'Kvalitetsstödet', helpsWith: 'Lokalt förbättringsarbete, uppföljning och mätning', duration: 'Från ett samtal till ett förbättringsarbete', requires: 'En verksamhet som vill följa upp sitt arbete', contactPersonIds: ['karin'] },
     ],
-    needs: [trafik, kultur],
+    needs: [trafik, kultur, ...extraNeeds(d, iso)],
     events: [],
     preferences: {},
   };
