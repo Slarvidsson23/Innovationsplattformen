@@ -95,6 +95,12 @@ with sync_playwright() as pw:
         st['erik'] = logga_in(br, 'erik@test.se', 'Erik Nord', 'ledningskontoret')
         sql("update profiles set is_coordinator = true, is_admin = true where email = 'erik@test.se'")
         p = st['erik']; p.goto(APP + '#/idag'); p.reload()
+        # Ett behov som ingen tagit visas som ett gemensamt kort. Erik tar det i Samordning och får det sedan som sin uppgift.
+        expect(p.locator('text=har ingen som håller i beskedet').first).to_be_visible(timeout=15000)
+        p.goto(APP + '#/samordning/tur')
+        rad = p.locator(f'li.queue-row:has-text("{st["titel"]}")')
+        expect(rad).to_be_visible(timeout=15000); rad.locator('button:has-text("Ta")').click(); p.wait_for_timeout(2500)
+        p.goto(APP + '#/idag')
         expect(p.locator(f'a:has-text("{st["titel"]}")').first).to_be_visible(timeout=15000)
         p.locator(f'a:has-text("{st["titel"]}")').first.click()
         expect(p.locator('#bed-h')).to_be_visible(timeout=10000)
