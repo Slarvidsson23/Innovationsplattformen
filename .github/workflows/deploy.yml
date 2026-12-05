@@ -28,7 +28,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npm run test:sql
+      # Med variablerna satta under Settings → Secrets and variables → Actions → Variables
+      # byggs verktyget mot Supabase med inloggning och delad data. Utan dem byggs demonstrationen.
       - run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

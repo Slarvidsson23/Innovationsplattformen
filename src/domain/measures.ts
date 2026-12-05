@@ -21,7 +21,8 @@ export const GOALS: Goal[] = [
   { id: 'stolar', title: 'Inget faller mellan stolarna', from: 'Undanröja hinder för innovation', icon: 'shield' },
 ];
 
-const SUPPORT = (db: Database) => new Set(db.people.filter((p) => p.supportActorId || p.isCoordinator).map((p) => p.id));
+// Med server är personerna i sammanställningar ersatta av anonym-stod eller anonym-verksamhet.
+const SUPPORT = (db: Database) => new Set([...db.people.filter((p) => p.supportActorId || p.isCoordinator).map((p) => p.id), 'anonym-stod']);
 const days = (a?: string, b?: string) => (a && b ? (new Date(b.slice(0, 10)).getTime() - new Date(a.slice(0, 10)).getTime()) / 86400000 : Infinity);
 const live = (db: Database) => db.needs.filter((n) => n.status !== 'utkast');
 const isCaseNeed = (n: Need) => n.status === 'avslutad' && !!n.assignment?.nextTimeAnswer;

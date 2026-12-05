@@ -1,6 +1,7 @@
 import { ResetButton } from '../components/ResetButton';
 import { useStore } from '../store/StoreContext';
 import { Icon } from '../components/ui';
+import { serverConfigured, supabase, useDemo } from '../store/supabase';
 
 export default function About() {
   const { resetDemo } = useStore();
@@ -49,6 +50,13 @@ export default function About() {
           <li><b>Inga patient- eller personuppgifter</b> skickas till en språkmodell. Det krävs en konsekvensbedömning innan drift.</li>
         </ul>
       </section>
+      {serverConfigured && !supabase && (
+        <section className="card card-accent stack">
+          <h2 className="h2">Logga in på riktigt</h2>
+          <p className="small">Du tittar på demonstrationen. Med inloggning delar du behov och notiser med kollegor.</p>
+          <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => useDemo(false)}>Till inloggningen</button>
+        </section>
+      )}
       <section className="card card-wait stack">
         <h2 className="h2">Börja om</h2>
         <ResetButton onReset={resetDemo} />

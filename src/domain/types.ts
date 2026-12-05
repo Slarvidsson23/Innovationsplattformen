@@ -266,7 +266,12 @@ export interface Need {
   /** Omfattning för införandet. Styr vilka frågor som behöver besvaras. */
   implementationScope?: 'enhet' | 'forvaltning' | 'region';
   /** Uppgifter för publicerade fall. */
-  caseInfo?: { origin: 'demo' | 'dokumenterat'; behaviourChange: string; followUp: string; investigate: string };
+  caseInfo?: { origin: 'demo' | 'dokumenterat'; behaviourChange: string; followUp: string; investigate: string; review?: CaseReview };
+  /** Med server: vad personen får se av behovet enligt åtkomstmatrisen, och vilken version som lästes. */
+  _access?: 'full' | 'recipient' | 'summary';
+  _version?: number;
+  /** Diarienummer när behovet skickades in. Ett inskickat behov kan vara allmän handling. */
+  registry?: { dnr: string; registeredAt: ISODate; secrecyCheck: boolean; server?: string };
   /** Den som tagit emot ett besked och tagit nästa steg själv. */
   beskedAck?: { by: string; at: ISODate; asCommitment: boolean };
 }
@@ -281,6 +286,33 @@ export interface AppEvent {
   text: string;
   notify: string[];
   read: string[];
+  /** Påminnelser skapas av verktyget och har en nyckel så att samma påminnelse aldrig skickas två gånger. */
+  kind?: 'handelse' | 'paminnelse';
+  key?: string;
+}
+
+/** Granskning innan ett fall märks som dokumenterat och får publiceras som öppna data. */
+export interface CaseReview {
+  status: 'granskas' | 'verifierat' | 'atervisat';
+  requestedBy: string;
+  requestedAt: ISODate;
+  /** Personer som måste godkänna: helhetsägaren och den lokala ledaren. */
+  reviewers: string[];
+  approvals: { by: string; at: ISODate; facts: boolean; noPersonalData: boolean; openData: boolean; note?: string }[];
+  returned?: { by: string; at: ISODate; note: string };
+  verifiedAt?: ISODate;
+}
+
+export interface DiaryEntry {
+  dnr: string;
+  needId: string;
+  at: ISODate;
+  handling: 'Inkommet behov' | 'Besked' | 'Avslut av stödet' | 'Verifierat fall';
+  title: string;
+  unit: string;
+  by: string;
+  /** Sant om texten kan innehålla uppgifter som behöver sekretessprövas. */
+  secrecyCheck: boolean;
 }
 
 export interface Preferences {
@@ -337,6 +369,8 @@ export interface Database {
   externalSignals?: ExternalSignal[];
   /** Bevakning av teman: vem som får en notis när ett nytt behov inom temat kommer in. */
   themeWatches?: Record<string, string[]>;
+  /** Diariet: registrerade handlingar med diarienummer. */
+  diarium?: DiaryEntry[];
 }
 
 export type CriterionVerdict = 'starkt' | 'klarlaggas' | 'svagt';

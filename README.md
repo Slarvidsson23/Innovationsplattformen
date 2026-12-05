@@ -15,6 +15,15 @@ Det här är en **fungerande demonstrationsversion**. Den bygger på design- och
 | Lokal arbetsledare | Ta på sig föreslagna steg, registrera ett eget test med observation, bekräfta avslut eller be om mer stöd |
 | Alla | Idag-vy med det som väntar på ens svar, notiser, beslutsanteckningar, hur bilden av problemet ändrats, metodkort med tipstrappa och en profil med egna inställningar |
 
+### Server, diarium, verifierade fall och licens
+
+- **Inloggning och delad data** med Supabase inom EU: engångslänk via e-post, åtkomstregler i databasen enligt åtkomstmatrisen, versionskontroll och realtid. Se [supabase/README.md](supabase/README.md). Utan server körs demonstrationen som tidigare.
+- **Påminnelser och notiser via e-post:** samma påminnelseregler i demonstrationen och på servern (`src/domain/reminders.ts`). Direkta notiser, dagliga eller veckovisa sammanfattningar och tysta timmar 18–07.
+- **Diarium:** diarienummer vid inskick, besked, avslut och verifierat fall i samma ärende, och export av ärendeförteckning (`/diarium`).
+- **Verifierade fall:** helhetsägaren och den lokala ledaren bekräftar fakta, att texten saknar personuppgifter och att fallet får publiceras. Servern lämnar bara ut verifierade fall i det öppna API:t.
+- **Licens:** koden under EUPL 1.2 (`LICENSE`), öppna data under CC0 1.0 (`LICENSE-DATA`). OpenAPI-beskrivning i `api/openapi.json`.
+- **Tester:** `npm test` (domänen), `npm run test:sql` (schema och åtkomstregler i Postgres), `e2e/` (genomspelningar i webbläsare).
+
 ### Design, process, mått och lärande
 
 - **Region Uppsalas grafiska profil:** liljeröd, Source Sans 3, ljusgrå bakgrund, plattor med nästan raka hörn och rundade knappar. Mörkt läge följer systeminställningen. Designlagret finns i `src/design.css`.
@@ -182,7 +191,7 @@ Appen använder relativa sökvägar och hash-routing (`#/behov/...`), så den fu
 ### Innan du publicerar publikt
 
 - Demonstrationen innehåller **påhittade personer och behov**. Den visar Region Uppsalas namn i rubriken. Kontrollera med kommunikationsavdelningen att det är okej att publicera den under regionens namn, eller byt rubriken i `src/App.tsx`.
-- Välj en licens. För offentlig sektor är [EUPL-1.2](https://joinup.ec.europa.eu/collection/eupl) vanlig. Lägg licenstexten i en fil som heter `LICENSE`.
+- Koden är licensierad under [EUPL-1.2](LICENSE). Öppna data är fria att använda enligt [CC0 1.0](LICENSE-DATA).
 - Bannern ”Demonstration. Allt sparas bara i den här webbläsaren” ska ligga kvar så länge ingen riktig server används.
 
 ## Arkitektur

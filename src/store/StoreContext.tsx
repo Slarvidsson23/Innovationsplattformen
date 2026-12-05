@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AppEvent, BeskedType, Commitment, Database, DecisionNote, Need, OwnerChoice, Person, Preferences } from '../domain/types';
 import { applyHandoverAction, createHandover, type HandoverAction } from '../domain/handover';
 import { confirmClosure, decideMoreSupport, proposeClosure, requestMoreSupport } from '../domain/closure';
@@ -13,10 +13,16 @@ import { addAssessment, createObstacle } from '../domain/coordination';
 import { DEFAULT_PREFS } from './seed';
 import { withOrg, type OrgChoice } from '../domain/org';
 import { suggestTheme } from '../domain/ai';
+import { diaryHooks } from '../domain/diarium';
+import { approveCase, requestReview, returnCase } from '../domain/verification';
+import { dueReminders, toEvents } from '../domain/reminders';
 
 interface Toast { id: number; text: string; kind: 'ok' | 'fel' }
 
 interface Store {
+  /** Lokal demonstration eller delad data på en server. */
+  mode: 'lokal' | 'server';
+  logout: () => void;
   db: Database;
   me: Person | null;
   prefs: Preferences;
@@ -55,6 +61,7 @@ interface Store {
   ackBesked: (needId: string, asCommitment: boolean) => void;
   watchSignal: (signalId: string, w: { trigger: string; decision: string } | null) => void;
   setPrefs: (p: Partial<Preferences>) => void;
+  caseReview: (needId: string, a: { type: 'begar' } | { type: 'godkann'; facts: boolean; noPersonalData: boolean; openData: boolean; note?: string } | { type: 'atervisa'; note: string }) => void;
   /** Ändrar förvaltning, enhet, nivå och stödroll i den egna profilen. */
   setOrg: (c: OrgChoice) => void;
   resetDemo: () => void;
@@ -83,7 +90,21 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
     window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5000);
   }, []);
 
-  const commit = useCallback((next: Database) => { setDb(next); repo.save(next); }, [repo]);
+  // Påminnelser i demonstrationen. Med server skapas de av en schemalagd funktion i stället.
+  useEffect(() => {
+    if (repo.kind !== 'lokal') return;
+    const due = dueReminders(db);
+    if (due.length) setDb((prev) => { const next = { ...prev, events: [...prev.events, ...toEvents(dueReminders(prev))] }; repo.save(next, prev); return next; });
+  }, [repo]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Server: ta emot ändringar som andra har gjort, och visa fel från servern.
+  useEffect(() => repo.subscribe?.((remote) => setDb(remote)), [repo]);
+  useEffect(() => {
+    const onErr = (e: Event) => toast((e as CustomEvent<string>).detail, 'fel');
+    window.addEventListener('innov-fel', onErr);
+    return () => window.removeEventListener('innov-fel', onErr);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const commit = useCallback((next: Database) => { setDb((prev) => { repo.save(next, prev); return next; }); }, [repo]);
 
   /** Kör en ändring på ett behov. Domänfel visas som begripliga meddelanden. */
   const mutateNeed = useCallback(
@@ -92,12 +113,15 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         const n = cur.needs.find((x) => x.id === needId);
         if (!n) return cur;
         try {
-          const res = fn(n);
+          const res0 = fn(n);
+          // Diariet: inskick, besked, avslut och verifierade fall registreras som handlingar.
+          const reg = diaryHooks(cur, n, res0.need, meId ?? 'okand');
+          const res = { ...res0, need: reg.need };
           const events = res.event
             ? [...cur.events, { id: uid('h'), at: new Date().toISOString(), actorId: meId ?? 'okand', needId, read: [], ...res.event }]
             : cur.events;
-          const next = { ...cur, needs: cur.needs.map((x) => (x.id === needId ? res.need : x)), events };
-          repo.save(next);
+          const next = { ...reg.db, needs: cur.needs.map((x) => (x.id === needId ? res.need : x)), events };
+          repo.save(next, cur);
           if (res.ok) window.setTimeout(() => toast(res.ok!), 0);
           // Små vinster: en ny milstolpe visas för den som har spelinslag på.
           const before = new Set(milestonesOf(n).map((m) => m.text));
@@ -127,7 +151,10 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
       person,
       need: (id) => db.needs.find((n) => n.id === id) ?? deviceDrafts.find((n) => n.id === id),
 
-      login: (personId) => { setMeId(personId); repo.saveSession(personId); setToasts([]); },
+      mode: repo.kind,
+      logout: () => { void import('./supabase').then(({ supabase }) => supabase?.auth.signOut()); },
+      login: (personId) => {
+        if (repo.kind === 'server') return; setMeId(personId); repo.saveSession(personId); setToasts([]); },
 
       saveDraft: (draft) => {
         if (!me) {
@@ -170,12 +197,13 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         // Den som bevakar ett tema får veta att något kommit in, men inte vad, eftersom hen inte deltar i behovet.
         const watchEv: AppEvent[] = watchers.length ? [{ id: uid('h'), at: ev.at, actorId: m.id, needId: '', href: '/oversikt/landskap', text: `Ett nytt behov inom ${draft.theme.toLowerCase()} har kommit in.`, notify: watchers, read: [] }] : [];
         const exists = db.needs.some((x) => x.id === draft.id);
-        commit({ ...db, needs: exists ? db.needs.map((x) => (x.id === draft.id ? updated : x)) : [...db.needs, updated], events: [...db.events, ev, ...watchEv] });
+        const reg = diaryHooks(db, db.needs.find((x) => x.id === draft.id), updated, m.id);
+        commit({ ...reg.db, needs: exists ? db.needs.map((x) => (x.id === draft.id ? reg.need : x)) : [...db.needs, reg.need], events: [...db.events, ev, ...watchEv] });
         if (deviceDrafts.some((d) => d.id === draft.id)) {
           const next = deviceDrafts.filter((d) => d.id !== draft.id);
           setDeviceDrafts(next); repo.saveDeviceDrafts(next);
         }
-        return updated;
+        return reg.need;
       },
 
       giveBesked: (needId, type, reason, nextStep, iTakeNextStep, pause) =>
@@ -517,6 +545,22 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         const cur = { ...DEFAULT_PREFS, ...db.preferences[me.id] };
         commit({ ...db, preferences: { ...db.preferences, [me.id]: { ...cur, ...p } } });
       },
+
+      caseReview: (needId, a) =>
+        mutateNeed(needId, (n) => {
+          const m = require();
+          if (a.type === 'begar') {
+            const next = requestReview(n, m.id);
+            return { need: next, event: { text: `${m.name} ber dig granska fallet ”${n.title}” innan det märks som dokumenterat och publiceras som öppna data.`, notify: next.caseInfo!.review!.reviewers.filter((x) => x !== m.id), href: `/fall/${n.id}` }, ok: 'Granskningen är begärd.' };
+          }
+          if (a.type === 'godkann') {
+            const next = approveCase(n, m.id, a);
+            const done = next.caseInfo?.review?.status === 'verifierat';
+            return { need: next, event: done ? { text: `Fallet ”${n.title}” är verifierat och kan publiceras som öppna data.`, notify: [next.caseInfo!.review!.requestedBy].filter((x) => x !== m.id), href: `/fall/${n.id}` } : undefined, ok: done ? 'Fallet är verifierat.' : 'Ditt godkännande är sparat. Fallet väntar på den andra granskaren.' };
+          }
+          const next = returnCase(n, m.id, a.note);
+          return { need: next, event: { text: `${m.name} har återvisat fallet ”${n.title}”: ${a.note}`, notify: [next.caseInfo!.review!.requestedBy], href: `/fall/${n.id}` }, ok: 'Fallet är återvisat med din kommentar.' };
+        }),
 
       setOrg: (c) => {
         if (!me) return;

@@ -6,8 +6,13 @@ import type { Database, Need } from '../domain/types';
 import { DB_VERSION, seed } from './seed';
 
 export interface Repository {
+  /** Lokal demonstration eller delad data på en server. */
+  readonly kind: 'lokal' | 'server';
   load(): Database;
-  save(db: Database): void;
+  /** Sparar. Den tidigare versionen skickas med så att en server bara behöver ta emot det som ändrats. */
+  save(db: Database, prev?: Database): void;
+  /** Server: anropas när andra har ändrat data. */
+  subscribe?(cb: (db: Database) => void): () => void;
   reset(): Database;
   /** Utkast utan inloggning sparas bara på enheten. */
   loadDeviceDrafts(): Need[];
@@ -31,6 +36,7 @@ function safeSet(key: string, value: string | null): void {
 }
 
 export class LocalRepository implements Repository {
+  readonly kind = 'lokal' as const;
   load(): Database {
     const raw = safeGet(DB_KEY);
     if (raw) {

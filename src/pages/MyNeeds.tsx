@@ -67,7 +67,7 @@ export default function MyNeeds() {
     .sort((a, b) => state.group === 'steg' ? STEPS.findIndex((s) => s.id === a[0]) - STEPS.findIndex((s) => s.id === b[0]) : a[0].localeCompare(b[0], 'sv'));
   const counts = rows.reduce<Partial<Record<ProcessStep, number>>>((m, r) => ({ ...m, [r.step]: (m[r.step] ?? 0) + 1 }), {});
   const href = (n: Need) => (n.status === 'utkast' ? `/guide/${n.id}` : `/behov/${n.id}`);
-  const title = (r: Row) => (r.a.kind === 'mottagare' ? r.a.handovers[0].question : r.n.title);
+  const title = (r: Row) => (r.a.kind === 'mottagare' ? r.a.handovers[0].question : r.n.title || `Behov i ${r.n.unit}`);
   const waitingCount = rows.filter((r) => r.mine).length;
 
   return (

@@ -5,6 +5,8 @@ import type { Person } from './types';
 import { CHEFSNIVAER, LEDNINGSNIVAER, SAMORDNARROLLER, forvaltning, nivaLabel, stodroll, type Niva } from '../content/organisation';
 
 export interface OrgChoice {
+  /** Namn sätts vid första inloggningen med server. */
+  name?: string;
   forvaltningId: string;
   enhet: string;
   level: Niva;
@@ -20,8 +22,11 @@ export function withOrg(p: Person, c: OrgChoice): Person {
   const isLeader = c.level !== 'medarbetare' && !political;
   const base = role?.title ?? (isLeader ? nivaLabel(c.level) : political ? nivaLabel(c.level) : (c.jobTitle?.trim() || p.jobTitle || 'Medarbetare'));
   const enhet = c.enhet.trim();
+  const name = c.name?.trim() || p.name;
   return {
     ...p,
+    name,
+    initials: name.split(/\s+/).map((x) => x[0] ?? '').join('').slice(0, 2).toUpperCase() || p.initials,
     forvaltningId: c.forvaltningId,
     enhet,
     level: c.level,

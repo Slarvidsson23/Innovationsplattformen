@@ -28,6 +28,7 @@ export function CoordinationNav() {
       {me?.isCoordinator && <NavLink to="/samordning"><Icon name="inbox" size={16} />Inflöde och uppdrag</NavLink>}
       <NavLink to="/oversikt" className={() => (location.hash.includes('/oversikt') ? 'active' : '')}><Icon name="chart" size={16} />Översikt</NavLink>
       <NavLink to="/matt"><Icon name="target" size={16} />Mål och mått</NavLink>
+      <NavLink to="/diarium"><Icon name="save" size={16} />Diarium</NavLink>
       <NavLink to="/styrdokument"><Icon name="doc" size={16} />Styrdokument</NavLink>
     </nav>
   );

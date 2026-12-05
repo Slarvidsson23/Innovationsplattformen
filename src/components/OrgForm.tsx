@@ -4,19 +4,20 @@ import { ALL_ORGS_FOR_FORM, NIVAER, STODROLLER, forvaltning, type Niva } from '.
 import { canSeeOverview } from '../domain/org';
 
 /** Personens plats i regionen: förvaltning, enhet, nivå och eventuell stödroll. */
-export function OrgForm() {
-  const { me, setOrg } = useStore();
+export function OrgForm({ onboarding }: { onboarding?: boolean } = {}) {
+  const { me, setOrg, mode } = useStore();
   const [f, setF] = useState(me?.forvaltningId ?? 'ledningskontoret');
   const [enhet, setEnhet] = useState(me?.enhet ?? '');
   const [level, setLevel] = useState<Niva>(me?.level ?? 'medarbetare');
   const [roll, setRoll] = useState(me?.stodrollId ?? '');
   const [job, setJob] = useState(me?.jobTitle ?? '');
+  const [name, setName] = useState(me?.name ?? '');
   if (!me) return null;
   const org = forvaltning(f);
   const political = f === 'politik';
   const levels = NIVAER.filter((n) => (political ? n.id === 'politiker' || n.id === 'politiskt_stod' : n.id !== 'politiker' && n.id !== 'politiskt_stod'));
   const lvl = levels.some((n) => n.id === level) ? level : levels[0].id;
-  const changed = f !== me.forvaltningId || enhet !== (me.enhet ?? '') || lvl !== me.level || roll !== (me.stodrollId ?? '') || job !== (me.jobTitle ?? '');
+  const changed = (onboarding && name.trim().length > 1) || f !== me.forvaltningId || enhet !== (me.enhet ?? '') || lvl !== me.level || roll !== (me.stodrollId ?? '') || job !== (me.jobTitle ?? '');
   const preview = { ...me, level: lvl, isCoordinator: ['innovationsradgivare', 'innovationsledare'].includes(roll) };
 
   return (
@@ -26,6 +27,12 @@ export function OrgForm() {
         <p className="small muted">Förvaltningarna och rollerna är Region Uppsalas. Nivån styr vad du ser av sammanställningar över många behov. Din profil syns fortfarande bara för dig.</p>
       </div>
       <div className="form-grid">
+        {onboarding && (
+          <div className="field" style={{ gridColumn: '1 / -1' }}>
+            <label htmlFor="org-namn">Ditt namn</label>
+            <input id="org-namn" type="text" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Förnamn Efternamn" />
+          </div>
+        )}
         <div className="field">
           <label htmlFor="org-f">Förvaltning</label>
           <select id="org-f" className="input" value={f} onChange={(e) => { setF(e.target.value); setEnhet(''); }}>
@@ -52,7 +59,7 @@ export function OrgForm() {
               <option value="">Ingen. Jag arbetar i verksamheten</option>
               {STODROLLER.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
             </select>
-            <span className="xs muted">{roll ? 'Du tar emot frågor för stödfunktionen och syns som kontakt i stödkatalogen.' : 'Välj en roll om du tar emot frågor från verksamheterna.'}</span>
+            <span className="xs muted">{roll ? 'Du tar emot frågor för stödfunktionen och syns som kontakt i stödkatalogen.' : 'Välj en roll om du tar emot frågor från verksamheterna.'}{mode === 'server' && ['innovationsradgivare', 'innovationsledare'].includes(roll) && !me.isCoordinator ? ' Rollen som mottagning för nya behov ges av en administratör.' : ''}</span>
           </div>
         )}
         {!political && !roll && lvl === 'medarbetare' && (
@@ -66,7 +73,7 @@ export function OrgForm() {
         {canSeeOverview(preview) ? 'Du kommer att se sammanställningar över många behov, men aldrig vad enskilda personer har gjort.' : 'Du ser de behov du deltar i. Sammanställningar över många behov är för stödteamet och ledningen, från verksamhetschef och uppåt.'}
       </p>
       <div className="row">
-        <button className="btn btn-primary" disabled={!changed} onClick={() => setOrg({ forvaltningId: f, enhet, level: lvl, stodrollId: political ? undefined : roll || undefined, jobTitle: job })}>Spara</button>
+        <button className="btn btn-primary" disabled={!changed} onClick={() => setOrg({ name: onboarding ? name : undefined, forvaltningId: f, enhet, level: lvl, stodrollId: political ? undefined : roll || undefined, jobTitle: job })}>{onboarding ? 'Kom igång' : 'Spara'}</button>
       </div>
     </section>
   );

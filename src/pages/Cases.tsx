@@ -84,6 +84,8 @@ function CaseView({ n }: { n: Need }) {
         <h1 className="h1" style={{ marginTop: 6 }}>{n.title}</h1>
       </div>
 
+      <CaseReviewPanel n={n} />
+
       <ol className="case-story">
         <li>
           <h2 className="h2" style={{ fontSize: 18 }}>Första problembilden</h2>
@@ -171,6 +173,52 @@ function UseAsTemplate({ n }: { n: Need }) {
 }
 
 function Origin({ n }: { n: Need }) {
+  const r = n.caseInfo?.review;
+  if (r?.status === 'verifierat') return <span className="chip chip-good" title="Granskat och godkänt av verksamheten"><Icon name="check" size={12} /> Verifierat fall</span>;
+  if (r?.status === 'granskas') return <span className="chip chip-wait" title="Verksamheten granskar fallet">Granskas</span>;
   const doc = n.caseInfo?.origin === 'dokumenterat';
   return <span className={`chip ${doc ? 'chip-good' : ''}`} title={doc ? 'Granskat av verksamheten' : 'Påhittat för att visa formatet'}>{doc ? 'Dokumenterat fall' : 'Demoexempel'}</span>;
+}
+
+/** Granskning: helhetsägaren och den lokala ledaren godkänner innan fallet märks verifierat och publiceras som öppna data. */
+function CaseReviewPanel({ n }: { n: Need }) {
+  const { me, person, caseReview } = useStore();
+  const [checks, setChecks] = useState({ facts: false, noPersonalData: false, openData: false });
+  const [note, setNote] = useState('');
+  if (!me) return null;
+  const r = n.caseInfo?.review;
+  const involved = n.participants.some((p) => p.personId === me.id) || me.isCoordinator;
+  if (!involved && !r) return null;
+  if (r?.status === 'verifierat') {
+    return <section className="card card-good stack" style={{ gap: 6 }} aria-label="Verifiering"><b><Icon name="check" size={16} /> Verifierat {formatDate(r.verifiedAt)}</b><span className="small">Godkänt av {r.approvals.map((a) => person(a.by)?.name).join(' och ')}. Fallet får publiceras som öppna data enligt CC0.</span></section>;
+  }
+  if (!r || r.status === 'atervisat') {
+    return involved ? (
+      <section className="card stack" aria-label="Verifiering">
+        <span className="eyebrow"><Icon name="shield" size={14} /> {r ? 'Återvisat' : 'Demoexempel'}</span>
+        {r?.returned && <p className="small"><b>{person(r.returned.by)?.name}:</b> <i>{r.returned.note}</i></p>}
+        <p className="small">Ett fall märks som verifierat först när helhetsägaren och den lokala ledaren har bekräftat att fakta stämmer, att texten saknar person- och patientuppgifter och att det får publiceras som öppna data.</p>
+        <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => caseReview(n.id, { type: 'begar' })}>Be verksamheten granska fallet</button>
+      </section>
+    ) : null;
+  }
+  const mine = r.reviewers.includes(me.id) && !r.approvals.some((a) => a.by === me.id);
+  return (
+    <section className={`card stack ${mine ? 'card-accent' : 'card-wait'}`} aria-labelledby="gr-h">
+      <span id="gr-h" className="eyebrow"><Icon name="shield" size={14} /> Granskas</span>
+      <p className="small">Begärd av {person(r.requestedBy)?.name} {formatDate(r.requestedAt)}. Granskare: {r.reviewers.map((id) => `${person(id)?.name}${r.approvals.some((a) => a.by === id) ? ' (godkänt)' : ''}`).join(', ')}.</p>
+      {mine && (
+        <div className="stack">
+          {([['facts', 'Fakta i fallet stämmer'], ['noPersonalData', 'Texten saknar person- och patientuppgifter'], ['openData', 'Fallet får publiceras som öppna data (CC0)']] as const).map(([k, l]) => (
+            <label key={k} className={`checkbox ${checks[k] ? 'checked' : ''}`}><input type="checkbox" checked={checks[k]} onChange={(e) => setChecks({ ...checks, [k]: e.target.checked })} /><span>{l}</span></label>
+          ))}
+          <div className="field"><label htmlFor="gr-not">Kommentar (krävs om du återvisar)</label><input id="gr-not" type="text" value={note} onChange={(e) => setNote(e.target.value)} /></div>
+          <div className="row">
+            <button className="btn btn-primary" disabled={!checks.facts || !checks.noPersonalData || !checks.openData} onClick={() => caseReview(n.id, { type: 'godkann', ...checks, note })}>Godkänn fallet</button>
+            <button className="btn btn-ghost" onClick={() => caseReview(n.id, { type: 'atervisa', note })}>Återvisa med kommentar</button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
 }

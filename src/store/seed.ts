@@ -3,6 +3,7 @@ import type { Database, Need, Preferences } from '../domain/types';
 import { addDays, todayISO } from '../domain/util';
 import { extraNeeds, extraPeople } from './seedExtra';
 import { PEOPLE, SUPPORT_ACTORS } from './people';
+import { backfillDiarium } from '../domain/diarium';
 
 export const DEFAULT_PREFS: Preferences = {
   detail: 'kort',
@@ -27,9 +28,13 @@ export const DEFAULT_PREFS: Preferences = {
   channel: 'verktyget',
 };
 
-export const DB_VERSION = 8;
+export const DB_VERSION = 9;
 
 export function seed(now: Date = new Date()): Database {
+  return backfillDiarium(baseSeed(now));
+}
+
+function baseSeed(now: Date): Database {
   const t = todayISO(now);
   const d = (n: number) => addDays(t, n);
   const iso = (n: number) => new Date(now.getTime() + n * 86400000).toISOString();

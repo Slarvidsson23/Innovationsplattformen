@@ -21,14 +21,17 @@ import ProcessPage from './pages/ProcessPage';
 import StyrdokumentPage from './pages/StyrdokumentPage';
 import MeasuresPage from './pages/MeasuresPage';
 import MedalsPage from './pages/MedalsPage';
+import DiariumPage from './pages/DiariumPage';
 import { canSeeOverview } from './domain/org';
 import { ALL_ORGS_FOR_FORM } from './content/organisation';
+import { OrgForm } from './components/OrgForm';
+import { PageHeader } from './components/kit';
 
 /** Sidor som hör till Lära i huvudmenyn. */
 export const LEARN = ['/larande', '/fall', '/stod', '/metod', '/kollegor', '/medaljer', '/process', '/styrdokument'];
 
 function Header() {
-  const { db, me, login } = useStore();
+  const { db, me, login, mode, logout } = useStore();
   const { pathname } = useLocation();
   const unread = me ? db.events.filter((e) => e.notify.includes(me.id) && !e.read.includes(me.id)).length : 0;
   return (
@@ -44,7 +47,8 @@ function Header() {
               <NavLink to="/idag"><Icon name="home" size={18} />Idag{unread > 0 && <span className="badge" aria-label={`${unread} nya`}>{unread}</span>}</NavLink>
               <NavLink to="/behov" end><Icon name="layers" size={18} />Behov</NavLink>
               {me.isCoordinator ? <NavLink to="/samordning" className={({ isActive }) => (isActive || pathname.startsWith('/oversikt') || pathname.startsWith('/matt') ? 'active' : '')}><Icon name="hub" size={18} />Samordning</NavLink>
-                : canSeeOverview(me) ? <NavLink to="/oversikt" className={({ isActive }) => (isActive || pathname.startsWith('/matt') ? 'active' : '')}><Icon name="chart" size={18} />Översikt</NavLink> : null}
+                : canSeeOverview(me) ? <NavLink to="/oversikt" className={({ isActive }) => (isActive || pathname.startsWith('/matt') ? 'active' : '')}><Icon name="chart" size={18} />Översikt</NavLink>
+                : me.stodrollId === 'arkivarie' ? <NavLink to="/diarium"><Icon name="save" size={18} />Diarium</NavLink> : null}
               <NavLink to="/larande" className={() => (LEARN.some((x) => pathname.startsWith(x)) ? 'active' : '')}><Icon name="book" size={18} />Lära</NavLink>
               <NavLink to="/profil"><Icon name="user" size={18} />Min profil</NavLink>
             </>
@@ -59,11 +63,20 @@ function Header() {
           )}
         </nav>
         <div className="userbox">
-          <label htmlFor="login" className="sr-only">Logga in som</label>
-          <select id="login" value={me?.id ?? ''} onChange={(e) => login(e.target.value || null)}>
-            <option value="">Inte inloggad</option>
-            {ALL_ORGS_FOR_FORM.map((o) => { const ps = db.people.filter((p) => (p.forvaltningId ?? '') === o.id); return ps.length ? <optgroup key={o.id} label={o.name}>{ps.map((p) => <option key={p.id} value={p.id}>{p.name} – {p.title}</option>)}</optgroup> : null; })}
-          </select>
+          {mode === 'server' ? (
+            <span className="row" style={{ gap: 8, color: '#fff' }}>
+              {me && <Link to="/profil" style={{ color: '#fff', fontWeight: 600, textDecoration: 'none' }}>{me.name || 'Min profil'}</Link>}
+              <button className="btn btn-small" onClick={logout}>Logga ut</button>
+            </span>
+          ) : (
+            <>
+              <label htmlFor="login" className="sr-only">Logga in som</label>
+              <select id="login" value={me?.id ?? ''} onChange={(e) => login(e.target.value || null)}>
+                <option value="">Inte inloggad</option>
+                {ALL_ORGS_FOR_FORM.map((o) => { const ps = db.people.filter((p) => (p.forvaltningId ?? '') === o.id); return ps.length ? <optgroup key={o.id} label={o.name}>{ps.map((p) => <option key={p.id} value={p.id}>{p.name} – {p.title}</option>)}</optgroup> : null; })}
+              </select>
+            </>
+          )}
         </div>
       </div>
     </header>
@@ -85,10 +98,26 @@ function ScrollTop() {
   return null;
 }
 
+/** Första inloggningen med server: namn och plats i regionen innan man börjar. */
+function Onboarding() {
+  return (
+    <main className="page page-narrow stack-lg">
+      <PageHeader eyebrow="Välkommen" icon="user" title="Berätta vem du är" lead="Namn, förvaltning och nivå syns för kollegor i regionen. Dina inställningar och din profil i övrigt syns bara för dig." />
+      <OrgForm onboarding />
+    </main>
+  );
+}
+
 export default function App() {
+  const { mode, me, db } = useStore();
+  if (mode === 'server' && db.people.length > 0 && me && !me.name) {
+    return <><Header /><Onboarding /><Toasts /></>;
+  }
   return (
     <>
-      <div className="demo-band"><strong>Demonstration.</strong> Allt sparas bara i den här webbläsaren. Skriv inga patient- eller personuppgifter. <Link to="/om" style={{ color: '#A9C4E6' }}>Läs mer</Link></div>
+      {mode === 'server'
+        ? <div className="demo-band"><strong>Prototyp.</strong> Data delas med kollegor och sparas hos regionens leverantör inom EU. Skriv inga patient- eller personuppgifter. <Link to="/om" style={{ color: '#f3c6dc' }}>Läs mer</Link></div>
+        : <div className="demo-band"><strong>Demonstration.</strong> Allt sparas bara i den här webbläsaren. Skriv inga patient- eller personuppgifter. <Link to="/om" style={{ color: '#f3c6dc' }}>Läs mer</Link></div>}
       <Header />
       <ScrollTop />
       <main>
@@ -114,6 +143,7 @@ export default function App() {
           <Route path="/styrdokument" element={<StyrdokumentPage />} />
           <Route path="/matt" element={<MeasuresPage />} />
           <Route path="/medaljer" element={<MedalsPage />} />
+          <Route path="/diarium" element={<DiariumPage />} />
           <Route path="/om" element={<About />} />
           <Route path="*" element={<div className="page"><h1 className="h1">Sidan finns inte</h1><p className="lead"><Link to="/">Till startsidan</Link></p></div>} />
         </Routes>

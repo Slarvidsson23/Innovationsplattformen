@@ -111,6 +111,7 @@ export default function Guide() {
           <div><dt className="xs muted">Behov</dt><dd style={{ margin: 0, fontWeight: 600 }}>{submitted.title}</dd></div>
           <div><dt className="xs muted">Skickat</dt><dd style={{ margin: 0 }}>{formatDateTime(submitted.submittedAt)}</dd></div>
           <div><dt className="xs muted">Tas emot av</dt><dd style={{ margin: 0 }}>Mottagningen på Region Uppsala Innovation</dd></div>
+          {submitted.registry && <div><dt className="xs muted">Diarienummer</dt><dd style={{ margin: 0, fontWeight: 600 }} className="tabular">{submitted.registry.dnr}</dd></div>}
           <div><dt className="xs muted">Besked senast</dt><dd style={{ margin: 0, fontWeight: 600 }}>{formatDate(beskedDue(submitted), true)}</dd></div>
         </dl>
         <p>Du får ett besked med en namngiven mottagare. Tills dess äger du behovet och kan ändra det.</p>

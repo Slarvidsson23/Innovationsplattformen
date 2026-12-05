@@ -1,0 +1,398 @@
+// GENERERAD av scripts/sync-functions.mjs från src/domain. Ändra i originalet och kör npm run sync:functions.
+// Domänmodell för Innovationsplattformen.
+// Motsvarar datamodellen i utvecklingsspecifikationen, avsnitt 3.
+
+export type ISODate = string; // 'YYYY-MM-DD' eller full ISO-tid
+
+export interface Person {
+  id: string;
+  name: string;
+  /** Visningstitel: yrkestitel och enhet. Räknas fram av withOrg när profilen ändras. */
+  title: string;
+  /** Förvaltningens namn, eller den politiska organisationen. */
+  unit: string;
+  initials: string;
+  /** Förvaltningen, se content/organisation.ts. */
+  forvaltningId?: string;
+  /** Avdelning, enhet eller verksamhet inom förvaltningen, eller styrelse och nämnd för förtroendevalda. */
+  enhet?: string;
+  /** Yrkestitel, till exempel Sjuksköterska. Används när personen inte har en stödroll. */
+  jobTitle?: string;
+  level?: string;
+  /** Yrkesroll i en stödfunktion. Styr vilken stödfunktion personen tar emot frågor för. */
+  stodrollId?: string;
+  /** Satt om personen tar emot frågor för en stödfunktion. */
+  supportActorId?: string;
+  /** Satt om personen kan vara mottagning och stödsamordnare. */
+  isCoordinator?: boolean;
+}
+
+export interface SupportActor {
+  id: string;
+  name: string;
+  /** Var i regionens organisation funktionen finns. */
+  placement?: string;
+  helpsWith: string;
+  duration: string;
+  requires: string;
+  contactPersonIds: string[];
+  /** Tak för hur många fördjupade uppdrag stödaktören tar samtidigt. */
+  cap?: number;
+}
+
+export type NeedStatus = 'utkast' | 'inskickat' | 'besked' | 'pagar' | 'pausad' | 'avslutad';
+
+export type ParticipantRole = 'helhetsagare' | 'lokal' | 'samordnare' | 'bidrag';
+
+export interface Participation {
+  personId: string;
+  role: ParticipantRole;
+}
+
+export interface Answer {
+  text: string;
+  unknown: boolean;
+}
+
+export interface Formulation {
+  text: string;
+  at: ISODate;
+  by: string;
+  reason?: string;
+}
+
+export type BeskedType =
+  | 'vagledning'
+  | 'vagvisning'
+  | 'overlamning'
+  | 'utforskning'
+  | 'coachning'
+  | 'strategiskt'
+  | 'paus'
+  | 'inget_stod';
+
+export interface Besked {
+  type: BeskedType;
+  reason: string;
+  nextStep: string;
+  givenBy: string;
+  at: ISODate;
+  /** Den som utför nästa steg, om det inte är verksamheten själv. Övriga behöver bara läsa beskedet. */
+  nextStepOwnerId?: string;
+}
+
+export type CommitmentStatus = 'foreslaget' | 'bekraftat' | 'pagar' | 'klart' | 'avbrutet';
+
+export interface Commitment {
+  id: string;
+  what: string;
+  /** Bekräftad ägare. Saknas tills någon tagit ansvar. */
+  ownerId?: string;
+  /** Föreslagen ägare. Ger inget ansvar förrän personen bekräftat. */
+  proposedOwnerId?: string;
+  status: CommitmentStatus;
+  due?: ISODate;
+  prepares?: string;
+  reason?: string;
+  /** Steg i vägvalet för införandebeslut, eller återkoppling efter stödet. */
+  kind?: 'moment' | 'infor' | 'uppfoljning';
+  /** Svar eller underlag när ett steg i vägvalet är klart. */
+  answer?: string;
+}
+
+export type HandoverStatus = 'skickad' | 'bekraftad' | 'inte_nu' | 'inte_vi' | 'tillbakalamnad' | 'klar';
+
+export interface HandoverEvent {
+  at: ISODate;
+  by: string;
+  action: string;
+  text?: string;
+}
+
+export interface OwnerChoice {
+  wait?: { until: ISODate };
+  otherWay?: { what: string; proposedOwnerId: string; due: ISODate };
+  escalate?: boolean;
+  at: ISODate;
+}
+
+export interface Handover {
+  id: string;
+  fromId: string;
+  toId: string;
+  question: string;
+  wantedAnswer: string;
+  due: ISODate;
+  status: HandoverStatus;
+  confirmedDue?: ISODate;
+  notNowUntil?: ISODate;
+  suggestion?: string;
+  answer?: string;
+  returnText?: string;
+  ownerChoice?: OwnerChoice;
+  supplements: { at: ISODate; by: string; text: string }[];
+  history: HandoverEvent[];
+}
+
+/** Beslutsanteckningen och återblicken är samma sak, så att ingen skriver samma sak två gånger. */
+export interface DecisionNote {
+  id: string;
+  at: ISODate;
+  by: string;
+  decision: string;
+  believed: string;
+  saw: string;
+  changed: string;
+  next: string;
+  /** De fem frågorna: vilka andra förklaringar finns, vad kan ändra beslutet, vem behöver vara med eller veta. */
+  otherExplanations?: string;
+  canChange?: string;
+  whoNeedsToKnow?: string;
+  /** Dubbelloopsfrågan: justera arbetssättet, eller ompröva antagandet, regeln eller målet bakom det? */
+  doubleLoop?: 'justera' | 'ompröva';
+  doubleLoopText?: string;
+  testId?: string;
+  kind?: 'beslut' | 'aterblick' | 'infor';
+  level?: 'verksamheten' | 'ledningen';
+  basis?: string;
+}
+
+export interface TestPoint { at: ISODate; value: number; note?: string }
+
+export type TestStatus = 'planerat' | 'pagar' | 'klart' | 'beslutat';
+export type TestDecision = 'fortsatt' | 'justera' | 'avsluta' | 'infor';
+
+/** Ett litet test med förutsägelse. Förutsägelsen låses när testet startar. */
+export interface Test {
+  id: string;
+  change: string;
+  prediction: string;
+  measure: string;
+  confidenceBefore: number;
+  ownerId: string;
+  createdBy: string;
+  createdAt: ISODate;
+  plannedEnd: ISODate;
+  startedAt?: ISODate;
+  baseline: TestPoint[];
+  points: TestPoint[];
+  status: TestStatus;
+  result?: string;
+  predictionHeld?: 'ja' | 'delvis' | 'nej';
+  /** Vad som skilde sig från förutsägelsen. */
+  surprise?: string;
+  /** Om testet bygger på ett annat teams fall. */
+  template?: { fromNeedId: string; differs: string; retest: string };
+  /** Om testet är en justering av ett tidigare test. */
+  previousTestId?: string;
+  confidenceAfter?: number;
+  decision?: TestDecision;
+  decisionText?: string;
+  decidedBy?: string;
+  decidedAt?: ISODate;
+}
+
+export type CapabilityState = 'ovar' | 'med_stod' | 'sjalva';
+
+export type ClosureState = 'pagar' | 'foreslaget' | 'avslutat';
+
+export interface SupportRequest {
+  by: string;
+  at: ISODate;
+  text: string;
+  status: 'vantar' | 'beviljad' | 'avslagen';
+  reply?: string;
+  decidedBy?: string;
+}
+
+export interface Assignment {
+  goal: string;
+  localLeadId: string;
+  capabilities: string[];
+  alreadyCan: string;
+  endDate: ISODate;
+  timeFromBusiness: string;
+  timeFromSupport: string;
+  closure: ClosureState;
+  closureProposedBy?: string;
+  closureConfirmedBy?: string;
+  nextTimeAnswer?: string;
+  observations: string[];
+  moreSupport?: SupportRequest;
+  /** Vilket konkret arbete som ska visa att verksamheten kan göra mer själv. */
+  proofWork?: string;
+  /** Uppföljning per avtalad förmåga. Inget betyg, bara vad som visar det. */
+  capabilityStatus?: Record<string, { state: CapabilityState; evidence?: string; at: ISODate; by: string; ledBy?: string; nextBy?: string }>;
+  certificateAt?: ISODate;
+  /** Vem i stödteamet som kan hjälpa den huvudansvariga. */
+  backupId?: string;
+  /** Avslutets tre frågor till chefen. */
+  closureAnswers?: { selfLead: string; nextStepBy: string; returnWhen: string };
+}
+
+export interface Need {
+  id: string;
+  title: string;
+  status: NeedStatus;
+  authorId: string;
+  unit: string;
+  theme: string;
+  createdAt: ISODate;
+  submittedAt?: ISODate;
+  answers: Record<string, Answer>;
+  formulations: Formulation[];
+  participants: Participation[];
+  sharedWith: string[];
+  besked?: Besked;
+  commitments: Commitment[];
+  handovers: Handover[];
+  decisions: DecisionNote[];
+  assignment?: Assignment;
+  pause?: { condition: string; ownerId: string; until: ISODate };
+  nextDecision?: { what: string; byId: string; due: ISODate };
+  milestones: { at: ISODate; text: string; observation?: string }[];
+  tests?: Test[];
+  /** Erkännande mellan kollegor: tack för ett bidrag, direkt i behovet. */
+  thanks?: { id: string; fromId: string; toId: string; for: string; at: ISODate }[];
+  /** Utmaningar som teamet själv väljer. Inga poäng. */
+  challenges?: { id: string; text: string; until: ISODate; chosenBy: string; doneAt?: ISODate }[];
+  /** Vägvalet för införandebeslut. Stegen är åtaganden av typen 'infor'. */
+  implementation?: { startedAt: ISODate; startedBy: string; testId?: string; decisionId?: string };
+  /** Gemensam bedömning mellan inflöde och besked. Flera i stödteamet kan bidra. */
+  assessments?: Assessment[];
+  /** Omprövning innan ett test bestäms: vad vi sett, annan förklaring och vad som skulle ändra uppfattningen. */
+  exploration?: { seen: string; alternative: string; wouldChange: string; by: string; at: ISODate }[];
+  /** Motexempel från kollegor. */
+  counterExamples?: { id: string; by: string; text: string; at: ISODate }[];
+  /** Omfattning för införandet. Styr vilka frågor som behöver besvaras. */
+  implementationScope?: 'enhet' | 'forvaltning' | 'region';
+  /** Uppgifter för publicerade fall. */
+  caseInfo?: { origin: 'demo' | 'dokumenterat'; behaviourChange: string; followUp: string; investigate: string; review?: CaseReview };
+  /** Med server: vad personen får se av behovet enligt åtkomstmatrisen, och vilken version som lästes. */
+  _access?: 'full' | 'recipient' | 'summary';
+  _version?: number;
+  /** Diarienummer när behovet skickades in. Ett inskickat behov kan vara allmän handling. */
+  registry?: { dnr: string; registeredAt: ISODate; secrecyCheck: boolean; server?: string };
+  /** Den som tagit emot ett besked och tagit nästa steg själv. */
+  beskedAck?: { by: string; at: ISODate; asCommitment: boolean };
+}
+
+export interface AppEvent {
+  id: string;
+  at: ISODate;
+  actorId: string;
+  needId: string;
+  /** Länk när händelsen inte gäller ett behov, till exempel en kollegafråga. */
+  href?: string;
+  text: string;
+  notify: string[];
+  read: string[];
+  /** Påminnelser skapas av verktyget och har en nyckel så att samma påminnelse aldrig skickas två gånger. */
+  kind?: 'handelse' | 'paminnelse';
+  key?: string;
+}
+
+/** Granskning innan ett fall märks som dokumenterat och får publiceras som öppna data. */
+export interface CaseReview {
+  status: 'granskas' | 'verifierat' | 'atervisat';
+  requestedBy: string;
+  requestedAt: ISODate;
+  /** Personer som måste godkänna: helhetsägaren och den lokala ledaren. */
+  reviewers: string[];
+  approvals: { by: string; at: ISODate; facts: boolean; noPersonalData: boolean; openData: boolean; note?: string }[];
+  returned?: { by: string; at: ISODate; note: string };
+  verifiedAt?: ISODate;
+}
+
+export interface DiaryEntry {
+  dnr: string;
+  needId: string;
+  at: ISODate;
+  handling: 'Inkommet behov' | 'Besked' | 'Avslut av stödet' | 'Verifierat fall';
+  title: string;
+  unit: string;
+  by: string;
+  /** Sant om texten kan innehålla uppgifter som behöver sekretessprövas. */
+  secrecyCheck: boolean;
+}
+
+export interface Preferences {
+  detail: 'kort' | 'utforlig';
+  tips: 'manga' | 'fa' | 'av';
+  milestones: boolean;
+  digest: 'direkt' | 'dagligen' | 'veckovis';
+  dismissedTips: string[];
+  tipFeedback: Record<string, 'upp' | 'ned'>;
+  /** Hur personen helst ser saker: som bild, som text eller låt verktyget välja. */
+  representation: 'auto' | 'visuell' | 'text';
+  /** Vald startvy. Tom = härleds från personens roller. */
+  lens: '' | RoleLens;
+  /** Senaste valen per vy, t.ex. lista eller tidslinje. Används för att lära sig vad personen föredrar. */
+  viewChoices: Record<string, string[]>;
+  /** Slutsatser personen har stängt av. */
+  inferenceOff: string[];
+  /** Övningar med utspridd repetition (Leitner-lådor). */
+  practice: Record<string, { box: number; due: ISODate; answered: number; correct: number }>;
+  /** Frivillig träning, en fråga om dagen. Skild från tipsen i arbetet. */
+  exercises: boolean;
+  /** Om personen syns i Hitta en kollega. Personen väljer själv. */
+  findable: boolean;
+  /** Inlärning av användningsmönster kräver ett aktivt ja och kan stängas av när som helst. */
+  learningConsent: 'ej_tillfragad' | 'ja' | 'nej';
+  /** Förslag personen har godkänt. Verktyget ändrar aldrig något i tysthet. */
+  inferenceAccepted: string[];
+  /** Självskattad erfarenhet per metod. Styr hur mycket stöd som visas. */
+  experience: Record<string, 'ny' | 'nagon' | 'van'>;
+  /** Teman personen är intresserad av. Styr vilka fall, signaler och utmaningar som visas först. */
+  interests: string[];
+  language: 'klarsprak' | 'lattlast' | 'engelska';
+  /** Medaljer personen redan har sett, som 'id:nivå'. Nya visas med en kort animering. */
+  medalsSeen?: string[];
+  /** Spelinslag på eller av: milstolpar, lärandemärken, utmaningar och upptäcktskartan. */
+  gamification: boolean;
+  channel: 'verktyget' | 'epost';
+}
+
+export type RoleLens = 'samordnare' | 'specialist' | 'chef' | 'ledare' | 'medarbetare';
+
+export interface Database {
+  version: number;
+  people: Person[];
+  supportActors: SupportActor[];
+  needs: Need[];
+  events: AppEvent[];
+  preferences: Record<string, Preferences>;
+  /** Bevakning av signaler: vem bevakar, vad som skulle få oss att agera och vilket beslut det kan påverka. */
+  signalWatches?: Record<string, { ownerId: string; trigger: string; decision: string; at: ISODate }>;
+  /** Frågor mellan kollegor via Hitta en kollega. */
+  colleagueQuestions?: ColleagueQuestion[];
+  obstacles?: Obstacle[];
+  externalSignals?: ExternalSignal[];
+  /** Bevakning av teman: vem som får en notis när ett nytt behov inom temat kommer in. */
+  themeWatches?: Record<string, string[]>;
+  /** Diariet: registrerade handlingar med diarienummer. */
+  diarium?: DiaryEntry[];
+}
+
+export type CriterionVerdict = 'starkt' | 'klarlaggas' | 'svagt';
+export interface Assessment {
+  id: string; by: string; at: ISODate;
+  criteria: Record<string, { verdict: CriterionVerdict; note: string }>;
+  known: string; uncertain: string; nextDecision: string; capability: string;
+  proposal: 'coachning' | 'vagvisning' | 'paus' | 'inget_stod' | 'utforskning' | 'overlamning' | 'vagledning' | 'strategiskt';
+}
+
+/** Ett hinder som en ansvarig funktion behöver lösa. Kopplat till flera behov. */
+export interface Obstacle {
+  id: string; description: string; owningFunction: string; level: 'forvaltning' | 'regionledning';
+  status: 'nytt' | 'agt' | 'pagar' | 'lost'; needIds: string[]; createdBy: string; at: ISODate;
+  ownerId?: string; decision?: { text: string; at: ISODate; by: string };
+}
+
+/** En observation utifrån, till exempel från en Idékraft-ambassadör. */
+export interface ExternalSignal {
+  id: string; by: string; at: ISODate; seen: string; source: string; decision: string; trigger: string;
+  linkedNeedId?: string; linkedQuestion?: string; supporters: string[];
+}
+
+export interface ColleagueQuestion { id: string; fromId: string; toId: string; about: string; text: string; at: ISODate; answer?: string; answeredAt?: ISODate }

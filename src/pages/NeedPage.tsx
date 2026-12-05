@@ -182,7 +182,7 @@ function FullView({ need: n }: { need: Need }) {
   return (
     <div className="page stack-lg">
       <div>
-        <div className="row"><Tag value={n.unit || 'Okänd verksamhet'} />{n.theme && <Tag value={n.theme} />}<span className="chip chip-action">{situation(n)}</span>{n.assignment && n.assignment.closure !== 'avslutat' && <span className="xs muted">Coachning till {formatDate(n.assignment.endDate)}</span>}</div>
+        <div className="row"><Tag value={n.unit || 'Okänd verksamhet'} />{n.theme && <Tag value={n.theme} />}<span className="chip chip-action">{situation(n)}</span>{n.registry && <span className="xs muted tabular" title="Diarienummer">Dnr {n.registry.dnr}</span>}{n.assignment && n.assignment.closure !== 'avslutat' && <span className="xs muted">Coachning till {formatDate(n.assignment.endDate)}</span>}</div>
         <h1 className="h1" style={{ marginTop: 10 }}>{n.title}</h1>
         {n.formulations.at(-1) && n.formulations.at(-1)!.text.trim() !== n.title.trim() && <p className="lead" style={{ marginTop: 6 }}>{n.formulations.at(-1)!.text}</p>}
         <div className="card card-tight" style={{ marginTop: 14 }}><ProcessMap compact current={processStepOf(n)} linkTo={(x) => `/process?steg=${x}`} label="Var behovet är i processen" /></div>

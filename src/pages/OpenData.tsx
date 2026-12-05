@@ -18,7 +18,11 @@ export default function OpenData() {
           <li><a href="api/fall.json">api/fall.json</a>: {cases.length} fall med problembild, test, vardagsförändring, uppföljning och lärdom</li>
           <li><a href="api/metoder.json">api/metoder.json</a>: {methodsFeed().length} metodkort med tips, övning, mall och kunskapsgrund</li>
         </ul>
-        <p className="xs muted">Filerna skapas vid varje bygge och ligger bredvid sidan, till exempel på GitHub Pages. I demonstrationen är alla fall demoexempel, märkta med fältet ursprung. Välj licens innan publicering.</p>
+        <p className="xs muted">Filerna skapas vid varje bygge och ligger bredvid sidan, till exempel på GitHub Pages. Fältet ursprung visar om ett fall är verifierat av verksamheten eller ett demoexempel. Med server finns ett API som bara lämnar ut verifierade fall, beskrivet i <a href="api/openapi.json">api/openapi.json</a>.</p>
+      </section>
+      <section className="card stack">
+        <h2 className="h2" style={{ fontSize: 18 }}>Licens</h2>
+        <p className="small">Öppna data är fria att använda, även kommersiellt och utan att ange källa, enligt <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.sv">CC0 1.0</a>. Koden till verktyget är licensierad under <a href="https://joinup.ec.europa.eu/collection/eupl/eupl-text-eupl-12">EUPL 1.2</a>.</p>
       </section>
       <section className="card stack">
         <h2 className="h2" style={{ fontSize: 18 }}>Exempel: ett fall</h2>
