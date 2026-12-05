@@ -102,40 +102,23 @@ export function AssessmentPanel({ need: n }: { need: Need }) {
 export function Exploration({ need: n }: { need: Need }) {
   const { me, person, explore } = useStore();
   const role = roleOf(n, me?.id ?? null);
-  const [f, setF] = useState({ seen: '', alternative: '', wouldChange: '' });
   const [counter, setCounter] = useState('');
-  const [open, setOpen] = useState(false);
   if (!role && !me?.isCoordinator) return null;
-  const list = n.exploration ?? [];
+  const legacy = (n.exploration ?? []).at(-1);
   const ce = n.counterExamples ?? [];
-  const latest = list.at(-1);
   return (
-    <details id="ompova" className="fold" open={!(n.tests ?? []).length || open}>
-      <summary>Ompröva bilden innan ni bestämmer test <span className="row xs muted" style={{ fontWeight: 400 }}>{ce.length} motexempel <span className="chev" aria-hidden="true">›</span></span></summary>
+    <details id="ompova" className="fold" open={ce.length > 0 && !(n.tests ?? []).length}>
+      <summary>Motexempel <span className="row xs muted" style={{ fontWeight: 400 }}>{ce.length} från kollegor <span className="chev" aria-hidden="true">›</span></span></summary>
       <div className="fold-body stack">
-        <p className="small muted">Tre frågor som hjälper teamet att inte enas för tidigt. Ett motexempel från en kollega är ett bidrag, inte en invändning.</p>
-        {latest && (
+        <p className="small muted">Ett exempel som inte passar bilden hjälper teamet att inte enas för tidigt. Det är ett bidrag, inte en invändning.</p>
+        {legacy && (
           <div className="grid small">
-            <div><p className="xs muted">Vad har vi sett?</p><p>{latest.seen}</p></div>
-            <div><p className="xs muted">Vilken annan förklaring kan stämma?</p><p>{latest.alternative}</p></div>
-            <div><p className="xs muted">Vilken observation skulle få oss att ändra uppfattning?</p><p>{latest.wouldChange}</p></div>
-            <p className="xs muted">{person(latest.by)?.name}, {formatDate(latest.at)}</p>
+            <div><p className="xs muted">Vad vi hade sett</p><p>{legacy.seen}</p></div>
+            <div><p className="xs muted">Annan förklaring</p><p>{legacy.alternative}</p></div>
+            <div><p className="xs muted">Det som skulle ändra vår uppfattning</p><p>{legacy.wouldChange}</p></div>
+            <p className="xs muted">Tidigare omprövning, {person(legacy.by)?.name}, {formatDate(legacy.at)}</p>
           </div>
         )}
-        {(role === 'lokal' || role === 'helhetsagare' || role === 'samordnare') && (
-          <>
-            {!open && <button className="btn btn-small" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(true)}>{latest ? 'Ompröva igen' : 'Svara på de tre frågorna'}</button>}
-            {open && (
-              <div className="stack">
-                <div className="field"><label htmlFor="om-sett">Vad har vi sett?</label><textarea id="om-sett" rows={2} value={f.seen} onChange={(e) => setF({ ...f, seen: e.target.value })} /></div>
-                <div className="field"><label htmlFor="om-annan">Vilken annan förklaring kan stämma?</label><textarea id="om-annan" rows={2} value={f.alternative} onChange={(e) => setF({ ...f, alternative: e.target.value })} /></div>
-                <div className="field"><label htmlFor="om-andra">Vilken observation skulle få oss att ändra uppfattning?</label><textarea id="om-andra" rows={2} value={f.wouldChange} onChange={(e) => setF({ ...f, wouldChange: e.target.value })} /></div>
-                <div className="row"><button className="btn btn-primary" onClick={() => { explore(n.id, { type: 'omprova', ...f }); if (f.seen.trim().length >= 5 && f.alternative.trim().length >= 5 && f.wouldChange.trim().length >= 5) setOpen(false); }}>Spara</button><button className="btn btn-ghost" onClick={() => setOpen(false)}>Avbryt</button></div>
-              </div>
-            )}
-          </>
-        )}
-        <h3 className="small" style={{ fontWeight: 700 }}>Motexempel{ce.length ? ` (${ce.length})` : ''}</h3>
         {ce.map((c) => <p key={c.id} className="small counter">”{c.text}” <span className="xs muted">· {person(c.by)?.name}, {formatDate(c.at)}</span></p>)}
         <div className="row" style={{ alignItems: 'flex-end' }}>
           <div className="field" style={{ flex: '1 1 300px' }}><label htmlFor="mot">Ett exempel som inte passar bilden</label><input id="mot" type="text" value={counter} onChange={(e) => setCounter(e.target.value)} placeholder="Till exempel: en resenär som hittade rätt byte trots störningen" /></div>

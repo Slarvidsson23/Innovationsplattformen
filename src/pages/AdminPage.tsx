@@ -42,7 +42,7 @@ function Roles() {
   const [state, set] = useViewState('admin-roller', { q: '', sel: {}, sort: 'namn', group: 'ingen', view: 'lista' });
   const people = useMemo(() => db.people.filter((p) => p.name !== 'Borttagen användare'), [db.people]);
   const defs = useMemo(() => [
-    { id: 'roll', label: 'Roll', icon: 'shield' as const, get: (p: Person) => [p.isAdmin ? 'Administratör' : '', p.isCoordinator ? 'Mottagning' : '', !p.isAdmin && !p.isCoordinator ? 'Ingen särskild roll' : ''].filter(Boolean) },
+    { id: 'roll', label: 'Roll', icon: 'shield' as const, get: (p: Person) => [p.isAdmin ? 'Administratör' : '', p.isCoordinator ? 'Mottagning' : '', p.isEditor ? 'Redaktör' : '', !p.isAdmin && !p.isCoordinator && !p.isEditor ? 'Ingen särskild roll' : ''].filter(Boolean) },
     { id: 'forv', label: 'Förvaltning', icon: 'building' as const, get: (p: Person) => [p.unit], color: true },
   ], []);
   const text = useCallback((p: Person) => `${p.name} ${p.title} ${p.unit}`, []);
@@ -53,20 +53,21 @@ function Roles() {
       <FilterBar label="Sök personer" state={state} set={set} facets={facets} total={people.length} shown={shown.length} placeholder="Sök på namn, titel eller förvaltning" />
       <div className="table-wrap">
         <table className="ntable table-cards">
-          <thead><tr><th>Person</th><th>Förvaltning</th><th>Mottagning och stödsamordnare</th><th>Administratör</th></tr></thead>
+          <thead><tr><th>Person</th><th>Förvaltning</th><th>Mottagning och stödsamordnare</th><th>Redaktör</th><th>Administratör</th></tr></thead>
           <tbody>
             {sorted.map((p) => (
               <tr key={p.id}>
                 <td data-label="Person"><b>{p.name}</b><div className="xs muted">{p.title}</div></td>
                 <td data-label="Förvaltning"><Tag value={p.unit} /></td>
-                <td data-label="Mottagning"><label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!p.isCoordinator} onChange={(e) => setRoles(p.id, { isCoordinator: e.target.checked, isAdmin: !!p.isAdmin })} aria-label={`Mottagning för ${p.name}`} style={{ width: 20, height: 20, accentColor: 'var(--lilja)' }} /><span className="small">{p.isCoordinator ? 'Ja' : 'Nej'}</span></label></td>
-                <td data-label="Administratör"><label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!p.isAdmin} onChange={(e) => setRoles(p.id, { isCoordinator: !!p.isCoordinator, isAdmin: e.target.checked })} aria-label={`Administratör för ${p.name}`} style={{ width: 20, height: 20, accentColor: 'var(--lilja)' }} /><span className="small">{p.isAdmin ? 'Ja' : 'Nej'}{p.id === me?.id ? ' (du)' : ''}</span></label></td>
+                <td data-label="Mottagning"><label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!p.isCoordinator} onChange={(e) => setRoles(p.id, { isCoordinator: e.target.checked, isAdmin: !!p.isAdmin, isEditor: !!p.isEditor })} aria-label={`Mottagning för ${p.name}`} style={{ width: 20, height: 20, accentColor: 'var(--lilja)' }} /><span className="small">{p.isCoordinator ? 'Ja' : 'Nej'}</span></label></td>
+                <td data-label="Redaktör"><label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!p.isEditor} onChange={(e) => setRoles(p.id, { isCoordinator: !!p.isCoordinator, isAdmin: !!p.isAdmin, isEditor: e.target.checked })} aria-label={`Redaktör för ${p.name}`} style={{ width: 20, height: 20, accentColor: 'var(--lilja)' }} /><span className="small">{p.isEditor ? 'Ja' : 'Nej'}</span></label></td>
+                <td data-label="Administratör"><label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!p.isAdmin} onChange={(e) => setRoles(p.id, { isCoordinator: !!p.isCoordinator, isAdmin: e.target.checked, isEditor: !!p.isEditor })} aria-label={`Administratör för ${p.name}`} style={{ width: 20, height: 20, accentColor: 'var(--lilja)' }} /><span className="small">{p.isAdmin ? 'Ja' : 'Nej'}{p.id === me?.id ? ' (du)' : ''}</span></label></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="tertiary"><Icon name="shield" size={14} /> Personen väljer själv förvaltning, nivå och roll i en stödfunktion i Min profil. Rollerna mottagning och administratör kan bara ges här. Det måste alltid finnas minst en administratör.</p>
+      <p className="tertiary"><Icon name="shield" size={14} /> Personen väljer själv förvaltning, nivå och roll i en stödfunktion i Min profil. Rollerna mottagning, redaktör och administratör kan bara ges här. Redaktören ändrar metodkort, tips och stödkatalog. Det måste alltid finnas minst en administratör.</p>
     </section>
   );
 }

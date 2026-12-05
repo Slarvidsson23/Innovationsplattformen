@@ -131,7 +131,40 @@ with sync_playwright() as pw:
         assert sql("select is_coordinator from profiles where email = 'lina@test.se'")[0][0] is False
     steg('Loggen har ändringarna av behovet, och Lina har ingen extra roll', s7)
 
+    def s8():
+        p = st['erik']; p.goto(APP + '#/admin/roller'); p.reload()
+        expect(p.locator('input[aria-label="Redaktör för Anna Berg"]')).to_be_visible(timeout=15000)
+        p.check('input[aria-label="Redaktör för Anna Berg"]')
+        for _ in range(20):
+            if sql("select is_editor from profiles where email = 'anna@test.se'")[0][0]: break
+            time.sleep(0.5)
+        else: raise AssertionError('Anna fick inte rollen redaktör')
+        a = st['anna']; a.goto(APP + '#/redaktion/metoder/intervju'); a.reload()
+        expect(a.locator('#ed-tip')).to_be_visible(timeout=15000)
+        a.fill('#ed-tip', 'Fråga om senaste gången, och om någon som valde en annan väg.'); a.click('button:text-is("Spara")')
+        for _ in range(20):
+            r = sql("select data->'fields'->>'tip' from shared_items where kind = 'content' and id = 'method:intervju'")
+            if r: break
+            time.sleep(0.5)
+        assert r and 'annan väg' in r[0][0], r
+        l = st['lina']; l.goto(APP + '#/metod/intervju'); l.reload()
+        expect(l.locator('text=någon som valde en annan väg')).to_be_visible(timeout=15000)
+    steg('Erik gör Anna till redaktör, och hennes ändrade tips syns för Lina', s8)
+
+    def s9():
+        p = st['erik']; need = sql("select id from needs where status = 'inskickat'")[0][0]
+        p.goto(APP + f'#/behov/{need}/utskrift/allman'); p.reload()
+        expect(p.locator('h1:has-text("Allmän handling")')).to_be_visible(timeout=15000)
+        p.check('label.check:has-text("Jag har prövat sekretessen") input')
+        with p.expect_download() as d: p.click('button:has-text("Ladda ned PDF")')
+        assert d.value.suggested_filename.startswith('Allman handling IP'), d.value.suggested_filename
+        for _ in range(20):
+            if sql("select count(*) from audit_log where handling = 'utlamnad'")[0][0]: break
+            time.sleep(0.5)
+        else: raise AssertionError('Utlämnandet loggades inte')
+    steg('Erik lämnar ut Linas behov som allmän handling, och det loggas', s9)
+
     br.close()
 
-print(f'\n{7 - len(fel)} av 7 steg godkända')
+print(f'\n{9 - len(fel)} av 9 steg godkända')
 sys.exit(1 if fel else 0)

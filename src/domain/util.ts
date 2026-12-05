@@ -28,6 +28,13 @@ export function formatDate(iso?: string, withDay = false): string {
   return withDay ? `${DAYS[d.getDay()]} ${base}` : base;
 }
 
+/** Datum med år, för handlingar och utskrifter: 5 december 2026. */
+export function longDate(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso.length === 10 ? iso + 'T12:00:00' : iso);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
 export function formatDateTime(iso?: string): string {
   if (!iso) return '';
   const d = new Date(iso);

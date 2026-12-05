@@ -73,7 +73,11 @@ export default function Guide() {
   const resumed = !id && params.get('ny') !== '1'
     ? (me ? db.needs.filter((n) => n.status === 'utkast' && n.authorId === me.id) : store.deviceDrafts).slice().sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0]
     : undefined;
-  const [draft, setDraft] = useState<Need>(() => existing ?? resumed ?? newDraft(me?.id ?? 'enhet'));
+  // Från framsynen: ett scenario kan bli ett behov. Guiden börjar med scenariots grupper och följd.
+  const fromScenario = !existing && !resumed ? (db.scenarios ?? []).find((s) => s.id === params.get('scenario')) : undefined;
+  const [draft, setDraft] = useState<Need>(() => existing ?? resumed ?? (fromScenario
+    ? { ...newDraft(me?.id ?? 'enhet'), origin: { scenarioId: fromScenario.id }, answers: { vem: { text: fromScenario.affected, unknown: false }, idag: { text: fromScenario.consequence, unknown: false } } }
+    : newDraft(me?.id ?? 'enhet')));
   const [step, setStep] = useState(() => {
     const d = existing ?? resumed;
     if (!d) return 0;

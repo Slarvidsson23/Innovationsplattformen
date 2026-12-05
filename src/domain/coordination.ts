@@ -2,6 +2,7 @@
 // Omdömena räknas aldrig ihop till en poäng. De är ett gemensamt underlag för samtalet.
 
 import type { Assessment, CriterionVerdict, Database, Need, Obstacle } from './types';
+import { supportCatalog } from './content';
 import { DomainError, uid } from './util';
 
 /**
@@ -59,7 +60,7 @@ export function capacity(db: Database) {
       backupFor: backup.length,
     };
   });
-  const cap = db.supportActors.find((a) => a.id === 'innovation')?.cap;
+  const cap = supportCatalog(db).find((a) => a.id === 'innovation')?.cap;
   return { rows, total: rows.reduce((s, r) => s + r.hours, 0), activeCount: active.length, cap, inflow: db.needs.filter((n) => n.status === 'inskickat').length };
 }
 
@@ -82,7 +83,7 @@ export function obstacleCandidates(db: Database) {
     for (const h of n.handovers) {
       if (!(h.status === 'inte_nu' || h.status === 'inte_vi' || (h.status === 'tillbakalamnad' && (h.notNowUntil || h.suggestion)))) continue;
       const actorId = db.people.find((p) => p.id === h.toId)?.supportActorId ?? 'ovrigt';
-      const name = db.supportActors.find((a) => a.id === actorId)?.name ?? 'Övriga';
+      const name = supportCatalog(db, true).find((a) => a.id === actorId)?.name ?? 'Övriga';
       const r = byActor.get(actorId) ?? { actor: name, needIds: new Set<string>(), questions: [] };
       r.needIds.add(n.id); r.questions.push(h.question);
       byActor.set(actorId, r);

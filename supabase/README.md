@@ -86,3 +86,13 @@ Migreringen `20261205020000_admin_logg_gallring.sql` lägger till:
 ## Test mot en riktig databas
 
 `.github/workflows/servertest.yml` startar en lokal Supabase i GitHub vid varje push, bygger appen mot den och låter tre personer logga in med riktiga inloggningsmejl. Testet kontrollerar diarienummer, åtkomstregler, roller, logg och registerutdrag. Det körs separat, så ett fel stoppar inte publiceringen.
+
+## Redaktör, framsyn och utlämnande
+
+Migreringen `20261206000000_redaktor_framsyn_utlamnande.sql` lägger till:
+
+- **Rollen redaktör.** Administratören ger rollen under Administration → Roller. Redaktören ändrar metodkort, tips och stödkatalog, som sparas i `shared_items` med typen `content`. Bara redaktörer och administratörer kan skriva där.
+- **Framsyn.** Utmaningsfrågor (`challenge`) ställs av ledningen och stödteamet. Scenarier (`scenario`) kan alla dela och koppla till behov.
+- **Utlämnande av allmän handling.** `disclosure_view` ger registrator, arkivarie och stödteamet den diarieförda delen av ett behov. `log_disclosure` loggar varje utlämnande. Loggen visar utlämnanden som *Lämnade ut handling*.
+
+Kör migreringen i SQL Editor efter de två tidigare, i datumordning.

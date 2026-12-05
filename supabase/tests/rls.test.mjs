@@ -160,4 +160,37 @@ assert.equal(g.utkast, 1); assert.equal(g.notiser, 1);
 assert.equal((await q(`select id from needs where id in ('gammal','b2')`)).map((r) => r.id).join(), 'b2');
 ok('gallring tar bort gamla utkast och notiser men aldrig inskickade behov');
 
-console.log(`\n${passed} av 15 SQL-tester godkända`);
+// 16 Redaktör: bara administratören ger rollen, och bara redaktörer ändrar innehållet.
+await as('lina', () => q(`update profiles set is_editor = true where id = $1`, [U.lina]));
+assert.equal((await q('select is_editor from profiles where id = $1', [U.lina]))[0].is_editor, false);
+const content = JSON.stringify({ id: 'method:intervju', kind: 'method', targetId: 'intervju', fields: { tip: 'Fråga om senaste gången.' }, by: U.lina, at: new Date().toISOString(), history: [] });
+await assert.rejects(as('lina', () => q(`insert into shared_items (kind, id, data) values ('content', 'method:intervju', $1::jsonb)`, [content])));
+await as('sara', () => q('select public.set_roles($1, false, false, true)', [U.lina]));
+assert.match((await as('sara', () => q(`select beskrivning from audit_log where handling = 'roll' and rad = $1 order by id desc limit 1`, [U.lina])))[0].beskrivning, /Fick rollen redaktör/);
+await as('lina', () => q(`insert into shared_items (kind, id, data) values ('content', 'method:intervju', $1::jsonb)`, [content]));
+assert.equal((await as('david', () => q(`select count(*)::int c from shared_items where kind = 'content'`)))[0].c, 1);
+await as('david', () => q(`update shared_items set data = '{}' where kind = 'content'`));
+assert.equal((await q(`select data->'fields'->>'tip' t from shared_items where kind = 'content'`))[0].t, 'Fråga om senaste gången.');
+await as('sara', () => q('select public.set_roles($1, true, true)', [U.sara]));
+assert.equal((await q('select is_editor from profiles where id = $1', [U.lina]))[0].is_editor, true);
+ok('bara administratören ger rollen redaktör, och bara redaktörer ändrar metodkort och stödkatalog');
+
+// 17 Utmaningsfrågor ställs av ledningen eller stödteamet. Scenarier kan alla dela.
+const ch = JSON.stringify({ id: 'utm1', question: 'Hur påverkar tätare störningar tillgången?', why: 'Beredskapsplanen', horizon: '1–3 år', status: 'oppen', by: U.sara, at: new Date().toISOString() });
+await assert.rejects(as('david', () => q(`insert into shared_items (kind, id, data) values ('challenge', 'utm1', $1::jsonb)`, [ch])));
+await as('sara', () => q(`insert into shared_items (kind, id, data) values ('challenge', 'utm1', $1::jsonb)`, [ch]));
+await as('david', () => q(`insert into shared_items (kind, id, data) values ('scenario', 'sc1', '{"id":"sc1","title":"Längre avbrott"}'::jsonb)`));
+await as('lina', () => q(`update shared_items set data = data || '{"needId":"b1"}' where kind = 'scenario' and id = 'sc1'`));
+assert.equal((await q(`select data->>'needId' n from shared_items where id = 'sc1'`))[0].n, 'b1');
+ok('utmaningsfrågor ställs av ledningen, scenarier delas och kopplas till behov av alla');
+
+// 18 Utlämnande: registratorn ser den diarieförda delen, och utlämnandet loggas.
+await assert.rejects(as('david', () => q('select public.disclosure_view($1)', ['b1'])), /behorighet/);
+const rec = (await as('elin', () => q('select public.disclosure_view($1) r', ['b1'])))[0].r;
+assert.equal(rec.answers.vem.text, 'Föreningar'); assert.match(rec.registry.dnr, /^IP/); assert.deepEqual(rec.commitments, []);
+await assert.rejects(as('david', () => q('select public.log_disclosure($1, $2)', ['b1', 'test'])), /behorighet/);
+await as('elin', () => q('select public.log_disclosure($1, $2)', ['b1', 'IP2026-00001: 1 uppgift maskerad']));
+assert.equal((await as('elin', () => q(`select count(*)::int c from audit_log where handling = 'utlamnad' and rad = 'b1'`)))[0].c, 1);
+ok('registratorn ser bara den diarieförda delen, och varje utlämnande loggas');
+
+console.log(`\n${passed} av 18 SQL-tester godkända`);

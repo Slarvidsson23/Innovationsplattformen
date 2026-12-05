@@ -8,7 +8,7 @@ import { casesFeed, openApiSpec } from './openData';
 import type { Database } from './types';
 
 const now = new Date('2026-12-05T09:00:00');
-const db = seed(now);
+const db = seed(now, { scale: false });
 const need = (d: Database, id: string) => d.needs.find((n) => n.id === id)!;
 
 describe('diarium', () => {

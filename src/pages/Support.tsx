@@ -1,4 +1,5 @@
 import { LearnNav } from '../components/SubNav';
+import { supportCatalog } from '../domain/content';
 import { Link } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
 import { useCallback, useMemo, useState, type CSSProperties } from 'react';
@@ -32,7 +33,7 @@ export default function Support() {
     { id: 'plats', label: 'Var i regionen', icon: 'building' as const, get: (a: SupportActor) => [a.placement?.startsWith('Vårdförvaltningarna') ? 'Vårdförvaltningarna' : a.placement?.includes('ledningskontoret') || a.placement?.startsWith('Ledningskontoret') ? 'Ledningskontoret' : 'Förvaltningarna'] },
   ], []);
   const text = useCallback((a: SupportActor) => `${a.name} ${a.placement ?? ''} ${a.helpsWith} ${a.requires} ${(SITUATION[a.id] ?? []).join(' ')}`, []);
-  const { shown, facets } = useFacets(db.supportActors, state, defs, text);
+  const { shown, facets } = useFacets(supportCatalog(db), state, defs, text);
   return (
     <div className="page stack-lg">
       <LearnNav />

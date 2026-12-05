@@ -8,7 +8,8 @@ function openData(): Plugin {
   return {
     name: 'oppna-data',
     generateBundle() {
-      const db = seed();
+      // Öppna data visar bara de utvalda fallen, inte demonstrationens genererade behov.
+      const db = seed(undefined, { scale: false });
       const emit = (fileName: string, data: unknown) => this.emitFile({ type: 'asset', fileName, source: JSON.stringify(data, null, 2) });
       emit('api/index.json', apiIndex());
       emit('api/fall.json', casesFeed(db));
@@ -21,5 +22,7 @@ function openData(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [react(), openData()],
+  // Demonstrationen behöver ingen Supabase-klient. Den byts mot en tom modul så att första laddningen blir mindre.
+  resolve: process.env.VITE_DEMO === '1' ? { alias: { '@supabase/supabase-js': '/src/store/supabaseStub.ts' } } : undefined,
   test: { globals: true, environment: 'node', include: ['src/**/*.test.ts'] },
 });

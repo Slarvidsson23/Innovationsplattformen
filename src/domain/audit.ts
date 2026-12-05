@@ -32,10 +32,25 @@ export function auditEntries(prev: Database, next: Database, actor: string): Aud
   for (const x of next.people) {
     const p = people.get(x.id);
     if (!p || p === x) continue;
-    const roll = [!!p.isCoordinator !== !!x.isCoordinator ? `${x.isCoordinator ? 'Fick' : 'Förlorade'} rollen mottagning` : '', !!p.isAdmin !== !!x.isAdmin ? `${x.isAdmin ? 'Fick' : 'Förlorade'} rollen administratör` : ''].filter(Boolean).join(', ');
+    const roll = [!!p.isCoordinator !== !!x.isCoordinator ? `${x.isCoordinator ? 'Fick' : 'Förlorade'} rollen mottagning` : '', !!p.isEditor !== !!x.isEditor ? `${x.isEditor ? 'Fick' : 'Förlorade'} rollen redaktör` : '', !!p.isAdmin !== !!x.isAdmin ? `${x.isAdmin ? 'Fick' : 'Förlorade'} rollen administratör` : ''].filter(Boolean).join(', ');
     out.push(entry(actor, 'profiles', x.id, roll ? 'roll' : 'andrad', changedKeys(p, x), roll));
   }
+  // Delat innehåll: signaler, utmaningsfrågor, scenarier och redaktörens ändringar.
+  const shared: [keyof Database, string][] = [['externalSignals', 'Signal'], ['challenges', 'Utmaningsfråga'], ['scenarios', 'Scenario'], ['contentEdits', 'Innehåll']];
+  for (const [k, label] of shared) {
+    const a = (prev[k] ?? []) as { id: string }[]; const b = (next[k] ?? []) as { id: string }[];
+    if (a === b) continue;
+    const old = new Map(a.map((x) => [x.id, x]));
+    for (const x of b) { const o = old.get(x.id); if (!o) out.push(entry(actor, 'shared_items', x.id, 'skapad', [], label)); else if (o !== x) { const f = changedKeys(o, x); if (f.length) out.push(entry(actor, 'shared_items', x.id, 'andrad', f, label)); } }
+    const ids = new Set(b.map((x) => x.id));
+    for (const x of a) if (!ids.has(x.id)) out.push(entry(actor, 'shared_items', x.id, 'borttagen', [], label));
+  }
   return out;
+}
+
+/** Loggrad när ett behovskort lämnas ut som allmän handling. */
+export function disclosureEntry(actor: string, needId: string, note: string): AuditEntry {
+  return entry(actor, 'needs', needId, 'utlamnad', [], note);
 }
 
 export function withAudit(prev: Database, next: Database, actor: string): Database {
@@ -87,13 +102,13 @@ export function deleteAccount(db: Database, me: string): Database {
   };
 }
 
-export function setRolesLocal(db: Database, by: string, person: string, roles: { isCoordinator: boolean; isAdmin: boolean }): Database {
+export function setRolesLocal(db: Database, by: string, person: string, roles: { isCoordinator: boolean; isAdmin: boolean; isEditor?: boolean }): Database {
   if (!db.people.find((x) => x.id === by)?.isAdmin) throw new DomainError('Bara administratörer ger roller.');
   if (person === by && !roles.isAdmin && db.people.filter((x) => x.isAdmin).length <= 1) throw new DomainError('Det måste finnas minst en administratör.');
   return { ...db, people: db.people.map((x) => (x.id === person ? { ...x, ...roles } : x)) };
 }
 
 export const HANDLING_LABEL: Record<AuditEntry['handling'], string> = {
-  skapad: 'Skapade', andrad: 'Ändrade', borttagen: 'Tog bort', gallrad: 'Gallring', roll: 'Ändrade roller', konto_borttaget: 'Tog bort sitt konto', export: 'Registerutdrag',
+  skapad: 'Skapade', andrad: 'Ändrade', borttagen: 'Tog bort', gallrad: 'Gallring', roll: 'Ändrade roller', konto_borttaget: 'Tog bort sitt konto', export: 'Registerutdrag', utlamnad: 'Lämnade ut handling',
 };
 export const TABELL_LABEL: Record<string, string> = { needs: 'Behov', profiles: 'Person', shared_items: 'Delat', gallring: 'Gallring', diarium: 'Diarium' };

@@ -24,7 +24,8 @@ export const PHASES: { id: Phase; label: string; question: string }[] = [
   { id: 'lara', label: 'Besluta och lära', question: 'Vad betyder det vi såg?' },
   { id: 'infora', label: 'Införa', question: 'Räcker det för att göra det till vardag?' },
 ];
-export const METHOD_PHASE: Record<string, { phase: Phase; moment: string; anchor: 'atagande' | 'tester' | 'aterblick' | 'inforande' }> = {
+/** Grundinnehållet i koden. Redaktörens ändringar läggs ovanpå, se setMethodEdits. */
+const BASE_PHASE: Record<string, { phase: Phase; moment: string; anchor: 'atagande' | 'tester' | 'aterblick' | 'inforande' }> = {
   intervju: { phase: 'forsta', moment: 'När ni ska förstå problemet, innan ni väljer lösning', anchor: 'atagande' },
   premortem: { phase: 'prova', moment: 'När ni planerar ett test, innan ni startar', anchor: 'tester' },
   test: { phase: 'prova', moment: 'När ni planerar och genomför ett test', anchor: 'tester' },
@@ -36,7 +37,7 @@ export const METHOD_PHASE: Record<string, { phase: Phase; moment: string; anchor
   oversikt: { phase: 'infora', moment: 'När ett test gått bra och ni överväger införande', anchor: 'inforande' },
 };
 
-export const METHODS: Method[] = [
+const BASE_METHODS: Method[] = [
   {
     id: 'intervju',
     action: 'Intervjua dem som berörs',
@@ -169,4 +170,32 @@ export const METHODS: Method[] = [
   },
 ];
 
+/** Metodkorten som visas: grundinnehållet med redaktörens ändringar. Uppdateras av setMethodEdits. */
+export let METHODS: Method[] = BASE_METHODS;
+export let METHOD_PHASE: Record<string, { phase: Phase; moment: string; anchor: 'atagande' | 'tester' | 'aterblick' | 'inforande' }> = BASE_PHASE;
+export const BASE_METHOD_LIST: readonly Method[] = BASE_METHODS;
+export const BASE_METHOD_PHASE = BASE_PHASE;
+
 export const methodById = (id: string) => METHODS.find((m) => m.id === id);
+
+const EMPTY_METHOD: Omit<Method, 'id'> = { action: '', answers: '', tip: '', why: '', exercise: [], template: [], evidence: [], follows: '', quiz: { q: '', options: [], correct: 0, explain: '' }, for: ['medarbetare', 'ledare'] };
+
+/** Lägger redaktörens ändringar ovanpå grundinnehållet. Dolda kort visas inte, nya kort läggs sist. */
+export function setMethodEdits(edits: import('../domain/types').ContentEdit[] = []): void {
+  const mine = edits.filter((e) => e.kind === 'method');
+  const byId = new Map(mine.map((e) => [e.targetId, e]));
+  const apply = (m: Method): Method => {
+    const e = byId.get(m.id);
+    if (!e) return m;
+    const f = e.fields as Partial<Record<keyof Method, unknown>>;
+    return { ...m, ...Object.fromEntries(Object.entries(f).filter(([k]) => k in EMPTY_METHOD && k !== 'quiz' && k !== 'evidence')) } as Method;
+  };
+  const added = mine.filter((e) => e.isNew && !BASE_METHODS.some((m) => m.id === e.targetId)).map((e) => apply({ ...EMPTY_METHOD, id: e.targetId }));
+  METHODS = [...BASE_METHODS, ...added].filter((m) => !byId.get(m.id)?.hidden).map(apply);
+  const phases = { ...BASE_PHASE };
+  for (const e of mine) {
+    const ph = e.fields.phase as Phase | undefined; const mo = e.fields.moment as string | undefined;
+    if (ph || mo) phases[e.targetId] = { phase: ph ?? phases[e.targetId]?.phase ?? 'forsta', moment: mo ?? phases[e.targetId]?.moment ?? '', anchor: phases[e.targetId]?.anchor ?? 'atagande' };
+  }
+  METHOD_PHASE = phases;
+}

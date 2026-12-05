@@ -4,7 +4,7 @@ import { startImplementation, SCOPE_QUESTIONS, implementationSteps } from './sta
 import { casesFeed, methodsFeed } from './openData';
 
 const now = new Date('2026-12-05T10:00:00Z');
-const db = seed(now);
+const db = seed(now, { scale: false });
 const get = (id: string) => db.needs.find((n) => n.id === id)!;
 const full = Object.fromEntries(CRITERIA.map((c) => [c.id, { verdict: 'klarlaggas' as const, note: '' }]));
 

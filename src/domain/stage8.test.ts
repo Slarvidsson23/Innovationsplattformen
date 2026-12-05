@@ -4,7 +4,7 @@ import { auditEntries, deleteAccount, exportMyData, gallra, setRolesLocal, withA
 import { changes } from '../store/remote';
 
 const now = new Date('2026-12-05T09:00:00');
-const db = seed(now);
+const db = seed(now, { scale: false });
 
 describe('logg över ändringar', () => {
   test('ett ändrat behov ger en rad med de fält som ändrades och statusbytet', () => {

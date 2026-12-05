@@ -63,7 +63,7 @@ with sync_playwright() as pw:
     # 10 Processkarta, filter och tavla, mått och medaljer
     login(p,'erik'); p.goto(B+'/behov'); p.wait_for_timeout(300)
     p.click('.facet:has-text("Förvaltning") > summary'); p.click('.facet-opt:has-text("Trafik och samhälle")'); p.wait_for_timeout(200)
-    expect(p.locator('.achip:has-text("Trafik och samhälle")')).to_be_visible(); n=p.locator('.ncard').count(); assert n==2, n
+    expect(p.locator('.achip:has-text("Trafik och samhälle")')).to_be_visible(); n=p.locator('.ncard').count(); assert n>=2, n
     p.click('button:has-text("Tavla")'); p.wait_for_timeout(200); expect(p.locator('.board-col')).to_have_count(7)
     p.click('text=Rensa alla'); p.click('button:has-text("Kort")'); print('10 filter och tavla')
     p.goto(B+'/process'); p.wait_for_timeout(300); p.click('.pnode:has-text("Pröva i liten skala")'); p.wait_for_timeout(200)

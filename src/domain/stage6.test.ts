@@ -8,7 +8,7 @@ import { DEFAULT_PREFS } from '../store/seed';
 import { FORVALTNINGAR } from '../content/organisation';
 import { hueFor } from '../content/tags';
 
-const db = seed(new Date('2026-12-05T09:00:00'));
+const db = seed(new Date('2026-12-05T09:00:00'), { scale: false });
 const need = (id: string) => db.needs.find((n) => n.id === id)!;
 
 describe('processen', () => {

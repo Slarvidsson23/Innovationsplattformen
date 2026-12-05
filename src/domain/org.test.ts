@@ -5,7 +5,7 @@ import { allActions, beskedDue } from './actions';
 import { derivedLens } from './adapt';
 import { FORVALTNINGAR, STODROLLER } from '../content/organisation';
 
-const db = seed(new Date('2026-12-05T09:00:00'));
+const db = seed(new Date('2026-12-05T09:00:00'), { scale: false });
 const p = (id: string) => db.people.find((x) => x.id === id)!;
 
 describe('regionens organisation', () => {

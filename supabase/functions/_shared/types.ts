@@ -23,8 +23,12 @@ export interface Person {
   stodrollId?: string;
   /** Satt om personen tar emot frågor för en stödfunktion. */
   supportActorId?: string;
-  /** Satt om personen kan vara mottagning och stödsamordnare. */
+  /** Satt om personen kan vara mottagning och stödsamordnare. Ges av en administratör. */
   isCoordinator?: boolean;
+  /** Administratör: ger roller, ser loggen och styr gallringen. */
+  isAdmin?: boolean;
+  /** Redaktör: ändrar metodkort, tips och stödkatalog utan att koden ändras. */
+  isEditor?: boolean;
 }
 
 export interface SupportActor {
@@ -98,6 +102,8 @@ export interface Commitment {
   kind?: 'moment' | 'infor' | 'uppfoljning';
   /** Svar eller underlag när ett steg i vägvalet är klart. */
   answer?: string;
+  /** Påminnelser från stödteamet, och om frågan har lyfts till någon som kan besluta. */
+  reminders?: { at: ISODate; by: string; escalatedTo?: string }[];
 }
 
 export type HandoverStatus = 'skickad' | 'bekraftad' | 'inte_nu' | 'inte_vi' | 'tillbakalamnad' | 'klar';
@@ -132,6 +138,26 @@ export interface Handover {
   ownerChoice?: OwnerChoice;
   supplements: { at: ISODate; by: string; text: string }[];
   history: HandoverEvent[];
+  /** Utforskningens sammanfattning, om avsändaren valde att skicka med den. Mottagaren ser bara det här, inte hela behovet. */
+  context?: ExplorationSummary;
+}
+
+/** Överlämningens fyra fält. Den första versionen sparas, så att skillnaden mot den senaste visar vad utforskningen tillförde. */
+export interface ExplorationSummary {
+  seen: string;
+  interpret: string;
+  unknown: string;
+  propose: string;
+}
+
+/** De fem frågorna före första test. Stöd för omdömet, ingen grind. */
+export type PrepQuestionId = 'berors' | 'sett' | 'alternativ' | 'saknas' | 'test';
+export interface TestPreparation {
+  answers: Partial<Record<PrepQuestionId, string>>;
+  /** Vem som beslutar om testet. */
+  deciderId?: string;
+  by: string;
+  at: ISODate;
 }
 
 /** Beslutsanteckningen och återblicken är samma sak, så att ingen skriver samma sak två gånger. */
@@ -262,6 +288,10 @@ export interface Need {
   assessments?: Assessment[];
   /** Omprövning innan ett test bestäms: vad vi sett, annan förklaring och vad som skulle ändra uppfattningen. */
   exploration?: { seen: string; alternative: string; wouldChange: string; by: string; at: ISODate }[];
+  /** De fem frågorna före första test, i den ordning teamet besvarade dem. */
+  testPrep?: TestPreparation[];
+  /** Överlämningens fyra fält. Första posten är den första formuleringen, sista den reviderade. */
+  summaries?: (ExplorationSummary & { by: string; at: ISODate })[];
   /** Motexempel från kollegor. */
   counterExamples?: { id: string; by: string; text: string; at: ISODate }[];
   /** Omfattning för införandet. Styr vilka frågor som behöver besvaras. */
@@ -273,6 +303,8 @@ export interface Need {
   _version?: number;
   /** Diarienummer när behovet skickades in. Ett inskickat behov kan vara allmän handling. */
   registry?: { dnr: string; registeredAt: ISODate; secrecyCheck: boolean; server?: string };
+  /** Om behovet formulerades utifrån ett scenario eller en signal i framsynen. */
+  origin?: { scenarioId?: string; signalId?: string };
   /** Den som tagit emot ett besked och tagit nästa steg själv. */
   beskedAck?: { by: string; at: ISODate; asCommitment: boolean };
 }
@@ -372,6 +404,15 @@ export interface Database {
   themeWatches?: Record<string, string[]>;
   /** Diariet: registrerade handlingar med diarienummer. */
   diarium?: DiaryEntry[];
+  /** Logg över ändringar: vem gjorde vad och när. Innehållet loggas inte, bara vilka fält som ändrades. */
+  audit?: AuditEntry[];
+  /** Gallringsregler i månader. */
+  gallring?: Gallring;
+  /** Utmaningsfrågor från ledningen. */
+  challenges?: ChallengeQuestion[];
+  scenarios?: Scenario[];
+  /** Redaktörens ändringar av metodkort, tips och stödkatalog. */
+  contentEdits?: ContentEdit[];
 }
 
 export type CriterionVerdict = 'starkt' | 'klarlaggas' | 'svagt';
@@ -389,10 +430,81 @@ export interface Obstacle {
   ownerId?: string; decision?: { text: string; at: ISODate; by: string };
 }
 
-/** En observation utifrån, till exempel från en Idékraft-ambassadör. */
+/** En observation utifrån, till exempel från en Idékraft-ambassadör. Signalkortet. */
 export interface ExternalSignal {
   id: string; by: string; at: ISODate; seen: string; source: string; decision: string; trigger: string;
   linkedNeedId?: string; linkedQuestion?: string; supporters: string[];
+  /** Vilka som kan beröras. */
+  affected?: string;
+  /** Vad som är osäkert i tolkningen. */
+  uncertain?: string;
+  /** Vad som skulle tala emot tolkningen. */
+  against?: string;
+  /** Utmaningsfrågan från ledningen som signalen kan belysa. */
+  challengeId?: string;
+}
+
+/** En fråga från ledningen som framsynen ska hjälpa till att besvara. */
+export interface ChallengeQuestion {
+  id: string; by: string; at: ISODate;
+  question: string;
+  /** Varför frågan är viktig och vilket beslut den förbereder. */
+  why: string;
+  /** Tidshorisont, till exempel 1–3 år. */
+  horizon: string;
+  status: 'oppen' | 'stangd';
+  /** Vad ledningen gjorde med det som kom fram, när frågan stängs. */
+  outcome?: string;
+}
+
+/** Ett scenario: pröva flera möjliga framtider innan ni formulerar ett behov. */
+export interface Scenario {
+  id: string; by: string; at: ISODate;
+  title: string;
+  challengeId?: string;
+  signalIds: string[];
+  /** Anta att … */
+  premise: string;
+  /** Två eller fler varianter att pröva mot varandra. */
+  variants: { name: string; text: string }[];
+  /** Vilka grupper som förlorar eller vinner något. */
+  affected: string;
+  /** En möjlig följd som kan bli ett behov. */
+  consequence: string;
+  /** Vad ni gör nu. */
+  next?: { type: 'bevaka' | 'testa' | 'lyft'; text: string; ownerId: string; at: ISODate };
+  /** Behovet som formulerades utifrån scenariot. */
+  needId?: string;
+  /** Kollegor som tolkat scenariot med sin verksamhet. */
+  comments: { id: string; by: string; at: ISODate; text: string }[];
+}
+
+/** En ändring av metodkort, tips eller stödkatalog som en redaktör har gjort. Koden ändras inte. */
+export interface ContentEdit {
+  /** 'method:<id>' eller 'support:<id>'. */
+  id: string;
+  kind: 'method' | 'support';
+  targetId: string;
+  fields: Record<string, string | string[] | number>;
+  hidden?: boolean;
+  /** Nytt innehåll som inte finns i grundutbudet. */
+  isNew?: boolean;
+  by: string;
+  at: ISODate;
+  history: { by: string; at: ISODate; falt: string[] }[];
 }
 
 export interface ColleagueQuestion { id: string; fromId: string; toId: string; about: string; text: string; at: ISODate; answer?: string; answeredAt?: ISODate }
+
+export interface AuditEntry {
+  id: string;
+  at: ISODate;
+  actor: string;
+  tabell: string;
+  rad: string;
+  handling: 'skapad' | 'andrad' | 'borttagen' | 'gallrad' | 'roll' | 'konto_borttaget' | 'export' | 'utlamnad';
+  falt: string[];
+  beskrivning: string;
+}
+
+export interface Gallring { utkastManader: number; notiserManader: number; loggManader: number }

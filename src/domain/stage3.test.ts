@@ -5,7 +5,7 @@ import { adviseNextStep } from './guide';
 import { colleagues, experiencesOf, matches, visibleExperience } from './colleagues';
 import { mapFor } from '../pages/ResponsibilityMap';
 
-const db = seed(new Date('2026-12-05T10:00:00Z'));
+const db = seed(new Date('2026-12-05T10:00:00Z'), { scale: false });
 const get = (id: string) => db.needs.find((n) => n.id === id)!;
 const prefsOf = () => ({ ...DEFAULT_PREFS });
 

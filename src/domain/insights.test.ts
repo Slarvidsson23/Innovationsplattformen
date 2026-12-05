@@ -5,7 +5,7 @@ import { active, answerSuggestion, derivedLens, effectiveTips, inferences, prefe
 import type { Preferences } from './types';
 
 const now = new Date('2026-12-05T10:00:00Z');
-const db = seed(now);
+const db = seed(now, { scale: false });
 const need = (id: string) => db.needs.find((n) => n.id === id)!;
 const prefs = (p: Partial<Preferences> = {}): Preferences => ({ ...DEFAULT_PREFS, ...p });
 

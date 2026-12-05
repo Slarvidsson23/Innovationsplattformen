@@ -2,6 +2,7 @@
 // Måtten gäller flödet och lärandet, aldrig enskilda medarbetare.
 
 import type { Database, Need, Person } from './types';
+import { supportCatalog } from './content';
 import { risksFor } from './risks';
 import { isUnanswered } from './handover';
 import { todayISO } from './util';
@@ -51,7 +52,7 @@ export function waitingBySupport(db: Database, now: Date = new Date()): WaitRow[
     for (const h of n.handovers) {
       if (!['skickad', 'bekraftad', 'inte_nu'].includes(h.status)) continue;
       const actorId = byPerson(h.toId)?.supportActorId ?? 'ovrigt';
-      const r = row(actorId, db.supportActors.find((a) => a.id === actorId)?.name ?? 'Övriga');
+      const r = row(actorId, supportCatalog(db, true).find((a) => a.id === actorId)?.name ?? 'Övriga');
       r.open += 1;
       if (isUnanswered(h, now)) r.overdue += 1;
       const sent = h.history.find((e) => e.action === 'skickad')?.at ?? h.due;
@@ -140,8 +141,15 @@ export function signals(db: Database, now: Date = new Date()): Signal[] {
     const sim = similarNeeds(a, live, 5);
     return { ids: [a.id, ...sim.map((x) => x.need.id)], shared: [...new Set(sim.flatMap((x) => x.shared))] };
   }).filter((g) => g.ids.length >= 2 && new Set(g.ids.map((id) => live.find((n) => n.id === id)!.unit)).size >= 2);
-  const kept = groups.filter((g, i) => !groups.some((o, j) => j !== i && g.ids.every((id) => o.ids.includes(id)) && (o.ids.length > g.ids.length || j < i)));
-  for (const g of kept) {
+  // Grupper som delar minst två behov slås ihop, så att samma mönster inte visas många gånger när behoven är många.
+  const kept: { ids: string[]; shared: string[] }[] = [];
+  for (const g of [...groups].sort((a, b) => b.ids.length - a.ids.length)) {
+    const host = kept.find((k) => g.ids.filter((id) => k.ids.includes(id)).length >= Math.min(2, g.ids.length));
+    if (host) { host.ids = [...new Set([...host.ids, ...g.ids])].slice(0, 12); host.shared = host.shared.filter((w) => g.shared.includes(w)).length ? host.shared.filter((w) => g.shared.includes(w)) : host.shared; }
+    else kept.push({ ids: [...g.ids], shared: [...g.shared] });
+  }
+  kept.sort((a, b) => b.ids.length - a.ids.length);
+  for (const g of kept.slice(0, 8)) {
     const list = g.ids.map((id) => live.find((n) => n.id === id)!);
     const units = new Set(list.map((n) => n.unit));
     out.push({

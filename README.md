@@ -15,6 +15,23 @@ Det här är en **fungerande demonstrationsversion**. Den bygger på design- och
 | Lokal arbetsledare | Ta på sig föreslagna steg, registrera ett eget test med observation, bekräfta avslut eller be om mer stöd |
 | Alla | Idag-vy med det som väntar på ens svar, notiser, beslutsanteckningar, hur bilden av problemet ändrats, metodkort med tipstrappa och en profil med egna inställningar |
 
+### Underlag inför test, framsyn, redaktion, utskrift och skala
+
+- **Utforska och testa** är en egen flik i behovet, så att behovssidan blir kortare för den som leder ett test. Där finns:
+  - de fem frågorna före första test, som stöd för omdömet och med vem som beslutar om testet
+  - överlämningens fyra fält: vad vi har sett, hur vi tolkar det, vad vi ännu inte vet och vad vi föreslår. Den första versionen sparas, så att skillnaden visar vad utforskningen tillförde. Fälten kan skickas med när en fråga lämnas över, och mottagaren ser dem men inte resten av behovet.
+  - motexempel, testslingan och vägvalet för införande
+- **Idékraft och framsyn** (`/framsyn`):
+  - utmaningsfrågor från ledningen, med hur många signaler, scenarier och behov de har gett
+  - signalkort där *vad som är osäkert* är obligatoriskt, tillsammans med vilka som berörs och vad som talar emot
+  - scenarier med minst två varianter. Ett scenario kan bli ett behov direkt i guiden, eller bevakas, testas eller lyftas till beslut.
+- **Redaktion** (`/redaktion`): en redaktör ändrar metodkort, tips och stödkatalog utan att koden ändras. Ändringarna läggs ovanpå grundinnehållet, kan döljas eller återställas och loggas. Rollen ges av en administratör.
+- **Utskrift och PDF** av behovskortet och uppdragskortet (`/behov/:id/utskrift`). Registrator, arkivarie och stödteamet kan lämna ut behovskortet som **allmän handling**: de diarieförda delarna, sekretessprövning per uppgift, maskering med skäl, och logg över varje utlämnande. Utlämnandet nås från diariet.
+- **Samordningen i skala:** *Står på tur* visar inflödet i den ordning beskeden ska lämnas, med ta och fördela. *Påminnelser* samlar allt som passerat sitt datum per person, med påminn, påminn alla och lyft till närmaste chef efter två påminnelser. Kapacitet och Mina behov har egna flikar.
+- **Demonstrationen i skala:** 146 behov, 70 personer, drygt 300 diarieförda handlingar, utmaningsfrågor, signaler, scenarier och hinder, så att det går att se hur verktyget fungerar när det är mycket. Generatorn är deterministisk (`src/store/seedScale.ts`).
+- **Snabbare första laddning:** sidorna laddas först när de öppnas, PDF-stödet först när någon ber om en PDF, och demonstrationen bygger utan Supabase-klienten.
+- **Tillgänglighetsredogörelse** (`/tillganglighet`) enligt lagen om tillgänglighet till digital offentlig service, med kända brister, hur tjänsten granskats och ett formulär för att anmäla brister. Meddelanden kan stängas och läsas igen där.
+
 ### Server, diarium, verifierade fall och licens
 
 - **Inloggning och delad data** med Supabase inom EU: engångslänk via e-post, åtkomstregler i databasen enligt åtkomstmatrisen, versionskontroll och realtid. Se [supabase/README.md](supabase/README.md). Utan server körs demonstrationen som tidigare.

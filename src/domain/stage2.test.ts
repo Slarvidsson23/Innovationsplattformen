@@ -5,7 +5,7 @@ import { adviseNextStep } from './guide';
 import type { Need } from './types';
 
 const now = new Date('2026-12-05T10:00:00Z');
-const fresh = () => seed(now);
+const fresh = () => seed(now, { scale: false });
 const get = (db: ReturnType<typeof seed>, id: string) => db.needs.find((n) => n.id === id)!;
 
 describe('testslingan', () => {

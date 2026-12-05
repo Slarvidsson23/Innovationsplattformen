@@ -59,8 +59,11 @@ export default function Today() {
   const mineRest = mine.filter((a) => a !== first);
   const href = (a: Action) => a.href ?? `/behov/${a.needId}?till=${a.anchor}`;
   const myNeeds = db.needs.filter((n) => { const a = accessTo(n, me.id); return a.kind === 'deltagare' || a.kind === 'forfattare'; });
-  const news = db.events.filter((e) => e.notify.includes(me.id)).slice(-8).reverse();
-  const unread = news.filter((e) => !e.read.includes(me.id)).length;
+  // Automatiska påminnelser samlas på en rad, så att de inte tränger undan det andra har gjort.
+  const mineEv = db.events.filter((e) => e.notify.includes(me.id));
+  const reminders = mineEv.filter((e) => e.kind === 'paminnelse' && !e.read.includes(me.id)).reverse();
+  const news = (reminders.length > 3 ? mineEv.filter((e) => e.kind !== 'paminnelse') : mineEv).slice(-8).reverse();
+  const unread = news.filter((e) => !e.read.includes(me.id)).length + (reminders.length > 3 ? reminders.length : 0);
   const tone = { action: 'chip-action', progress: 'chip-progress', wait: 'chip-wait' } as const;
 
   const total = waiting.length + mine.length;
@@ -134,7 +137,14 @@ export default function Today() {
                 {unread > 0 && <button className="btn btn-small" onClick={markRead}>Markera som läst</button>}
               </div>
               <ul className="stack small" style={{ listStyle: 'none', padding: 0, margin: '12px 0 0' }}>
-                {news.length === 0 && <li className="muted">Inga notiser ännu.</li>}
+                {news.length === 0 && reminders.length <= 3 && <li className="muted">Inga notiser ännu.</li>}
+                {reminders.length > 3 && (
+                  <li className="reminder-group">
+                    <b><Icon name="bell" size={14} /> {reminders.length} påminnelser om sådant som passerat sitt datum</b>
+                    <ul className="xs" style={{ margin: '4px 0 0', paddingLeft: 18, fontWeight: 400 }}>{reminders.slice(0, 3).map((e) => <li key={e.id}><Link to={e.href ?? `/behov/${e.needId}`}>{e.text}</Link></li>)}</ul>
+                    <Link to={me.isCoordinator ? '/samordning/paminn' : '/behov'} className="xs">{me.isCoordinator ? 'Se alla under Påminnelser' : 'Se det som väntar på dig'} →</Link>
+                  </li>
+                )}
                 {prefs.digest !== 'direkt' && news.length > 0 && <li className="xs muted">Samlat {prefs.digest === 'dagligen' ? 'per dag' : 'per vecka'}, enligt ditt val i profilen.</li>}
                 {news.map((e, i) => (
                   <li key={e.id} style={{ fontWeight: e.read.includes(me.id) ? 400 : 600 }}>

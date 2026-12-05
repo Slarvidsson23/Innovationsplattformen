@@ -52,7 +52,7 @@ export default function DiariumPage() {
       {shown.length === 0 ? <p className="tertiary">Inga handlingar matchar. Handlingar registreras när ett behov skickas in.</p> : (
         <div className="table-wrap">
           <table className="ntable table-cards">
-            <thead><tr><th>Diarienummer</th><th>Datum</th><th>Handling</th><th>Rubrik</th><th>Förvaltning</th><th>Registrerad av</th></tr></thead>
+            <thead><tr><th>Diarienummer</th><th>Datum</th><th>Handling</th><th>Rubrik</th><th>Förvaltning</th><th>Registrerad av</th><th><span className="sr-only">Lämna ut</span></th></tr></thead>
             <tbody>
               {sorted.map((e, i) => (
                 <tr key={e.dnr + e.handling + i}>
@@ -62,13 +62,14 @@ export default function DiariumPage() {
                   <td data-label="Rubrik" className="t-title"><Link to={`/behov/${e.needId}`}>{e.title}</Link></td>
                   <td data-label="Förvaltning"><Tag value={e.unit} /></td>
                   <td data-label="Registrerad av" className="small">{nameOf(e.by)}</td>
+                  <td data-label="">{e.handling === 'Inkommet behov' && <Link className="btn btn-small btn-ghost" to={`/behov/${e.needId}/utskrift/allman`} aria-label={`Lämna ut ${e.dnr} som allmän handling`}><Icon name="doc" size={14} /> Lämna ut</Link>}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      <p className="tertiary"><Icon name="shield" size={14} /> Diariet visar rubrik, förvaltning och handling. Själva behovskortet lämnas ut efter sekretessprövning. Exporten är en ärendeförteckning som registraturen kan läsa in i regionens diarium.</p>
+      <p className="tertiary"><Icon name="shield" size={14} /> Diariet visar rubrik, förvaltning och handling. Själva behovskortet lämnas ut efter sekretessprövning: välj Lämna ut, pröva varje uppgift och ladda ned en PDF. Exporten är en ärendeförteckning som registraturen kan läsa in i regionens diarium.</p>
     </div>
   );
 }

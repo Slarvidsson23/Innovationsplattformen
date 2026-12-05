@@ -4,7 +4,7 @@ import { applyHandoverAction, createHandover, type HandoverAction } from '../dom
 import { confirmClosure, decideMoreSupport, proposeClosure, requestMoreSupport } from '../domain/closure';
 import { beskedDef } from '../domain/besked';
 import { coordinatorId, ownerId, roleOf } from '../domain/access';
-import { DomainError, todayISO, uid } from '../domain/util';
+import { DomainError, addDays, todayISO, uid } from '../domain/util';
 import { LocalRepository, type Repository } from './repository';
 import { chooseChallenge, completeChallenge, milestonesOf, thank } from '../domain/engagement';
 import { ackBesked, addPoint, afterClosure, createTest, decideTest, finishTest, implementationBlockers, setCapability, startImplementation, startTest } from '../domain/stage2';
@@ -16,7 +16,13 @@ import { suggestTheme } from '../domain/ai';
 import { diaryHooks } from '../domain/diarium';
 import { approveCase, requestReview, returnCase } from '../domain/verification';
 import { dueReminders, toEvents } from '../domain/reminders';
-import { deleteAccount, exportMyData, gallra, setRolesLocal, withAudit } from '../domain/audit';
+import { deleteAccount, disclosureEntry, exportMyData, gallra, setRolesLocal, withAudit } from '../domain/audit';
+import type { ContentEdit, ExplorationSummary, PrepQuestionId } from '../domain/types';
+import { addPreparation, addSummary, latestSummary } from '../domain/exploration';
+import { addReminder, claimNeed, escalationTarget, type FollowItem } from '../domain/queue';
+import { createChallenge, createScenario, validateSignal } from '../domain/foresight';
+import { resetEdit, saveEdit, setHidden } from '../domain/content';
+import { setMethodEdits } from '../content/methods';
 
 interface Toast { id: number; text: string; kind: 'ok' | 'fel' }
 
@@ -37,7 +43,24 @@ interface Store {
   shareDraft: (needId: string, personId: string) => void;
   submitNeed: (draft: Need) => Need | undefined;
   giveBesked: (needId: string, type: BeskedType, reason: string, nextStep: string, iTakeNextStep?: boolean, pause?: { ownerId: string; condition: string; until: string }) => void;
-  sendHandover: (needId: string, toId: string, question: string, wantedAnswer: string, due: string) => void;
+  sendHandover: (needId: string, toId: string, question: string, wantedAnswer: string, due: string, withSummary?: boolean) => void;
+  /** De fem frågorna före första test. */
+  prepareTest: (needId: string, answers: Partial<Record<PrepQuestionId, string>>, deciderId: string) => void;
+  /** Överlämningens fyra fält. */
+  summarize: (needId: string, s: ExplorationSummary) => void;
+  /** Påminn om en fråga eller ett åtagande, eller lyft det till någon som kan besluta. */
+  remind: (item: FollowItem, escalate?: boolean) => void;
+  /** Påminner flera på en gång, med ett enda besked. */
+  remindMany: (items: FollowItem[]) => void;
+  /** Ta ett behov i inflödet, eller fördela det till en kollega i stödteamet. */
+  claimNeed: (needId: string, coordId: string) => void;
+  challengeQuestion: (a: { type: 'skapa'; question: string; why: string; horizon: string } | { type: 'stang'; id: string; outcome: string }) => boolean;
+  scenario: (a: { type: 'skapa'; title: string; premise: string; variants: { name: string; text: string }[]; affected: string; consequence: string; challengeId?: string; signalIds?: string[] } | { type: 'kommentar'; id: string; text: string } | { type: 'nasta'; id: string; next: 'bevaka' | 'testa' | 'lyft'; text: string }) => boolean;
+  editContent: (a: { type: 'spara'; kind: ContentEdit['kind']; targetId: string; values: Record<string, string | string[] | number>; isNew?: boolean } | { type: 'dolj'; kind: ContentEdit['kind']; targetId: string; hidden: boolean } | { type: 'aterstall'; id: string }) => boolean;
+  /** Den diarieförda delen av ett behov, för den som prövar ett utlämnande. */
+  fetchRecord: (needId: string) => Promise<Need | undefined>;
+  /** Loggar att ett behovskort lämnats ut som allmän handling. */
+  logDisclosure: (needId: string, note: string) => void;
   handoverAction: (needId: string, handoverId: string, action: HandoverAction) => void;
   ownerChoose: (needId: string, handoverId: string, choice: Omit<OwnerChoice, 'at'>) => void;
   proposeCommitment: (needId: string, c: { what: string; proposedOwnerId?: string; due?: string; prepares?: string }) => void;
@@ -48,7 +71,7 @@ interface Store {
   setBackup: (needId: string, personId: string) => void;
   explore: (needId: string, a: { type: 'omprova'; seen: string; alternative: string; wouldChange: string } | { type: 'motexempel'; text: string } | { type: 'be_om_motexempel' }) => void;
   obstacle: (a: { type: 'skapa'; description: string; owningFunction: string; level: Obstacle['level']; needIds: string[] } | { type: 'koppla'; id: string; needId: string } | { type: 'status'; id: string; status: Obstacle['status']; ownerId?: string } | { type: 'besluta'; id: string; text: string }) => void;
-  externalSignal: (a: { type: 'skapa'; seen: string; source: string; decision: string; trigger: string; linkedNeedId?: string; linkedQuestion?: string } | { type: 'stod'; id: string }) => void;
+  externalSignal: (a: { type: 'skapa'; seen: string; source: string; decision: string; trigger: string; linkedNeedId?: string; linkedQuestion?: string; affected?: string; uncertain?: string; against?: string; challengeId?: string } | { type: 'stod'; id: string }) => boolean | void;
   watchTheme: (theme: string, on: boolean) => void;
   challenge: (needId: string, a: { type: 'valj'; text: string } | { type: 'klar'; id: string }) => void;
   answerColleague: (qid: string, answer: string) => void;
@@ -62,7 +85,7 @@ interface Store {
   ackBesked: (needId: string, asCommitment: boolean) => void;
   watchSignal: (signalId: string, w: { trigger: string; decision: string } | null) => void;
   setPrefs: (p: Partial<Preferences>) => void;
-  setRoles: (personId: string, roles: { isCoordinator: boolean; isAdmin: boolean }) => void;
+  setRoles: (personId: string, roles: { isCoordinator: boolean; isAdmin: boolean; isEditor?: boolean }) => void;
   setGallring: (g: Gallring) => void;
   runGallring: () => Promise<void>;
   exportMyData: () => Promise<unknown>;
@@ -72,6 +95,11 @@ interface Store {
   setOrg: (c: OrgChoice) => void;
   resetDemo: () => void;
   toast: (text: string, kind?: 'ok' | 'fel') => void;
+  dismissToast: (id: number) => void;
+  /** De senaste meddelandena, så att den som missade ett meddelande kan läsa det igen. */
+  toastHistory: (Toast & { at: string })[];
+  /** Anmäl en brist i tillgängligheten. Går till administratörerna. */
+  reportAccessibility: (text: string, page: string) => boolean;
 }
 
 export type TestAct =
@@ -90,12 +118,16 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
   const meIdRef = useRef(meId); meIdRef.current = meId;
   const [deviceDrafts, setDeviceDrafts] = useState<Need[]>(() => repo.loadDeviceDrafts());
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [history, setHistory] = useState<(Toast & { at: string })[]>([]);
 
   const toast = useCallback((text: string, kind: 'ok' | 'fel' = 'ok') => {
     const id = Date.now() + Math.random();
     setToasts((t) => [...t, { id, text, kind }]);
-    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5000);
+    // Felmeddelanden står kvar längre. Alla kan stängas, och de finns kvar under Senaste meddelanden.
+    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'fel' ? 15000 : 7000);
+    setHistory((h) => [{ id, text, kind, at: new Date().toISOString() }, ...h].slice(0, 20));
   }, []);
+  const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
 
   // Påminnelser i demonstrationen. Med server skapas de av en schemalagd funktion i stället.
   useEffect(() => {
@@ -148,6 +180,9 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
     [meId, repo, toast],
   );
 
+  // Redaktörens ändringar av metodkorten läggs ovanpå grundinnehållet innan sidorna ritas.
+  useMemo(() => setMethodEdits(db.contentEdits), [db.contentEdits]);
+
   const store = useMemo<Store>(() => {
     const me = db.people.find((p) => p.id === meId) ?? null;
     const person = (id?: string) => db.people.find((p) => p.id === id);
@@ -155,7 +190,15 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
     const require = () => { if (!me) throw new DomainError('Logga in för att göra det här.'); return me; };
 
     return {
-      db, me, deviceDrafts, toasts, toast,
+      db, me, deviceDrafts, toasts, toast, dismissToast, toastHistory: history,
+      reportAccessibility: (text, page) => {
+        if (!me) { toast('Logga in för att anmäla, eller kontakta regionen på det sätt som anges på sidan.', 'fel'); return false; }
+        if (text.trim().length < 10) { toast('Beskriv vad som inte fungerade, med några ord.', 'fel'); return false; }
+        const admins = db.people.filter((p) => p.isAdmin).map((p) => p.id);
+        commit({ ...db, events: [...db.events, { id: uid('h'), at: new Date().toISOString(), actorId: me.id, needId: '', href: '/tillganglighet', text: `Brist i tillgängligheten anmäld av ${me.name} (${page}): ${text.trim()}`, notify: admins, read: [] }] });
+        toast('Tack. Anmälan har gått till förvaltarna av verktyget, som återkommer till dig.');
+        return true;
+      },
       prefs: { ...DEFAULT_PREFS, ...(meId ? db.preferences[meId] : {}) },
       person,
       need: (id) => db.needs.find((n) => n.id === id) ?? deviceDrafts.find((n) => n.id === id),
@@ -207,7 +250,9 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         const watchEv: AppEvent[] = watchers.length ? [{ id: uid('h'), at: ev.at, actorId: m.id, needId: '', href: '/oversikt/landskap', text: `Ett nytt behov inom ${draft.theme.toLowerCase()} har kommit in.`, notify: watchers, read: [] }] : [];
         const exists = db.needs.some((x) => x.id === draft.id);
         const reg = diaryHooks(db, db.needs.find((x) => x.id === draft.id), updated, m.id);
-        commit({ ...reg.db, needs: exists ? db.needs.map((x) => (x.id === draft.id ? reg.need : x)) : [...db.needs, reg.need], events: [...db.events, ev, ...watchEv] });
+        // Ett behov som formulerats utifrån ett scenario kopplas tillbaka till scenariot.
+        const scenarios = updated.origin?.scenarioId ? (db.scenarios ?? []).map((x) => (x.id === updated.origin!.scenarioId ? { ...x, needId: updated.id } : x)) : db.scenarios;
+        commit({ ...reg.db, scenarios, needs: exists ? db.needs.map((x) => (x.id === draft.id ? reg.need : x)) : [...db.needs, reg.need], events: [...db.events, ev, ...watchEv] });
         if (deviceDrafts.some((d) => d.id === draft.id)) {
           const next = deviceDrafts.filter((d) => d.id !== draft.id);
           setDeviceDrafts(next); repo.saveDeviceDrafts(next);
@@ -238,11 +283,13 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
           };
         }),
 
-      sendHandover: (needId, toId, question, wantedAnswer, due) =>
+      sendHandover: (needId, toId, question, wantedAnswer, due, withSummary) =>
         mutateNeed(needId, (n) => {
           const m = require();
           if (coordinatorId(n) !== m.id) throw new DomainError('Bara stödsamordnaren kan lämna över en fråga.');
-          const h = createHandover({ fromId: m.id, toId, question, wantedAnswer, due });
+          const h0 = createHandover({ fromId: m.id, toId, question, wantedAnswer, due });
+          const ctx = withSummary ? latestSummary(n) : undefined;
+          const h = ctx ? { ...h0, context: ctx } : h0;
           return {
             need: { ...n, handovers: [...n.handovers, h] },
             event: { text: `${m.name} lämnar över en fråga till dig: ”${h.question}”. Svar önskas senast ${due}.`, notify: [toId] },
@@ -462,6 +509,138 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
           return { need: n, event: { text: `${m.name} ber om motexempel i ”${n.title}”: finns det något som talar emot vår bild?`, notify: n.participants.map((p) => p.personId).filter((x) => x !== m.id) }, ok: 'Frågan är skickad till alla som deltar.' };
         }),
 
+      prepareTest: (needId, answers, deciderId) =>
+        mutateNeed(needId, (n) => {
+          const m = require();
+          if (!roleOf(n, m.id) && !m.isCoordinator) throw new DomainError('Du deltar inte i behovet.');
+          const next = addPreparation(n, answers, deciderId, m.id, new Date().toISOString());
+          const others = n.participants.map((p) => p.personId).filter((x) => x !== m.id);
+          return { need: next, event: deciderId !== m.id ? { text: `${m.name} har förberett ett test i ”${n.title}”. Du beslutar om testet.`, notify: [deciderId] } : others.length ? { text: `${m.name} har svarat på frågorna före test i ”${n.title}”.`, notify: others } : undefined, ok: 'Svaren är sparade. Ni kan fylla på dem när ni vet mer.' };
+        }),
+
+      summarize: (needId, sum) =>
+        mutateNeed(needId, (n) => {
+          const m = require();
+          if (!roleOf(n, m.id) && !m.isCoordinator) throw new DomainError('Du deltar inte i behovet.');
+          const next = addSummary(n, sum, m.id, new Date().toISOString());
+          return { need: next, ok: (next.summaries?.length ?? 0) > 1 ? 'Den reviderade versionen är sparad. Den första finns kvar att jämföra med.' : 'Sammanfattningen är sparad. Den kan skickas med när en fråga lämnas över.' };
+        }),
+
+      remind: (item, escalate) =>
+        mutateNeed(item.need.id, (n) => {
+          const m = require();
+          if (!m.isCoordinator) throw new DomainError('Stödteamet påminner och lyfter frågor.');
+          const at = new Date().toISOString();
+          const target = escalate ? escalationTarget(db, item) : undefined;
+          if (escalate && !target) throw new DomainError('Det finns ingen chef eller helhetsägare att lyfta frågan till.');
+          const next = addReminder(n, item, m.id, at, target?.id);
+          const who = name(item.personId);
+          return escalate
+            ? { need: next, event: { text: `${m.name} lyfter en fråga som väntat ${item.daysLate} dagar i ”${n.title}”: ”${item.text}”. ${who} har fått ${item.reminders.length} påminnelser. Kan du hjälpa till att få ett besked?`, notify: [target!.id] }, ok: `Frågan är lyft till ${target!.name}.` }
+            : { need: next, event: { text: `Påminnelse från ${m.name}: ”${item.text}” i ”${n.title}” skulle ha varit klart ${item.due}. Ett ärligt ”inte nu” är också ett svar.`, notify: [item.personId] }, ok: `${who} är påmind.` };
+        }),
+
+      remindMany: (items) => {
+        const m = me;
+        if (!m?.isCoordinator) { toast('Stödteamet påminner och lyfter frågor.', 'fel'); return; }
+        const at = new Date().toISOString();
+        const byNeed = new Map<string, FollowItem[]>();
+        for (const x of items) if (x.ref.handoverId || x.ref.commitmentId) byNeed.set(x.need.id, [...(byNeed.get(x.need.id) ?? []), x]);
+        let needs = db.needs; const events: AppEvent[] = [];
+        for (const [id, list] of byNeed) {
+          let n = needs.find((x) => x.id === id);
+          if (!n) continue;
+          for (const x of list) {
+            n = addReminder(n, x, m.id, at);
+            events.push({ id: uid('h'), at, actorId: m.id, needId: id, read: [], text: `Påminnelse från ${m.name}: ”${x.text}” i ”${n.title}” skulle ha varit klart ${x.due}. Ett ärligt ”inte nu” är också ett svar.`, notify: [x.personId] });
+          }
+          const done = n;
+          needs = needs.map((x) => (x.id === id ? done : x));
+        }
+        const people = new Set(items.map((x) => x.personId)).size;
+        commit({ ...db, needs, events: [...db.events, ...events] });
+        toast(`${events.length} påminnelser skickade till ${people} personer.`);
+      },
+
+      claimNeed: (needId, coordId) =>
+        mutateNeed(needId, (n) => {
+          const m = require();
+          if (!m.isCoordinator) throw new DomainError('Stödteamet fördelar inflödet.');
+          if (!person(coordId)?.isCoordinator) throw new DomainError('Välj någon i stödteamet.');
+          return { need: claimNeed(n, coordId), event: coordId !== m.id ? { text: `${m.name} har fördelat ”${n.title}” till dig. Beskedet ska lämnas senast ${addDays((n.submittedAt ?? n.createdAt).slice(0, 10), 7)}.`, notify: [coordId] } : undefined, ok: coordId === m.id ? 'Du har tagit behovet.' : `${name(coordId)} har fått behovet.` };
+        }),
+
+      challengeQuestion: (a) => {
+        const m = me;
+        if (!m) return false;
+        try {
+          const list = db.challenges ?? [];
+          if (a.type === 'skapa') {
+            const c = createChallenge(db, m, a, new Date().toISOString());
+            commit({ ...db, challenges: [c, ...list] });
+            toast('Utmaningsfrågan är publicerad. Ambassadörer och kollegor kan nu koppla signaler och scenarier till den.'); return true;
+          } else {
+            const c = list.find((x) => x.id === a.id);
+            if (!c) throw new DomainError('Frågan finns inte.');
+            if (c.by !== m.id && !m.isCoordinator) throw new DomainError('Den som ställde frågan eller stödteamet stänger den.');
+            if (a.outcome.trim().length < 5) throw new DomainError('Skriv vad ni gjorde med det som kom fram.');
+            commit({ ...db, challenges: list.map((x) => (x.id === a.id ? { ...x, status: 'stangd' as const, outcome: a.outcome.trim() } : x)) });
+            toast('Frågan är stängd med ett besked om vad som hände.'); return true;
+          }
+        } catch (e) { toast(e instanceof DomainError ? e.message : 'Något gick fel.', 'fel'); return false; }
+      },
+
+      scenario: (a) => {
+        const m = me;
+        if (!m) return false;
+        try {
+          const list = db.scenarios ?? [];
+          const at = new Date().toISOString();
+          if (a.type === 'skapa') {
+            commit({ ...db, scenarios: [createScenario(m.id, a, at), ...list] });
+            toast('Scenariot är delat. Be kollegor tolka det med sin verksamhet.');
+            return true;
+          }
+          const s = list.find((x) => x.id === a.id);
+          if (!s) throw new DomainError('Scenariot finns inte.');
+          if (a.type === 'kommentar') {
+            if (a.text.trim().length < 5) throw new DomainError('Skriv vad ni ser i er verksamhet.');
+            commit({ ...db, scenarios: list.map((x) => (x.id === a.id ? { ...x, comments: [...x.comments, { id: uid('k'), by: m.id, at, text: a.text.trim() }] } : x)) });
+            toast('Tack. Tolkningen syns för alla.');
+            return true;
+          }
+          if (a.text.trim().length < 5) throw new DomainError(a.next === 'bevaka' ? 'Skriv vad som skulle få er att agera.' : a.next === 'testa' ? 'Skriv vad ni vill pröva.' : 'Skriv vilket beslut som behövs och av vem.');
+          commit({ ...db, scenarios: list.map((x) => (x.id === a.id ? { ...x, next: { type: a.next, text: a.text.trim(), ownerId: m.id, at } } : x)) });
+          toast(a.next === 'bevaka' ? 'Du bevakar scenariot.' : a.next === 'testa' ? 'Sparat. Formulera gärna ett behov så att testet får en ägare.' : 'Sparat som en fråga till ledningen.'); return true;
+        } catch (e) { toast(e instanceof DomainError ? e.message : 'Något gick fel.', 'fel'); return false; }
+      },
+
+      editContent: (a) => {
+        const m = me;
+        if (!m) return false;
+        try {
+          const at = new Date().toISOString();
+          const next = a.type === 'spara' ? saveEdit(db, m, a.kind, a.targetId, a.values, at, a.isNew)
+            : a.type === 'dolj' ? setHidden(db, m, a.kind, a.targetId, a.hidden, at)
+            : resetEdit(db, m, a.id);
+          commit({ ...db, contentEdits: next });
+          toast(a.type === 'spara' ? 'Ändringen syns direkt för alla.' : a.type === 'dolj' ? (a.hidden ? 'Dolt för alla. Du kan visa det igen.' : 'Visas igen.') : 'Återställt till grundinnehållet.');
+          return true;
+        } catch (e) { toast(e instanceof DomainError ? e.message : 'Något gick fel.', 'fel'); return false; }
+      },
+
+      fetchRecord: async (needId) => {
+        const local = db.needs.find((n) => n.id === needId);
+        if (repo.kind !== 'server' || (local && local._access === 'full')) return local;
+        try { return (await repo.rpc!('disclosure_view', { p_need: needId }, { refresh: false })) as Need; } catch (e) { toast((e as Error).message, 'fel'); return undefined; }
+      },
+      logDisclosure: (needId, note) => {
+        const m = me;
+        if (!m) return;
+        if (repo.kind === 'server') { void repo.rpc?.('log_disclosure', { p_need: needId, p_note: note }).catch(() => undefined); return; }
+        setDb((prev) => { const next = { ...prev, audit: [...(prev.audit ?? []), disclosureEntry(m.id, needId, note)] }; repo.save(next, prev); return next; });
+      },
+
       obstacle: (a) => {
         const m = me;
         if (!m) return;
@@ -493,10 +672,11 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         if (!m) return;
         const list = db.externalSignals ?? [];
         if (a.type === 'skapa') {
-          if (a.seen.trim().length < 10 || !a.source.trim() || !a.decision.trim() || !a.trigger.trim()) { toast('Svara på alla fyra frågorna: vad ni såg, varifrån, vilket beslut det kan påverka och vad som skulle få er att agera.', 'fel'); return; }
-          commit({ ...db, externalSignals: [...list, { id: uid('sig'), by: m.id, at: new Date().toISOString(), seen: a.seen.trim(), source: a.source.trim(), decision: a.decision.trim(), trigger: a.trigger.trim(), linkedNeedId: a.linkedNeedId || undefined, linkedQuestion: a.linkedQuestion?.trim() || undefined, supporters: [] }] });
+          try { validateSignal(a); } catch (e) { toast((e as Error).message, 'fel'); return false; }
+          const t = (x?: string) => x?.trim() || undefined;
+          commit({ ...db, externalSignals: [{ id: uid('sig'), by: m.id, at: new Date().toISOString(), seen: a.seen.trim(), source: a.source.trim(), decision: a.decision.trim(), trigger: a.trigger.trim(), linkedNeedId: a.linkedNeedId || undefined, linkedQuestion: t(a.linkedQuestion), affected: t(a.affected), uncertain: t(a.uncertain), against: t(a.against), challengeId: a.challengeId || undefined, supporters: [] }, ...list] });
           toast('Signalen är delad. Kollegor kan nu se den och ansluta.');
-          return;
+          return true;
         }
         commit({ ...db, externalSignals: list.map((x) => (x.id === a.id ? { ...x, supporters: x.supporters.includes(m.id) ? x.supporters.filter((y) => y !== m.id) : [...x.supporters, m.id] } : x)) });
       },
@@ -610,7 +790,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
 
       resetDemo: () => { const fresh = repo.reset(); setDb(fresh); setDeviceDrafts([]); toast('Demonstrationsdatan är återställd.'); },
     };
-  }, [db, meId, deviceDrafts, toasts, repo, commit, mutateNeed, toast]);
+  }, [db, meId, deviceDrafts, toasts, history, repo, commit, mutateNeed, toast, dismissToast]);
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
 }

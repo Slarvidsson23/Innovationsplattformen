@@ -4,7 +4,7 @@
 // nya händelser, lästa notiser, inställningar, profil och delade poster.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { AppEvent, AuditEntry, ColleagueQuestion, Database, DiaryEntry, ExternalSignal, Gallring, Need, Obstacle, Person, Preferences } from '../domain/types';
+import type { AppEvent, AuditEntry, ChallengeQuestion, ColleagueQuestion, ContentEdit, Scenario, Database, DiaryEntry, ExternalSignal, Gallring, Need, Obstacle, Person, Preferences } from '../domain/types';
 import type { Repository } from './repository';
 import { DB_VERSION, DEFAULT_PREFS } from './seed';
 import { SUPPORT_ACTORS } from './people';
@@ -16,7 +16,7 @@ export function personFromRow(r: Row): Person {
     id: String(r.id), name: String(r.name ?? ''), title: String(r.title ?? ''), unit: String(r.unit ?? ''), initials: String(r.initials ?? ''),
     forvaltningId: (r.forvaltning_id as string) ?? undefined, enhet: (r.enhet as string) ?? undefined, jobTitle: (r.job_title as string) ?? undefined,
     level: (r.level as Person['level']) ?? 'medarbetare', stodrollId: (r.stodroll_id as string) ?? undefined,
-    supportActorId: (r.support_actor_id as string) ?? undefined, isCoordinator: !!r.is_coordinator, isAdmin: !!r.is_admin,
+    supportActorId: (r.support_actor_id as string) ?? undefined, isCoordinator: !!r.is_coordinator, isAdmin: !!r.is_admin, isEditor: !!r.is_editor,
   };
 }
 
@@ -62,7 +62,7 @@ export function changes(prev: Database, next: Database, me: string): Change[] {
     out.push({ kind: 'prefs', run: (sb) => sb.from('preferences').upsert({ person: me, data, updated_at: new Date().toISOString() }) });
   }
   const pm = prev.people.find((p) => p.id === me); const nm = next.people.find((p) => p.id === me);
-  const rolesOf = (x?: Person) => `${!!x?.isCoordinator}:${!!x?.isAdmin}`;
+  const rolesOf = (x?: Person) => `${!!x?.isCoordinator}:${!!x?.isAdmin}:${!!x?.isEditor}`;
   if (nm && pm !== nm && (pm?.name !== nm.name || pm?.title !== nm.title || pm?.unit !== nm.unit || pm?.level !== nm.level || pm?.stodrollId !== nm.stodrollId || pm?.enhet !== nm.enhet || pm?.jobTitle !== nm.jobTitle || pm?.forvaltningId !== nm.forvaltningId)) {
     out.push({ kind: 'profile', run: (sb) => sb.from('profiles').update(personToRow(nm)).eq('id', me) });
   }
@@ -70,7 +70,7 @@ export function changes(prev: Database, next: Database, me: string): Change[] {
   const prevPeople = new Map(prev.people.map((p) => [p.id, p]));
   for (const x of next.people) {
     const p = prevPeople.get(x.id);
-    if (p && rolesOf(p) !== rolesOf(x)) out.push({ kind: `roles:${x.id}`, run: (sb) => sb.rpc('set_roles', { p_person: x.id, p_coordinator: !!x.isCoordinator, p_admin: !!x.isAdmin }) });
+    if (p && rolesOf(p) !== rolesOf(x)) out.push({ kind: `roles:${x.id}`, run: (sb) => sb.rpc('set_roles', { p_person: x.id, p_coordinator: !!x.isCoordinator, p_admin: !!x.isAdmin, p_editor: !!x.isEditor }) });
   }
   const g0 = prev.gallring; const g1 = next.gallring;
   if (g1 && g0 !== g1) {
@@ -86,6 +86,12 @@ export function changes(prev: Database, next: Database, me: string): Change[] {
   items('obstacle', prev.obstacles as Obstacle[], next.obstacles as Obstacle[]);
   items('signal', prev.externalSignals as ExternalSignal[], next.externalSignals as ExternalSignal[]);
   items('colleague_question', prev.colleagueQuestions as ColleagueQuestion[], next.colleagueQuestions as ColleagueQuestion[]);
+  items('challenge', prev.challenges, next.challenges);
+  items('scenario', prev.scenarios, next.scenarios);
+  items('content', prev.contentEdits, next.contentEdits);
+  // Redaktören kan återställa innehåll: då tas posten bort.
+  const gone = (a: { id: string }[] = [], b: { id: string }[] = []) => { const ids = new Set(b.map((x) => x.id)); return a.filter((x) => !ids.has(x.id)); };
+  for (const x of gone(prev.contentEdits, next.contentEdits)) out.push({ kind: `content-:${x.id}`, run: (sb) => sb.from('shared_items').delete().eq('kind', 'content').eq('id', x.id) });
 
   const watching = (db: Database) => new Set(Object.entries(db.themeWatches ?? {}).filter(([, ids]) => ids.includes(me)).map(([t]) => t));
   const was = watching(prev); const is = watching(next);
@@ -151,8 +157,11 @@ export class RemoteRepository implements Repository {
       events: (events.data ?? []).map(eventFromRow),
       preferences: { [this.me]: { ...DEFAULT_PREFS, ...((prefs.data?.data as Partial<Preferences>) ?? {}) } },
       obstacles: of<Obstacle>('obstacle'),
-      externalSignals: of<ExternalSignal>('signal'),
+      externalSignals: of<ExternalSignal>('signal').sort((a, b) => (a.at < b.at ? 1 : -1)),
       colleagueQuestions: of<ColleagueQuestion>('colleague_question'),
+      challenges: of<ChallengeQuestion>('challenge').sort((a, b) => (a.at < b.at ? 1 : -1)),
+      scenarios: of<Scenario>('scenario').sort((a, b) => (a.at < b.at ? 1 : -1)),
+      contentEdits: of<ContentEdit>('content'),
       themeWatches, signalWatches,
       audit: (audit.data ?? []).map((r: Row): AuditEntry => ({ id: String(r.id), at: String(r.at), actor: String(r.actor ?? 'system'), tabell: String(r.tabell), rad: String(r.rad), handling: r.handling as AuditEntry['handling'], falt: (r.falt as string[]) ?? [], beskrivning: String(r.beskrivning ?? '') })).reverse(),
       gallring: settingsToGallring((settings.data ?? []) as { key: string; value: number }[]),
@@ -182,10 +191,10 @@ export class RemoteRepository implements Repository {
     });
   }
 
-  async rpc(name: string, args?: Record<string, unknown>): Promise<unknown> {
+  async rpc(name: string, args?: Record<string, unknown>, opts?: { refresh?: boolean }): Promise<unknown> {
     const { data, error } = await this.sb.rpc(name, args ?? {});
     if (error) throw new Error(error.message);
-    await this.refresh();
+    if (opts?.refresh !== false) await this.refresh();
     return data;
   }
 

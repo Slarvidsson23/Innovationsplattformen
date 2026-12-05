@@ -120,7 +120,13 @@ export default function Overview() {
         </section>
       )}
 
-      {t === 'signaler' && <ExternalSignals />}
+      {t === 'signaler' && (
+        <Link to="/framsyn/signaler" className="card card-tight card-link row">
+          <Icon name="compass" size={22} color="var(--action)" />
+          <span style={{ flex: '1 1 300px' }}><b>Signaler utifrån finns under Idékraft och framsyn</b><br /><span className="small muted">{(db.externalSignals ?? []).length} signalkort, {(db.challenges ?? []).filter((c) => c.status === 'oppen').length} öppna utmaningsfrågor från ledningen och {(db.scenarios ?? []).length} scenarier.</span></span>
+          <span className="small">Öppna →</span>
+        </Link>
+      )}
       {t === 'hinder' && <Obstacles />}
       {t === 'matning' && <Measures />}
       {t === 'paverkan' && <Impact />}
@@ -233,62 +239,6 @@ function ThemeWatch() {
       <p className="small"><b>Bevaka ett tema.</b> Du får en notis när ett nytt behov inom temat kommer in. Du ser vad det gäller först om du deltar i behovet.</p>
       <div className="row">{themes.map((t) => { const on = (db.themeWatches?.[t] ?? []).includes(me.id); return <button key={t} className={`btn btn-small ${on ? 'btn-primary' : ''}`} aria-pressed={on} onClick={() => watchTheme(t, !on)}>{on ? '✓ ' : ''}{t}</button>; })}</div>
     </div>
-  );
-}
-
-/** Signaler utifrån: en observation som en Idékraft-ambassadör eller en kollega delar. */
-function ExternalSignals() {
-  const { db, me, person, externalSignal } = useStore();
-  const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ seen: '', source: '', decision: '', trigger: '', linkedNeedId: '', linkedQuestion: '' });
-  const mine = me ? db.needs.filter((n) => n.status !== 'utkast' && n.status !== 'avslutad' && roleOf(n, me.id)) : [];
-  const list = db.externalSignals ?? [];
-  return (
-    <section className="stack" aria-labelledby="utifran">
-      <div className="row between">
-        <div><h2 id="utifran" className="h2">Signaler utifrån</h2><p className="small muted">Observationer från omvärlden, kopplade till en fråga i en egen verksamhet. Samla kollegor kring dem och pröva i liten skala.</p></div>
-        {me && !open && <button className="btn" onClick={() => setOpen(true)}>Dela en observation</button>}
-      </div>
-      {open && (
-        <div className="card stack">
-          <div className="grid">
-            <div className="field"><label htmlFor="es-sett">Vad såg vi?</label><textarea id="es-sett" rows={2} value={f.seen} onChange={(e) => setF({ ...f, seen: e.target.value })} /></div>
-            <div className="field"><label htmlFor="es-kalla">Varifrån kommer observationen?</label><textarea id="es-kalla" rows={2} value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} /></div>
-            <div className="field"><label htmlFor="es-beslut">Vilket beslut kan den påverka?</label><textarea id="es-beslut" rows={2} value={f.decision} onChange={(e) => setF({ ...f, decision: e.target.value })} /></div>
-            <div className="field"><label htmlFor="es-agera">Vad skulle få oss att agera?</label><textarea id="es-agera" rows={2} value={f.trigger} onChange={(e) => setF({ ...f, trigger: e.target.value })} /></div>
-          </div>
-          <div className="row">
-            <div className="field" style={{ flex: '1 1 240px' }}><label htmlFor="es-behov">Koppla till ett av dina behov</label><select id="es-behov" className="input" value={f.linkedNeedId} onChange={(e) => setF({ ...f, linkedNeedId: e.target.value })}><option value="">Inget</option>{mine.map((n) => <option key={n.id} value={n.id}>{n.title}</option>)}</select></div>
-            <div className="field" style={{ flex: '1 1 240px' }}><label htmlFor="es-fraga">eller en fråga i din verksamhet</label><input id="es-fraga" type="text" value={f.linkedQuestion} onChange={(e) => setF({ ...f, linkedQuestion: e.target.value })} /></div>
-          </div>
-          <div className="row"><button className="btn btn-primary" onClick={() => { externalSignal({ type: 'skapa', ...f }); if (f.seen.trim().length >= 10 && f.source.trim() && f.decision.trim() && f.trigger.trim()) setOpen(false); }}>Dela signalen</button><button className="btn btn-ghost" onClick={() => setOpen(false)}>Avbryt</button></div>
-        </div>
-      )}
-      <div className="grid">
-        {list.map((x) => {
-          const linked = db.needs.find((n) => n.id === x.linkedNeedId);
-          const canSee = linked && visibleInOverview(linked, me);
-          const with_ = x.supporters.includes(me?.id ?? '');
-          return (
-            <article key={x.id} className="card stack signal signal-utifran">
-              <span className="eyebrow">Signal utifrån · {person(x.by)?.name}, {formatDate(x.at)}</span>
-              <p className="small"><b>Vad vi såg:</b> {x.seen}</p>
-              <p className="small"><b>Varifrån:</b> {x.source}</p>
-              <p className="small"><b>Kan påverka beslutet:</b> {x.decision}</p>
-              <p className="small"><b>Vi agerar om:</b> {x.trigger}</p>
-              {(linked || x.linkedQuestion) && <p className="small"><b>Kopplad till:</b> {linked ? (canSee ? <Link to={`/behov/${linked.id}`}>{linked.title}</Link> : `ett behov i ${linked.unit}`) : x.linkedQuestion}</p>}
-              <p className="xs muted">{x.supporters.length ? `${x.supporters.map((id) => person(id)?.name.split(' ')[0]).join(', ')} ser också det här.` : 'Ingen har anslutit ännu.'}</p>
-              {me && (
-                <div className="row">
-                  <button className="btn btn-small" aria-pressed={with_} onClick={() => externalSignal({ type: 'stod', id: x.id })}>{with_ ? '✓ Jag ser också det här' : 'Jag ser också det här'}</button>
-                  {canSee && <Link className="btn btn-small btn-primary" to={`/behov/${linked!.id}?till=tester`}>Pröva i ett första test</Link>}
-                </div>
-              )}
-            </article>
-          );
-        })}
-      </div>
-    </section>
   );
 }
 

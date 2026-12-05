@@ -1,36 +1,40 @@
 import { NavLink, Route, Routes, Link, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useStore } from './store/StoreContext';
 import { Icon } from './components/ui';
 import { serverConfigured, supabase, useDemo } from './store/supabase';
 import Start from './pages/Start';
-import Guide from './pages/Guide';
+const Guide = lazy(() => import('./pages/Guide'));
 import Today from './pages/Today';
-import NeedPage from './pages/NeedPage';
-import Coordination from './pages/Coordination';
-import Support from './pages/Support';
-import MethodPage from './pages/MethodPage';
-import Profile from './pages/Profile';
-import About from './pages/About';
-import Overview from './pages/Overview';
-import Learning from './pages/Learning';
-import Cases from './pages/Cases';
-import Colleagues from './pages/Colleagues';
-import OpenData from './pages/OpenData';
-import MyNeeds from './pages/MyNeeds';
-import ProcessPage from './pages/ProcessPage';
-import StyrdokumentPage from './pages/StyrdokumentPage';
-import MeasuresPage from './pages/MeasuresPage';
-import MedalsPage from './pages/MedalsPage';
-import DiariumPage from './pages/DiariumPage';
-import AdminPage from './pages/AdminPage';
+const NeedPage = lazy(() => import('./pages/NeedPage'));
+const Coordination = lazy(() => import('./pages/Coordination'));
+const Support = lazy(() => import('./pages/Support'));
+const MethodPage = lazy(() => import('./pages/MethodPage'));
+const Profile = lazy(() => import('./pages/Profile'));
+const About = lazy(() => import('./pages/About'));
+const Overview = lazy(() => import('./pages/Overview'));
+const Learning = lazy(() => import('./pages/Learning'));
+const Cases = lazy(() => import('./pages/Cases'));
+const Colleagues = lazy(() => import('./pages/Colleagues'));
+const OpenData = lazy(() => import('./pages/OpenData'));
+const MyNeeds = lazy(() => import('./pages/MyNeeds'));
+const ProcessPage = lazy(() => import('./pages/ProcessPage'));
+const StyrdokumentPage = lazy(() => import('./pages/StyrdokumentPage'));
+const MeasuresPage = lazy(() => import('./pages/MeasuresPage'));
+const MedalsPage = lazy(() => import('./pages/MedalsPage'));
+const DiariumPage = lazy(() => import('./pages/DiariumPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
+const ForesightPage = lazy(() => import('./pages/ForesightPage'));
+const EditorPage = lazy(() => import('./pages/EditorPage'));
+const PrintPage = lazy(() => import('./pages/PrintPage'));
+const AccessibilityPage = lazy(() => import('./pages/AccessibilityPage'));
 import { canSeeOverview } from './domain/org';
 import { ALL_ORGS_FOR_FORM } from './content/organisation';
 import { OrgForm } from './components/OrgForm';
 import { PageHeader } from './components/kit';
 
 /** Sidor som hör till Lära i huvudmenyn. */
-export const LEARN = ['/larande', '/fall', '/stod', '/metod', '/kollegor', '/medaljer', '/process', '/styrdokument'];
+export const LEARN = ['/larande', '/fall', '/stod', '/metod', '/kollegor', '/medaljer', '/process', '/styrdokument', '/framsyn', '/redaktion'];
 
 function Header() {
   const { db, me, login, mode, logout } = useStore();
@@ -86,10 +90,10 @@ function Header() {
 }
 
 function Toasts() {
-  const { toasts } = useStore();
+  const { toasts, dismissToast } = useStore();
   return (
     <div className="toasts" role="status" aria-live="polite">
-      {toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`}>{t.text}</div>)}
+      {toasts.slice(-3).map((t) => <div key={t.id} className={`toast ${t.kind}`}><span>{t.text}</span><button type="button" className="toast-x" onClick={() => dismissToast(t.id)} aria-label="Stäng meddelandet">✕</button></div>)}
     </div>
   );
 }
@@ -124,6 +128,7 @@ export default function App() {
       <Header />
       <ScrollTop />
       <main>
+        <Suspense fallback={<div className="page" aria-busy="true"><p className="muted">Laddar …</p></div>}>
         <Routes>
           <Route path="/" element={<Start />} />
           <Route path="/logga-in" element={<Start />} />
@@ -132,7 +137,15 @@ export default function App() {
           <Route path="/idag" element={<Today />} />
           <Route path="/behov" element={<MyNeeds />} />
           <Route path="/behov/:id" element={<NeedPage />} />
+          <Route path="/behov/:id/utskrift/:typ" element={<PrintPage />} />
           <Route path="/samordning" element={<Coordination />} />
+          <Route path="/samordning/:tab" element={<Coordination />} />
+          <Route path="/framsyn" element={<ForesightPage />} />
+          <Route path="/framsyn/:tab" element={<ForesightPage />} />
+          <Route path="/redaktion" element={<EditorPage />} />
+          <Route path="/redaktion/:tab" element={<EditorPage />} />
+          <Route path="/redaktion/:tab/:id" element={<EditorPage />} />
+          <Route path="/tillganglighet" element={<AccessibilityPage />} />
           <Route path="/stod" element={<Support />} />
           <Route path="/oversikt" element={<Overview />} />
           <Route path="/oversikt/:tab" element={<Overview />} />
@@ -153,6 +166,7 @@ export default function App() {
           <Route path="/om" element={<About />} />
           <Route path="*" element={<div className="page"><h1 className="h1">Sidan finns inte</h1><p className="lead"><Link to="/">Till startsidan</Link></p></div>} />
         </Routes>
+        </Suspense>
       </main>
       <footer className="footer">
         <div className="footer-in">
@@ -161,6 +175,7 @@ export default function App() {
           <Link to="/styrdokument">Styrdokumenten</Link>
           <Link to="/om">Om demonstrationen och dina uppgifter</Link>
           <Link to="/oppna-data">Öppna data</Link>
+          <Link to="/tillganglighet">Tillgänglighet</Link>
         </div>
       </footer>
       <Toasts />

@@ -12,7 +12,7 @@ export interface Repository {
   /** Sparar. Den tidigare versionen skickas med så att en server bara behöver ta emot det som ändrats. */
   save(db: Database, prev?: Database): void;
   /** Server: anropar en funktion i databasen, till exempel registerutdrag eller gallring. */
-  rpc?(name: string, args?: Record<string, unknown>): Promise<unknown>;
+  rpc?(name: string, args?: Record<string, unknown>, opts?: { refresh?: boolean }): Promise<unknown>;
   /** Server: anropas när andra har ändrat data. */
   subscribe?(cb: (db: Database) => void): () => void;
   reset(): Database;

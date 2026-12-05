@@ -39,7 +39,10 @@ with sync_playwright() as pw:
 
     # 5 Påminnelser i Idag
     login(p,'erik'); p.goto(B+'/idag'); p.wait_for_timeout(300)
-    expect(p.locator('section[aria-labelledby="nytt"]')).to_contain_text('har gått ut utan svar'); print('5 påminnelse om försenad överlämning')
+    # Med många behov samlas de automatiska påminnelserna på en rad som leder till Påminnelser.
+    expect(p.locator('section[aria-labelledby="nytt"] .reminder-group')).to_contain_text('påminnelser om sådant som passerat sitt datum')
+    p.click('section[aria-labelledby="nytt"] >> text=Se alla under Påminnelser'); p.wait_for_timeout(400)
+    expect(p.locator('.follow').first).to_be_visible(); print('5 påminnelse om försenad överlämning')
 
     # 6 Licens och öppet API
     p.goto(B+'/oppna-data'); p.wait_for_timeout(200); expect(p.locator('text=CC0 1.0').first).to_be_visible()

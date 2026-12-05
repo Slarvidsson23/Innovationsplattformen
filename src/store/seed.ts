@@ -3,6 +3,7 @@ import type { Database, Need, Preferences } from '../domain/types';
 import { addDays, todayISO } from '../domain/util';
 import { extraNeeds, extraPeople } from './seedExtra';
 import { PEOPLE, SUPPORT_ACTORS } from './people';
+import { scaleContentEdits, scaleEvents, scaleForesight, scaleNeeds, scaleObstacles, scalePeople } from './seedScale';
 import { backfillDiarium } from '../domain/diarium';
 
 export const DEFAULT_PREFS: Preferences = {
@@ -28,13 +29,14 @@ export const DEFAULT_PREFS: Preferences = {
   channel: 'verktyget',
 };
 
-export const DB_VERSION = 10;
+export const DB_VERSION = 11;
 
-export function seed(now: Date = new Date()): Database {
-  return backfillDiarium(baseSeed(now));
+/** Demonstrationens startdata. Med scale: false bara grundexemplen, som de äldre testerna räknar på. */
+export function seed(now: Date = new Date(), opts: { scale?: boolean } = {}): Database {
+  return backfillDiarium(baseSeed(now, opts.scale ?? true));
 }
 
-function baseSeed(now: Date): Database {
+function baseSeed(now: Date, withScale: boolean): Database {
   const t = todayISO(now);
   const d = (n: number) => addDays(t, n);
   const iso = (n: number) => new Date(now.getTime() + n * 86400000).toISOString();
@@ -135,22 +137,30 @@ function baseSeed(now: Date): Database {
     milestones: [],
   };
 
+  const people = [...PEOPLE.map((p) => (p.id === 'linnea' ? { ...p, isEditor: true } : p)), ...extraPeople, ...(withScale ? scalePeople : [])];
+  const scale = withScale ? scaleNeeds(d, iso, [...PEOPLE, ...extraPeople]) : [];
+  const fs = withScale ? scaleForesight(iso) : { challenges: [], signals: [], scenarios: [] };
+  const allNeeds = [trafik, kultur, ...extraNeeds(d, iso), ...scale];
   return {
     version: DB_VERSION,
-    people: [...PEOPLE, ...extraPeople],
+    people,
     supportActors: SUPPORT_ACTORS,
-    needs: [trafik, kultur, ...extraNeeds(d, iso)],
-    events: [],
+    needs: allNeeds,
+    events: scaleEvents(scale, iso),
+    challenges: fs.challenges,
+    scenarios: fs.scenarios,
+    contentEdits: withScale ? scaleContentEdits(iso) : [],
     preferences: {},
     obstacles: [{
       id: 'hinder-ombokning', description: 'Tidboken i primärvården och specialistvården saknar digital ombokning. Invånare måste ringa, och de som inte kommer fram uteblir.',
       owningFunction: 'IT-centrum, systemförvaltningen för vårdens tidbok', level: 'forvaltning', status: 'nytt', needIds: ['behov-ombokning', 'behov-kallelser'], createdBy: 'nora', at: iso(-2),
-    }],
+    }, ...(withScale ? scaleObstacles(iso, scale) : [])],
     externalSignals: [{
       id: 'sig-kommun', by: 'samir', at: iso(-6), seen: 'Uppsala kommun har låtit föreningar boka lokaler direkt i en öppen kalender sedan i våras. Antalet samtal till bokningen halverades enligt deras egen uppföljning.',
       source: 'Samtal med kommunens fritidsförvaltning på ett nätverksmöte', decision: 'Om Wiks slott ska be IT-centrum om ett nytt bokningssystem eller pröva en enklare väg först',
       trigger: 'Om vi kan låna deras upplägg utan nytt system', linkedNeedId: 'behov-lokaler', supporters: ['lina'],
-    }],
+      uncertain: 'Om kommunens föreningar liknar dem som hyr på Wiks slott', affected: 'Föreningar och personalen som bokar', against: 'Kommunen har fler lokaler och en egen bokningsorganisation',
+    }, ...fs.signals],
     themeWatches: {},
   };
 }

@@ -46,6 +46,7 @@ with sync_playwright() as pw:
     expect(p.locator('#t-diff')).to_be_visible()  # kräver skillnader
     p.fill('#t-diff', 'Unga använder inte bibliotekets app.'); p.fill('#t-retest', 'Om sms når unga över huvud taget.'); p.click('button:has-text("Spara testet")'); p.wait_for_timeout(400)
     expect(p.locator('text=Bygger på fallet')).to_be_visible(); print('3 fall som mall')
+    p.click('role=tab[name="Helheten"]'); p.wait_for_timeout(300)
     p.select_option('select[id^="prop-"]', 'lina'); p.click('#ansvar button:has-text("Föreslå")'); p.wait_for_timeout(300)
     expect(p.locator('#ansvar .rmap-foreslaget')).to_contain_text('Sammanställa samtalen'); shot(p,'03-erik-ansvar'); print('4 ansvarskarta')
 

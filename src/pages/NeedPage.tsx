@@ -12,6 +12,9 @@ import { Capabilities, Certificate, Implementation, RetroForm, RetroView, TestLo
 import { ResponsibilityMap } from './ResponsibilityMap';
 import { RiskPanel, TeamProgress } from './Stage4';
 import { AssessmentPanel, Exploration, PromiseBar } from './Promise';
+import { HandoverContext, SummaryPanel, TestPrep } from './Explore';
+import { prepProgress } from '../domain/exploration';
+import { supportCatalog } from '../domain/content';
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { BeskedType, Handover, Need } from '../domain/types';
@@ -87,6 +90,7 @@ function RecipientHandover({ need: n, h, meId }: { need: Need; h: Handover; meId
         <div><p className="eyebrow">Önskat besked</p><p style={{ marginTop: 4 }}>{h.wantedAnswer}</p></div>
         {h.toId !== meId && <p className="small muted">Du lämnade frågan till {person(h.toId)?.name}.</p>}
       </div>
+      {h.context && <HandoverContext context={h.context} />}
 
       {actions.includes('bekrafta') && (
         <section className="card card-tint stack" aria-labelledby={`b-${h.id}`}>
@@ -149,7 +153,7 @@ function RecipientHandover({ need: n, h, meId }: { need: Need; h: Handover; meId
 
 /* ---------------- Deltagarnas vy ---------------- */
 
-type Lens = 'nasta' | 'helheten' | 'risk' | 'larande';
+type Lens = 'nasta' | 'helheten' | 'testa' | 'risk' | 'larande';
 
 const ANCHOR_ID: Record<Anchor, string> = { besked: 'besked-sek', val: 'val-sek', atagande: 'atagande', overlamningar: 'overlamningar', tester: 'tester', aterblick: 'larande-sek', uppdrag: 'uppdrag', mottagare: 'atagande', inforande: 'inforande' };
 
@@ -165,7 +169,7 @@ function FullView({ need: n }: { need: Need }) {
   const [retroFor, setRetroFor] = useState<string | undefined>(params.get('till') === 'aterblick' ? (actions.find((a) => a.anchor === 'aterblick')?.key.replace(/-a$/, '') ?? '') : undefined);
   const go = (a: Anchor, key?: string) => {
     if (a === 'aterblick') setRetroFor(key?.replace(/-a$/, '') ?? '');
-    setLens('helheten');
+    setLens(a === 'tester' || a === 'inforande' ? 'testa' : 'helheten');
     window.setTimeout(() => document.getElementById(ANCHOR_ID[a])?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   };
   const till = params.get('till');
@@ -178,12 +182,19 @@ function FullView({ need: n }: { need: Need }) {
   const iAmOwner = ownerId(n) === me?.id;
   const iAmCoord = coordinatorId(n) === me?.id;
   const leads = role === 'helhetsagare' || role === 'lokal';
+  // Testslingan har en egen flik, så att behovssidan blir kortare för den som leder ett test.
+  const testTab = n.status === 'pagar' || n.status === 'besked' || (n.tests ?? []).length > 0 || (n.testPrep ?? []).length > 0 || !!n.implementation;
+  const prep = prepProgress(n);
+  const openTests = (n.tests ?? []).filter((t) => t.status !== 'beslutat').length;
 
   return (
     <div className="page stack-lg">
       <div>
         <div className="row"><Tag value={n.unit || 'Okänd verksamhet'} />{n.theme && <Tag value={n.theme} />}<span className="chip chip-action">{situation(n)}</span>{n.registry && <span className="xs muted tabular" title="Diarienummer">Dnr {n.registry.dnr}</span>}{n.assignment && n.assignment.closure !== 'avslutat' && <span className="xs muted">Coachning till {formatDate(n.assignment.endDate)}</span>}</div>
-        <h1 className="h1" style={{ marginTop: 10 }}>{n.title}</h1>
+        <div className="row between" style={{ marginTop: 10, alignItems: 'flex-start' }}>
+          <h1 className="h1" style={{ flex: '1 1 420px' }}>{n.title}</h1>
+          <Link className="btn btn-small btn-ghost no-print" to={`/behov/${n.id}/utskrift/behovskort`}><Icon name="doc" size={16} /> Skriv ut eller PDF</Link>
+        </div>
         {n.formulations.at(-1) && n.formulations.at(-1)!.text.trim() !== n.title.trim() && <p className="lead" style={{ marginTop: 6 }}>{n.formulations.at(-1)!.text}</p>}
         <div className="card card-tight" style={{ marginTop: 14 }}><ProcessMap compact current={processStepOf(n)} linkTo={(x) => `/process?steg=${x}`} label="Var behovet är i processen" /></div>
         <PromiseBar need={n} />
@@ -191,15 +202,15 @@ function FullView({ need: n }: { need: Need }) {
       </div>
 
       <div role="tablist" aria-label="Visa behovet" className="lens-tabs">
-        {([['nasta', 'Mitt nästa steg'], ['helheten', 'Helheten'], ['risk', 'Det som kan fastna'], ['larande', 'Lärande']] as const).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={lens === k} className="lens-tab" onClick={() => setLens(k)}>{l}</button>
+        {([['nasta', 'Mitt nästa steg'], ['helheten', 'Helheten'], ...(testTab ? [['testa', 'Utforska och testa']] : []), ['risk', 'Det som kan fastna'], ['larande', 'Lärande']] as [Lens, string][]).map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={lens === k} className="lens-tab" onClick={() => setLens(k)}>{l}{k === 'testa' && openTests > 0 && <><span className="badge" aria-hidden="true">{openTests}</span><span className="sr-only"> ({openTests} pågående)</span></>}</button>
         ))}
       </div>
 
       {n.status === 'inskickat' && me?.isCoordinator && <AssessmentPanel need={n} />}
       {n.status === 'inskickat' && (me?.isCoordinator ? <BeskedForm need={n} /> : <div className="card card-wait"><p><strong>Skickat till mottagningen.</strong> Du får ett besked med en namngiven mottagare senast {formatDate(beskedDue(n), true)}.</p></div>)}
 
-      {lens !== 'larande' && n.status !== 'inskickat' && (n.nextDecision || choiceNeeded || waitingOn.length > 0 || actions.length > 0) && (
+      {lens !== 'larande' && lens !== 'testa' && n.status !== 'inskickat' && (n.nextDecision || choiceNeeded || waitingOn.length > 0 || actions.length > 0) && (
         <div className="grid-3q">
           {(n.nextDecision || choiceNeeded) && (
             <section className="card card-dark stack" aria-labelledby="q1">
@@ -230,10 +241,22 @@ function FullView({ need: n }: { need: Need }) {
         </div>
       )}
 
+      {lens === 'testa' && actions.some((a) => a.anchor === 'aterblick' || a.anchor === 'tester' || a.anchor === 'inforande') && (
+        <section className="card stack card-accent" aria-labelledby="q3t">
+          <h2 id="q3t" className="eyebrow" style={{ color: 'var(--action-ink)' }}>Nästa steg i testet</h2>
+          {actions.filter((a) => a.anchor === 'aterblick' || a.anchor === 'tester' || a.anchor === 'inforande').map((a) => (
+            <button key={a.key} className="next-action" onClick={() => go(a.anchor, a.key)}>
+              <span className="xs" style={{ fontWeight: 600, color: 'var(--action-ink)' }}>{a.kind}</span>
+              <span className="small" style={{ fontWeight: 600 }}>{a.title}</span>
+              <span className="xs muted">Gå dit →</span>
+            </button>
+          ))}
+        </section>
+      )}
       {choiceNeeded && iAmOwner && <ChoicePanel need={n} h={choiceNeeded} />}
       {choiceNeeded && !iAmOwner && <div className="card card-wait"><p className="small">Beskedet om ”{choiceNeeded.question}” är lämnat till {person(ownerId(n))?.name}, som väljer hur ni går vidare.</p></div>}
 
-      {n.besked && (lens !== 'larande' || needsBeskedAction(n)) && (
+      {n.besked && ((lens !== 'larande' && lens !== 'testa') || needsBeskedAction(n)) && (
         <section id="besked-sek" className={`card card-tight stack ${needsBeskedAction(n) && (n.authorId === me?.id || ownerId(n) === me?.id) ? 'card-accent' : ''}`} aria-label="Besked">
           <div className="row between">
             <div><p className="eyebrow">Besked · {beskedDef(n.besked.type).label}</p><p className="small" style={{ marginTop: 4 }}>{n.besked.reason} <strong>Nästa steg:</strong> {n.besked.nextStep}</p></div>
@@ -254,11 +277,20 @@ function FullView({ need: n }: { need: Need }) {
         </section>
       )}
 
-      {lens !== 'larande' && n.status !== 'inskickat' && <Commitments need={n} onlyMine={lens === 'nasta'} />}
+      {lens !== 'larande' && lens !== 'testa' && n.status !== 'inskickat' && <Commitments need={n} onlyMine={lens === 'nasta'} />}
       {lens === 'risk' && <RiskPanel need={n} />}
-      {(lens === 'helheten' || (lens === 'nasta' && leads)) && n.status === 'pagar' && !(n.tests ?? []).some((t) => t.status === 'beslutat') && <Exploration need={n} />}
-      {(lens === 'helheten' || (lens === 'nasta' && leads)) && (n.status === 'pagar' || (n.tests ?? []).length > 0) && <TestLoop need={n} />}
-      {(lens === 'helheten' || (lens === 'nasta' && leads)) && <Implementation need={n} />}
+      {lens === 'nasta' && leads && testTab && (
+        <button className="card card-tight card-link row test-pointer" onClick={() => setLens('testa')}>
+          <Icon name="spark" size={20} color="var(--action)" />
+          <span style={{ flex: '1 1 260px', textAlign: 'left' }}><b className="small">Utforska och testa</b><br /><span className="xs muted">{openTests ? `${openTests} test pågår.` : (n.tests ?? []).length ? 'Alla tester är beslutade.' : 'Inget test ännu.'} {prep.answered} av {prep.total} frågor före test besvarade.</span></span>
+          <span className="xs muted">Öppna fliken →</span>
+        </button>
+      )}
+      {lens === 'testa' && <TestPrep need={n} />}
+      {lens === 'testa' && <SummaryPanel need={n} />}
+      {lens === 'testa' && <Exploration need={n} />}
+      {lens === 'testa' && (n.status === 'pagar' || (n.tests ?? []).length > 0) && <TestLoop need={n} />}
+      {lens === 'testa' && <Implementation need={n} />}
       {(lens === 'helheten' || lens === 'risk') && <Handovers need={n} iAmCoord={iAmCoord} detailed={detailed} />}
       {(lens === 'helheten' || lens === 'risk') && n.status !== 'inskickat' && <ResponsibilityMap need={n} />}
       {lens === 'helheten' && <People need={n} detailed={detailed} />}
@@ -270,8 +302,8 @@ function FullView({ need: n }: { need: Need }) {
         </details>
       )}
       {(lens === 'larande' || lens === 'helheten') && <Learning need={n} retroFor={retroFor} onRetroDone={() => setRetroFor(undefined)} />}
-      {lens !== 'nasta' && <Similar need={n} />}
-      {n.assignment && lens !== 'larande' && <AssignmentPanel need={n} />}
+      {lens !== 'nasta' && lens !== 'testa' && <Similar need={n} />}
+      {n.assignment && lens !== 'larande' && lens !== 'testa' && <AssignmentPanel need={n} />}
       {n.assignment && lens === 'larande' && <AssignmentSummary need={n} />}
 
       <details className="fold">
@@ -533,6 +565,8 @@ function Handovers({ need: n, iAmCoord, detailed }: { need: Need; iAmCoord: bool
   const [w, setW] = useState('');
   const [due, setDue] = useState(addDays(todayISO(), 10));
   const [ret, setRet] = useState<Record<string, string>>({});
+  const hasSummary = (n.summaries ?? []).length > 0;
+  const [withSummary, setWithSummary] = useState(hasSummary);
   const recipients = db.people.filter((p) => p.supportActorId && !n.participants.some((x) => x.personId === p.id));
   const defaultReturn = (h: Handover) =>
     h.status === 'inte_nu' ? `${person(h.toId)?.name} kan inte ta frågan nu. Den kan prövas igen tidigast ${formatDate(h.notNowUntil)}. Alternativen är att vänta, pröva en annan väg utan systemändring eller lyfta prioriteringen.`
@@ -566,12 +600,15 @@ function Handovers({ need: n, iAmCoord, detailed }: { need: Need; iAmCoord: bool
             <button className="btn btn-small" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(!open)}>+ Lämna över en fråga</button>
             {open && (
               <div className="card card-tight stack">
-                <div className="field"><label htmlFor="ov-till">Mottagare</label><select id="ov-till" className="input" value={to} onChange={(e) => setTo(e.target.value)}><option value="">Välj …</option>{recipients.map((p) => <option key={p.id} value={p.id}>{p.name} – {db.supportActors.find((s) => s.id === p.supportActorId)?.name}</option>)}</select></div>
+                <div className="field"><label htmlFor="ov-till">Mottagare</label><select id="ov-till" className="input" value={to} onChange={(e) => setTo(e.target.value)}><option value="">Välj …</option>{recipients.map((p) => <option key={p.id} value={p.id}>{p.name} – {supportCatalog(db, true).find((s) => s.id === p.supportActorId)?.name}</option>)}</select></div>
                 <div className="field"><label htmlFor="ov-q">Konkret fråga</label><input id="ov-q" type="text" value={q} onChange={(e) => setQ(e.target.value)} /></div>
                 <div className="field"><label htmlFor="ov-w">Önskat besked</label><input id="ov-w" type="text" value={w} onChange={(e) => setW(e.target.value)} /></div>
                 <div className="field"><label htmlFor="ov-d">Svar senast</label><input id="ov-d" type="date" value={due} onChange={(e) => setDue(e.target.value)} /></div>
+                {hasSummary
+                  ? <label className="check small"><input type="checkbox" checked={withSummary} onChange={(e) => setWithSummary(e.target.checked)} /> Skicka med de fyra fälten: vad vi har sett, hur vi tolkar det, vad vi inte vet och vad vi föreslår. Mottagaren ser dem, men inte resten av behovet.</label>
+                  : <p className="xs muted">Tips: fyll i de fyra fälten under Utforska och testa, så kan mottagaren få bakgrunden.</p>}
                 <p className="xs muted">Du äger överlämningen tills mottagaren bekräftat. Du äger aldrig själva sakfrågan.</p>
-                <button className="btn btn-primary" disabled={!to || !q} onClick={() => { sendHandover(n.id, to, q, w, due); setOpen(false); setQ(''); setW(''); }}>Lämna över</button>
+                <button className="btn btn-primary" disabled={!to || !q} onClick={() => { sendHandover(n.id, to, q, w, due, hasSummary && withSummary); setOpen(false); setQ(''); setW(''); }}>Lämna över</button>
               </div>
             )}
           </>

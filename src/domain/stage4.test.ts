@@ -4,7 +4,7 @@ import { exportProfile, pendingSuggestions, supportLevel } from './adapt';
 import { adviseNextStep, EASY, QUESTIONS } from './guide';
 
 const now = new Date('2026-12-05T10:00:00Z');
-const db = seed(now);
+const db = seed(now, { scale: false });
 const get = (id: string) => db.needs.find((n) => n.id === id)!;
 
 describe('milstolpar härleds ur händelser', () => {
