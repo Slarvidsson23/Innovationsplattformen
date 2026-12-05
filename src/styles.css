@@ -22,7 +22,7 @@ p { margin: 0; }
 .demo-band { background: #15202B; color: #E6ECF2; font-size: 13px; padding: 8px 16px; text-align: center; }
 .demo-band strong { color: #fff; }
 
-.topbar { background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; }
+.topbar { background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 40; }
 .topbar-in { max-width: 1160px; margin: 0 auto; padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
 .brand-mark { width: 34px; height: 34px; border-radius: 10px; background: var(--action); display: grid; place-items: center; }

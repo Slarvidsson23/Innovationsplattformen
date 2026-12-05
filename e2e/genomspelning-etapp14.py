@@ -47,8 +47,11 @@ with sync_playwright() as pw:
 
     # 5 Undermenyn flyter med
     p.goto(B+'/kurser'); p.wait_for_timeout(400); p.mouse.wheel(0, 1600); p.wait_for_timeout(300)
-    sub=p.locator('.subnav').first; bb=sub.bounding_box(); assert bb and -2 <= bb['y'] <= 10, bb
-    print('5 flytande undermeny')
+    sub=p.locator('.subnav').first; bb=sub.bounding_box(); top=p.locator('.topbar').bounding_box()
+    assert top['y'] == 0 and abs(bb['y'] - top['height']) <= 2, (top, bb)
+    p.goto(B+'/oversikt'); p.wait_for_timeout(500); p.mouse.wheel(0, 1600); p.wait_for_timeout(300)
+    bb=p.locator('main .subnav').first.bounding_box(); assert abs(bb['y'] - top['height']) <= 2, bb
+    print('5 undermenyn lägger sig under sidhuvudet')
 
     # 6 Fler verktyg: beslutsmatris räknar och sorterar
     p.goto(B+'/verktyg'); p.wait_for_timeout(400)

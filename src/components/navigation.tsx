@@ -49,3 +49,31 @@ export function BackButton({ fallback, label = 'Tillbaka' }: { fallback: string;
   if (idx > 0) return <button type="button" className="back-btn no-print" onClick={() => nav(-1)}><Icon name="arrow" size={16} /> {label}</button>;
   return <Link to={fallback} className="back-btn no-print"><Icon name="arrow" size={16} /> {label}</Link>;
 }
+
+/** Mäter sidhuvudet och undermenyn, så att undermenyn lägger sig under sidhuvudet och flikarna under undermenyn när man scrollar. */
+export function StickyOffsets() {
+  const loc = useLocation();
+  useEffect(() => {
+    const root = document.documentElement;
+    const measure = () => {
+      const top = document.querySelector<HTMLElement>('.topbar');
+      const sticky = top && getComputedStyle(top).position === 'sticky';
+      const th = sticky ? top!.getBoundingClientRect().height : 0;
+      const sub = document.querySelector<HTMLElement>('main .subnav');
+      const sh = sub ? sub.getBoundingClientRect().height : 0;
+      root.style.setProperty('--topbar-h', `${Math.round(th)}px`);
+      root.style.setProperty('--subnav-h', `${Math.round(sh)}px`);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    const watch = () => { ro.disconnect(); document.querySelectorAll('.topbar, main .subnav').forEach((el) => ro.observe(el)); measure(); };
+    watch();
+    // Sidor laddas i delar: mät igen när undermenyn dyker upp.
+    let seen = document.querySelector('main .subnav');
+    const mo = new MutationObserver(() => { const now = document.querySelector('main .subnav'); if (now !== seen) { seen = now; watch(); } });
+    mo.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', measure);
+    return () => { ro.disconnect(); mo.disconnect(); window.removeEventListener('resize', measure); };
+  }, [loc.pathname]);
+  return null;
+}

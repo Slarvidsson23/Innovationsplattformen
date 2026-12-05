@@ -202,7 +202,7 @@ function Groups() {
             <span className="xs muted">Kopplade {formatDate(g.at)} av {person(g.createdBy)?.name ?? 'stödteamet'}</span>
             <ul className="stack-xs" style={{ listStyle: 'none', padding: 0, margin: '4px 0 0' }}>
               {g.needIds.map((id) => { const n = db.needs.find((x) => x.id === id); if (!n) return null; return (
-                <li key={id} className="row between small"><span><Link to={`/behov/${id}`}>{n.title}</Link> <span className="muted">· {n.unit}{n.status === 'avslutad' ? ' · avslutat' : ''}</span></span>
+                <li key={id} className="row between small" style={{ flexWrap: 'nowrap', alignItems: 'flex-start', gap: 8 }}><span><Link to={`/behov/${id}`}>{n.title}</Link> <span className="muted">· {n.unit}{n.status === 'avslutad' ? ' · avslutat' : ''}</span></span>
                   <button className="btn btn-small btn-ghost" aria-label={`Ta bort ${n.title} ur gruppen`} onClick={() => unlinkNeed(g.id, id)}>×</button></li>); })}
             </ul>
           </article>

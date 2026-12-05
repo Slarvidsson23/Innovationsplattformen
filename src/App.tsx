@@ -1,5 +1,5 @@
 import { NavLink, Route, Routes, Link, useLocation } from 'react-router-dom';
-import { ScrollMemory } from './components/navigation';
+import { ScrollMemory, StickyOffsets } from './components/navigation';
 import { lazy, Suspense, useEffect } from 'react';
 import { useStore } from './store/StoreContext';
 import { Icon } from './components/ui';
@@ -176,6 +176,7 @@ export default function App() {
         : <DemoBand />}
       <Header />
       <ScrollMemory />
+      <StickyOffsets />
       <main>
         <Suspense fallback={<div className="page" aria-busy="true"><p className="muted">Laddar …</p></div>}>
         <Routes>

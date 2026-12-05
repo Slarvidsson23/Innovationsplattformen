@@ -528,7 +528,7 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 3
 .tool-card { border-top: 4px solid var(--lilja); }
 .tool-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 @media (max-width: 900px) { .tool-layout { grid-template-columns: 1fr; } }
-.tool-result { position: sticky; top: 16px; }
+.tool-result { position: sticky; top: calc(var(--topbar-h, 0px) + var(--subnav-h, 0px) + 16px); }
 .tool-rows { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
 .tool-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .tool-row input[type=text] { flex: 1 1 140px; min-width: 0; padding: 8px 10px; }
@@ -715,7 +715,7 @@ tr.is-target td { background: var(--lilja-tt); }
 .step-learn { border-left: 4px solid var(--lilja); } .step-learn-link { display: inline-flex; gap: 6px; align-items: center; }
 .nav-short { display: none; }
 @media (max-width: 720px) { .nav-long { display: none; } .nav-short { display: inline; } }
-.bulk-bar { align-items: center; gap: 10px; position: sticky; top: 8px; z-index: 5; } .saved-views { gap: 6px; } .saved-view { display: inline-flex; gap: 0; }
+.bulk-bar { align-items: center; gap: 10px; position: sticky; top: calc(var(--topbar-h, 0px) + var(--subnav-h, 0px) + 8px); z-index: 5; } .saved-views { gap: 6px; } .saved-view { display: inline-flex; gap: 0; }
 
 /* ---------- Sidhuvudet i fast ordning: logga, huvudmeny, hjälp och konto ---------- */
 .topbar-in { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 24px; flex-wrap: nowrap; }
@@ -748,9 +748,11 @@ tr.is-target td { background: var(--lilja-tt); }
 }
 
 /* ---------- Undermenyer och flikar flyter med när man scrollar ---------- */
-.subnav { position: sticky; top: 0; z-index: 30; background: var(--ground, #f3f3f3); padding-top: 8px; margin-top: -8px; }
-.lens-tabs, .page > .tabs, .stack-lg > .tabs { position: sticky; top: 8px; z-index: 25; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
-.page:has(> .subnav) .lens-tabs, .page:has(> .subnav) > .tabs, .page:has(> .subnav) .stack-lg > .tabs { top: 66px; }
+.subnav { position: sticky; top: var(--topbar-h, 0px); z-index: 30; background: var(--ground, #f3f3f3); padding-top: 8px; margin-top: -8px; transition: box-shadow .2s; }
+.lens-tabs, .page > .tabs, .stack-lg > .tabs { position: sticky; top: calc(var(--topbar-h, 0px) + 8px); z-index: 25; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+.page:has(> .subnav) .lens-tabs, .page:has(> .subnav) > .tabs, .page:has(> .subnav) .stack-lg > .tabs { top: calc(var(--topbar-h, 0px) + var(--subnav-h, 58px) + 8px); }
+/* Ankare och fokus hamnar under de fasta menyerna, inte bakom dem. */
+html { scroll-padding-top: calc(var(--topbar-h, 0px) + var(--subnav-h, 0px) + 16px); }
 @media (min-width: 721px) { .subnav { overflow: visible; flex-wrap: wrap; } }
 @media print { .subnav, .lens-tabs, .tabs { position: static !important; } }
 .back-btn { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 4px 0; font: inherit; font-size: .95rem; font-weight: 600; color: var(--lilja); cursor: pointer; text-decoration: none; align-self: flex-start; }
