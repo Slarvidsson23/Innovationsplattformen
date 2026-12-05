@@ -41,6 +41,11 @@ export default function Support() {
         <h1 className="h1">Stöd och metoder</h1>
         <p className="lead">Se vem som kan hjälpa till med vad, och lär dig metoder som andra i regionen använder.</p>
       </div>
+      <div className="grid">
+        <Link to="/stodformer" className="card card-link row" style={{ gap: 12 }}><Icon name="flag" size={24} color="var(--action)" /><span><b>Vilket stöd kan vi få?</b><br /><span className="small muted">Vägledning, vägvisning, överlämning, coachning och de andra stödformerna förklarade.</span></span></Link>
+        <Link to="/kurser" className="card card-link row" style={{ gap: 12 }}><Icon name="medal" size={24} color="var(--action)" /><span><b>Korta kurser</b><br /><span className="small muted">Lär dig arbetssättet på 15–30 minuter per kurs.</span></span></Link>
+        <Link to="/verktyg" className="card card-link row" style={{ gap: 12 }}><Icon name="grid" size={24} color="var(--action)" /><span><b>Verktyg</b><br /><span className="small muted">Problemformulering, intressentkarta, fem varför, prioritering och fler.</span></span></Link>
+      </div>
 
       <section className="stack" aria-labelledby="stod">
         <SectionHead id="stod" icon="users" title="Vem kan hjälpa till" sub="Välj vad du behöver hjälp med. Varje funktion visar var den finns i regionen och vad som krävs av er." />

@@ -3,6 +3,9 @@ import { lazy, Suspense, useEffect } from 'react';
 import { useStore } from './store/StoreContext';
 import { Icon } from './components/ui';
 import { serverConfigured, supabase, useDemo } from './store/supabase';
+import { HelpMenu } from './components/TourMenu';
+const Tour = lazy(() => import('./components/Tour'));
+import { Coach } from './components/Coach';
 import Start from './pages/Start';
 const Guide = lazy(() => import('./pages/Guide'));
 import Today from './pages/Today';
@@ -28,13 +31,18 @@ const ForesightPage = lazy(() => import('./pages/ForesightPage'));
 const EditorPage = lazy(() => import('./pages/EditorPage'));
 const PrintPage = lazy(() => import('./pages/PrintPage'));
 const AccessibilityPage = lazy(() => import('./pages/AccessibilityPage'));
+const SupportFormsPage = lazy(() => import('./pages/SupportFormsPage'));
+const CoursesPage = lazy(() => import('./pages/CoursesPage'));
+const ToolsPage = lazy(() => import('./pages/ToolsPage'));
+const PlanPage = lazy(() => import('./pages/PlanPage'));
+const InboxPage = lazy(() => import('./pages/InboxPage'));
 import { canSeeOverview } from './domain/org';
 import { ALL_ORGS_FOR_FORM } from './content/organisation';
 import { OrgForm } from './components/OrgForm';
 import { PageHeader } from './components/kit';
 
 /** Sidor som hör till Lära i huvudmenyn. */
-export const LEARN = ['/larande', '/fall', '/stod', '/metod', '/kollegor', '/medaljer', '/process', '/styrdokument', '/framsyn', '/redaktion'];
+export const LEARN = ['/larande', '/fall', '/stod', '/metod', '/kollegor', '/medaljer', '/process', '/styrdokument', '/framsyn', '/redaktion', '/stodformer', '/kurser', '/verktyg'];
 
 function Header() {
   const { db, me, login, mode, logout } = useStore();
@@ -50,7 +58,7 @@ function Header() {
         <nav className="nav" aria-label="Huvudmeny">
           {me ? (
             <>
-              <NavLink to="/idag"><Icon name="home" size={18} />Idag{unread > 0 && <span className="badge" aria-label={`${unread} nya`}>{unread}</span>}</NavLink>
+              <NavLink to="/idag" className={() => (['/idag', '/inkorg', '/kalender', '/tidslinje'].some((x) => pathname.startsWith(x)) ? 'active' : '')}><Icon name="home" size={18} />Idag{unread > 0 && <span className="badge" aria-label={`${unread} nya`}>{unread}</span>}</NavLink>
               <NavLink to="/behov" end><Icon name="layers" size={18} />Behov</NavLink>
               {me.isCoordinator ? <NavLink to="/samordning" className={({ isActive }) => (isActive || pathname.startsWith('/oversikt') || pathname.startsWith('/matt') ? 'active' : '')}><Icon name="hub" size={18} />Samordning</NavLink>
                 : canSeeOverview(me) ? <NavLink to="/oversikt" className={({ isActive }) => (isActive || pathname.startsWith('/matt') ? 'active' : '')}><Icon name="chart" size={18} />Översikt</NavLink>
@@ -69,6 +77,7 @@ function Header() {
           )}
         </nav>
         <div className="userbox">
+          <HelpMenu />
           {mode === 'server' ? (
             <span className="row" style={{ gap: 8, color: '#fff' }}>
               {me && <Link to="/profil" style={{ color: '#fff', fontWeight: 600, textDecoration: 'none' }}>{me.name || 'Min profil'}</Link>}
@@ -76,11 +85,14 @@ function Header() {
             </span>
           ) : (
             <>
-              <label htmlFor="login" className="sr-only">Logga in som</label>
+              <span className="demo-user">
+                <label htmlFor="login" className="demo-user-label">Demonstration: visa som</label>
               <select id="login" value={me?.id ?? ''} onChange={(e) => login(e.target.value || null)}>
                 <option value="">Inte inloggad</option>
                 {ALL_ORGS_FOR_FORM.map((o) => { const ps = db.people.filter((p) => (p.forvaltningId ?? '') === o.id); return ps.length ? <optgroup key={o.id} label={o.name}>{ps.map((p) => <option key={p.id} value={p.id}>{p.name} – {p.title}</option>)}</optgroup> : null; })}
               </select>
+              </span>
+              {serverConfigured && <button className="btn btn-small btn-login" onClick={() => useDemo(false)}>Logga in på riktigt</button>}
             </>
           )}
         </div>
@@ -146,6 +158,15 @@ export default function App() {
           <Route path="/redaktion/:tab" element={<EditorPage />} />
           <Route path="/redaktion/:tab/:id" element={<EditorPage />} />
           <Route path="/tillganglighet" element={<AccessibilityPage />} />
+          <Route path="/stodformer" element={<SupportFormsPage />} />
+          <Route path="/kurser" element={<CoursesPage />} />
+          <Route path="/kurser/:id" element={<CoursesPage />} />
+          <Route path="/kurser/:id/:lesson" element={<CoursesPage />} />
+          <Route path="/inkorg" element={<InboxPage />} />
+          <Route path="/kalender" element={<PlanPage />} />
+          <Route path="/tidslinje" element={<PlanPage />} />
+          <Route path="/verktyg" element={<ToolsPage />} />
+          <Route path="/verktyg/:id" element={<ToolsPage />} />
           <Route path="/stod" element={<Support />} />
           <Route path="/oversikt" element={<Overview />} />
           <Route path="/oversikt/:tab" element={<Overview />} />
@@ -172,12 +193,15 @@ export default function App() {
         <div className="footer-in">
           <span>Skriv inte patient- eller personuppgifter i dina beskrivningar.</span>
           <Link to="/process">Så fungerar tjänsten</Link>
+          <Link to="/stodformer">Stödformer och begrepp</Link>
           <Link to="/styrdokument">Styrdokumenten</Link>
           <Link to="/om">Om demonstrationen och dina uppgifter</Link>
           <Link to="/oppna-data">Öppna data</Link>
           <Link to="/tillganglighet">Tillgänglighet</Link>
         </div>
       </footer>
+      <Coach />
+      <Suspense fallback={null}><Tour /></Suspense>
       <Toasts />
     </>
   );

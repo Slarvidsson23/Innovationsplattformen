@@ -10,12 +10,3 @@ export function ResetButton({ onReset }: { onReset: () => void }) {
   ) : <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setArmed(true)}>Återställ demonstrationen</button>;
 }
 
-/** Försöker skriva ut. I miljöer där utskrift är blockerad kopieras texten i stället. */
-export function printOrCopy(text: string, onCopied: (msg: string) => void) {
-  try {
-    window.print();
-  } catch { /* blockerad */ }
-  try {
-    navigator.clipboard?.writeText(text).then(() => onCopied('Texten är kopierad. Klistra in den i ert mötesunderlag.'), () => {});
-  } catch { /* ignoreras */ }
-}

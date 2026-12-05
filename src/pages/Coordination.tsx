@@ -13,8 +13,10 @@ import { formatDate } from '../domain/util';
 import { FOLLOW_LABEL, followUpQueue, inflowQueue, escalationTarget, type FollowItem, type InflowItem } from '../domain/queue';
 import { FilterBar, Tag, useFacets, useViewState } from '../components/kit';
 import type { Need } from '../domain/types';
+import { ShareActions } from '../components/share';
+import { AiAdvice } from '../components/ai';
 
-type Tab = 'tur' | 'paminn' | 'kapacitet' | 'mina';
+type Tab = 'tur' | 'paminn' | 'kapacitet' | 'mina' | 'genomgang';
 
 export default function Coordination() {
   const { db, me } = useStore();
@@ -23,7 +25,7 @@ export default function Coordination() {
   if (!me?.isCoordinator) {
     return <div className="page page-narrow"><h1 className="h1">Samordning</h1><p className="lead">Den här sidan är för mottagning och stödsamordnare. Logga in som Erik Nord, Nora Lind eller Samir Aziz för att se den.</p></div>;
   }
-  const t = (['tur', 'paminn', 'kapacitet', 'mina'].includes(tab) ? tab : 'tur') as Tab;
+  const t = (['tur', 'paminn', 'kapacitet', 'mina', 'genomgang'].includes(tab) ? tab : 'tur') as Tab;
   const inflow = inflowQueue(db);
   const follow = followUpQueue(db);
   const late = inflow.filter((x) => x.daysLeft < 0).length;
@@ -43,7 +45,7 @@ export default function Coordination() {
         <button className="qkpi" onClick={() => nav('/samordning/mina')}><b>{mine.length}</b><span>behov du samordnar</span></button>
       </div>
       <div role="tablist" aria-label="Samordningens delar" className="lens-tabs">
-        {([['tur', 'Står på tur'], ['paminn', 'Påminnelser'], ['kapacitet', 'Kapacitet'], ['mina', 'Mina behov']] as [Tab, string][]).map(([k, l]) => (
+        {([['tur', 'Står på tur'], ['paminn', 'Påminnelser'], ['kapacitet', 'Kapacitet'], ['mina', 'Mina behov'], ['genomgang', 'Veckans genomgång']] as [Tab, string][]).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={t === k} className="lens-tab" onClick={() => nav(`/samordning/${k}`)}>{l}</button>
         ))}
       </div>
@@ -51,6 +53,7 @@ export default function Coordination() {
       {t === 'paminn' && <FollowUp items={follow} />}
       {t === 'kapacitet' && <Capacity />}
       {t === 'mina' && <Mine needs={mine} />}
+      {t === 'genomgang' && <WeeklyReview inflow={inflow} follow={follow} />}
     </div>
   );
 }
@@ -262,6 +265,49 @@ function Mine({ needs }: { needs: Need[] }) {
           </Link>
         ))}
       </div>
+    </section>
+  );
+}
+
+/* ---------------- Veckans genomgång ---------------- */
+
+function WeeklyReview({ inflow, follow }: { inflow: InflowItem[]; follow: FollowItem[] }) {
+  const { db, person, toast } = useStore();
+  const today = new Date().toISOString().slice(0, 10);
+  const in14 = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+  const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
+  const ending = db.needs.filter((n) => n.assignment && n.assignment.closure !== 'avslutat' && n.assignment.endDate >= today && n.assignment.endDate <= in14 && n._access !== 'summary');
+  const decisions = db.needs.filter((n) => n.nextDecision && n.nextDecision.due <= in14 && n._access !== 'summary');
+  const obstacles = (db.obstacles ?? []).filter((o) => o.status === 'nytt' || (o.level === 'regionledning' && !o.decision));
+  const signals = (db.externalSignals ?? []).filter((x) => x.at >= weekAgo);
+  const escalate = follow.filter((f) => f.escalate);
+  const sections: { title: string; items: { text: string; href: string }[] }[] = [
+    { title: `Nya behov: ${inflow.length} väntar på besked, ${inflow.filter((x) => x.daysLeft < 0).length} efter fristen`, items: inflow.filter((x) => x.daysLeft <= 2).slice(0, 8).map((x) => ({ text: `${x.need.title} (${x.need.unit}) · ${x.claimedBy ? person(x.claimedBy)?.name : 'ingen ansvarig'}`, href: `/behov/${x.need.id}` })) },
+    { title: `Frågor att lyfta: ${escalate.length}`, items: escalate.map((f) => ({ text: `${f.text} · ${person(f.personId)?.name}, ${f.daysLate} dagar`, href: `/behov/${f.need.id}` })) },
+    { title: `Beslut inom två veckor: ${decisions.length}`, items: decisions.map((n) => ({ text: `${n.nextDecision!.what} · ${person(n.nextDecision!.byId)?.name}, ${n.nextDecision!.due}`, href: `/behov/${n.id}` })) },
+    { title: `Uppdrag som slutar inom två veckor: ${ending.length}`, items: ending.map((n) => ({ text: `${n.title} · slutar ${n.assignment!.endDate}`, href: `/behov/${n.id}` })) },
+    { title: `Hinder som behöver ägare eller beslut: ${obstacles.length}`, items: obstacles.map((o) => ({ text: o.description, href: '/oversikt/hinder' })) },
+    { title: `Nya signaler i veckan: ${signals.length}`, items: signals.map((x) => ({ text: x.seen, href: '/framsyn/signaler' })) },
+  ];
+  const text = sections.map((s) => [s.title, ...s.items.map((i) => `- ${i.text}`)].join('\n')).join('\n\n');
+  return (
+    <section className="stack" aria-labelledby="gg-h">
+      <div>
+        <h2 id="gg-h" className="h2">Veckans genomgång</h2>
+        <p className="small muted">En dagordning som byggs av läget just nu. Gå igenom den uppifrån och ned, och skriv beslut i behoven.</p>
+      </div>
+      <div className="row">
+        <ShareActions title={`Veckans genomgång ${today}`} text={text} filename={`Veckans genomgång ${today}.txt`} onMessage={(m, k) => toast(m, k)} />
+      </div>
+      <AiAdvice label="Skriv ett kort veckobrev till ledningen" task="veckobrev" input={text} />
+      <ol className="review">
+        {sections.map((s) => (
+          <li key={s.title} className="card stack">
+            <h3 className="h3">{s.title}</h3>
+            {s.items.length === 0 ? <p className="small muted">Inget att ta upp.</p> : <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{s.items.map((i, k) => <li key={k}><Link to={i.href}>{i.text}</Link></li>)}</ul>}
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

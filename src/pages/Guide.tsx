@@ -6,7 +6,10 @@ import { EASY, QUESTIONS, adviseNextStep, suggestTitle, looksLikePersonalId } fr
 import type { Answer, Need } from '../domain/types';
 import { formatDate, formatDateTime, uid } from '../domain/util';
 import { Icon } from '../components/ui';
-import { printOrCopy } from '../components/ResetButton';
+import { ShareActions } from '../components/share';
+import { AiAdvice, AiButton } from '../components/ai';
+import { DictateButton } from '../components/dictation';
+import { draftText as aiDraftText } from '../domain/aiService';
 import { AI_NOTE, similarTo, solutionLanguage, suggestTheme } from '../domain/ai';
 import { accessTo } from '../domain/access';
 import { Tag } from '../components/kit';
@@ -50,6 +53,14 @@ function AiSuggestions({ draft, setDraft }: { draft: Need; setDraft: (f: (d: Nee
           {similar.map(({ n, shared }) => <Link key={n.id} to={isCase(n) ? `/fall/${n.id}` : `/behov/${n.id}`} className="small">{n.title} <span className="xs muted">· {n.unit} · gemensamt: {shared.slice(0, 3).join(', ')}</span></Link>)}
         </div>
       )}
+      <div className="stack" style={{ gap: 6 }}>
+        <span className="small" style={{ fontWeight: 600 }}>Granska utkastet</span>
+        <AiButton label="Föreslå rubrik, stödform och första steg" task="utkast" input={aiDraftText(draft.answers)} onResult={(r) => {
+          const title = r.match(/Rubrik:\s*(.+)/)?.[1]?.trim(); const theme = r.match(/Tema:\s*([^\n.]+)/)?.[1]?.trim();
+          setDraft((d) => ({ ...d, title: title || d.title, theme: theme && THEME_OPTIONS.includes(theme) ? theme : d.theme }));
+        }} />
+        <span className="xs muted">Rubrik och tema förs in i utkastet om du väljer Använd. Stödformen bestäms av mottagningen.</span>
+      </div>
       <p className="xs muted"><Icon name="shield" size={12} /> {AI_NOTE} <Link to="/om#ai">Om AI i verktyget</Link></p>
     </section>
   );
@@ -150,6 +161,10 @@ export default function Guide() {
             onChange={(e) => setAnswer(q.id, { text: e.target.value, unknown: false })} aria-describedby={looksLikePersonalId(answer.text) ? `pnr-${q.id}` : undefined} />
           {looksLikePersonalId(answer.text) && <p id={`pnr-${q.id}`} className="small card card-tight card-wait" role="alert"><strong>Det ser ut som ett personnummer.</strong> Ta bort det innan du går vidare. Beskriv situationen utan att någon kan pekas ut.</p>}
         </div>
+        <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+          <DictateButton onText={(t) => setAnswer(q.id, { text: `${answer.unknown ? '' : answer.text}${answer.text && !answer.unknown ? ' ' : ''}${t}`, unknown: false })} />
+          <AiAdvice key={q.id} label="Hjälp mig göra svaret tydligare" task="guidesvar" input={answer.unknown ? '' : `Fråga: ${q.question}\nSvar: ${answer.text}`} />
+        </div>
         <button className={`checkbox ${answer.unknown ? 'checked' : ''}`} style={{ alignSelf: 'flex-start' }} aria-pressed={answer.unknown}
           onClick={() => { setAnswer(q.id, { text: '', unknown: !answer.unknown }); if (!answer.unknown) setStep(step + 1); }}>
           Det vet vi inte ännu
@@ -219,7 +234,7 @@ export default function Guide() {
           </div>
         )}
         <div className="row">
-          <button className="btn" onClick={() => printOrCopy(draftText, (m) => store.toast(m))}>Skriv ut eller kopiera till mötet</button>
+          <ShareActions title={title || 'Utkast till behov'} text={draftText} filename={`Utkast ${title || 'behov'}.txt`.replace(/[^A-Za-zÅÄÖåäö0-9 ._-]/g, '')} onMessage={(m, k) => store.toast(m, k)} />
           {me && (
             <span className="row">
               <label htmlFor="dela" className="sr-only">Dela med</label>

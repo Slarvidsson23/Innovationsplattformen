@@ -4,6 +4,7 @@ import type { Commitment, Handover, Person } from '../domain/types';
 import { HANDOVER_LABEL, isUnanswered } from '../domain/handover';
 import { formatDate } from '../domain/util';
 import { methodById } from '../content/methods';
+import { Term } from './hint';
 import { useStore } from '../store/StoreContext';
 import { effectiveTips, hidesTipFor, supportLevel } from '../domain/adapt';
 import { exploredMethods } from '../domain/engagement';
@@ -78,11 +79,11 @@ export function CommitmentChip({ c }: { c: Commitment }) {
   return <span className="chip chip-good">✓ Bekräftat</span>;
 }
 
-export function HandoverChip({ h }: { h: Handover }) {
-  if (isUnanswered(h)) return <span className="chip chip-wait">… Obesvarad, fristen har passerat</span>;
+export function HandoverChip({ h, explain = true }: { h: Handover; explain?: boolean }) {
+  if (isUnanswered(h)) return <span className="chip chip-wait">{explain ? <Term id="paminnelse">… Obesvarad, fristen har passerat</Term> : '… Obesvarad, fristen har passerat'}</span>;
   const cls = h.status === 'bekraftad' || h.status === 'klar' ? 'chip-good' : h.status === 'skickad' ? 'chip-wait' : h.status === 'tillbakalamnad' ? 'chip' : 'chip-wait';
   const prefix = h.status === 'bekraftad' || h.status === 'klar' ? '✓ ' : h.status === 'skickad' ? '… ' : '';
-  return <span className={`chip ${cls}`}>{prefix}{HANDOVER_LABEL[h.status]}</span>;
+  return <span className={`chip ${cls}`}>{prefix}{explain && h.status !== 'klar' ? <Term id={h.status}>{HANDOVER_LABEL[h.status]}</Term> : HANDOVER_LABEL[h.status]}</span>;
 }
 
 /** Tipstrappan: tips → förklaring → metodkort → kunskapsgrund. */

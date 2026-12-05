@@ -45,7 +45,9 @@ export default function PrintPage() {
     setBusy(true);
     try {
       const { downloadPdf } = await import('../components/pdf');
-      downloadPdf(doc);
+      const r = await downloadPdf(doc);
+      if (r === 'failed') { toast('Det gick inte att spara PDF-filen här. Använd Skriv ut och välj Spara som PDF.', 'fel'); setBusy(false); return; }
+      if (r === 'declined') { setBusy(false); return; }
       if (typ === 'allman') logDisclosure(n.id, `${doc.meta.find((m) => m.key === 'meta:dnr')?.value ?? ''}: ${masked.size} uppgifter maskerade${reason ? `, ${reason}` : ''}`);
     } catch { toast('Det gick inte att skapa PDF-filen.', 'fel'); }
     setBusy(false);

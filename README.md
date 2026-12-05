@@ -15,6 +15,21 @@ Det här är en **fungerande demonstrationsversion**. Den bygger på design- och
 | Lokal arbetsledare | Ta på sig föreslagna steg, registrera ett eget test med observation, bekräfta avslut eller be om mer stöd |
 | Alla | Idag-vy med det som väntar på ens svar, notiser, beslutsanteckningar, hur bilden av problemet ändrats, metodkort med tipstrappa och en profil med egna inställningar |
 
+### Lära, planera och komma igång
+
+- **Stödformer och begrepp** (`/stodformer`): de åtta stödformerna från samtal till uppdrag, när de passar, vem som äger nästa steg och hur länge, en jämförelse av vägledning, vägvisning och överlämning, och en sökbar ordlista med cirka 40 begrepp. Begreppen har också **tooltips** där de används (håll muspekaren över eller tabba till ordet).
+- **Processkartan förklarar sina siffror.** Siffran på en cirkel är hur många av dina behov som är i steget just nu. Håll muspekaren över cirkeln för en förklaring, klicka för att visa bara de behoven.
+- **Kurser** (`/kurser`): sju korta kurser med lektioner, saker att komma ihåg, en kontrollfråga, en reflektion och något att göra direkt. Kursintyg när kursen är klar.
+- **Verktyg** (`/verktyg`): tio verktyg att fylla i, med en bild av resultatet som växer medan man skriver: från lösning till behov, intressentkarta, fem varför, fiskben, prioritering, användarresa, förhandsobduktion, nyttokalkyl, intervjuguide och förändringsteori. Resultatet kan sparas i ett behov.
+- **Metodbanken** har 21 metoder, och varje metodkort har tid, antal personer, material, steg för steg, frågor att ställa, ett exempel, vanliga fallgropar, varianter, relaterade metoder och kurser.
+- **Kopiera, skriv ut och ladda ned** är tre separata knappar överallt där det går att ta med sig text.
+- **Kalender, tidslinje och inkorg** under Idag. Kalendern visar åtaganden, svar på frågor, besked, beslut, test, uppdrag och pauser, och kan laddas ned som kalenderfil (.ics). Tidslinjen är ett GANTT-schema över stöd, test och pauser. Inkorgen samlar frågor, kollegafrågor, förslag, besked och notiser.
+- **Veckans genomgång** för stödteamet under Samordning: inflöde, frågor att lyfta, beslut, uppdrag som slutar, hinder och signaler, med ett veckobrev att kopiera.
+- **Starthandledning** (frågetecknet i sidhuvudet): elva steg där man följer ett behov från idé till första test i fem roller. Varje steg kan göras själv eller med *Gör det åt mig*.
+- **Nästa steg**: en knapp nere till vänster med tips för sidan och vad som väntar på en.
+- **Arton medaljer.**
+- **AI i flera steg** (`src/domain/aiService.ts`): hjälp att göra svaren i behovsguiden tydligare, förslag på rubrik, stödform och första steg, följdfrågor till intervjuer, problemformuleringar, överlämningsfrågor, scenarier, bedömningsstöd och veckobrev. Diktering i behovsguiden. I artefakten på claude.ai svarar Claude. På en egen server svarar funktionen `ai` om regionen kopplat en godkänd modell. Annars används verktygets egna regler. Text som ser ut som ett personnummer skickas aldrig.
+
 ### Underlag inför test, framsyn, redaktion, utskrift och skala
 
 - **Utforska och testa** är en egen flik i behovet, så att behovssidan blir kortare för den som leder ett test. Där finns:
@@ -51,7 +66,7 @@ Det här är en **fungerande demonstrationsversion**. Den bygger på design- och
 - **Styrdokument** (`/styrdokument`): innovationsstrategin i sammandrag och övriga dokument med beslut och diarienummer, med länkar till var de följs i verktyget.
 - **Mål och mått** (`/matt`): fem mål från innovationsstrategin och elva mått som räknas på verktygets data, med mål, trend och ansvarig. Inga fåfängemått och inga mått per person.
 - **AI-förslag:** tema, förvaltning, varning för lösningsspråk, liknande behov och en sammanfattning inför bedömningen. I demonstrationen byggs de av regler och ordlikhet, utan AI-tjänst (`src/domain/ai.ts`).
-- **Medaljer** (`/medaljer`): nio förmågor med brons, silver och guld, räknade på det personen faktiskt gör. Bara för personen själv, inga poäng eller topplistor.
+- **Medaljer** (`/medaljer`): arton förmågor med brons, silver och guld, räknade på det personen faktiskt gör. Bara för personen själv, inga poäng eller topplistor.
 - **Organisationen** följer ledningskontoret sedan 2024 (Regionkontoret och Resurscentrum sammanslagna), med nämnd per förvaltning. Kvalitet och patientsäkerhet finns i vårdförvaltningarna.
 
 ### Efter granskningen: regionens organisation och rättningar

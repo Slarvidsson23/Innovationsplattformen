@@ -30,3 +30,7 @@ verify_jwt = false
 
 [functions.digest]
 verify_jwt = false
+
+[functions.ai]
+# Kräver inloggning: funktionen kontrollerar själv användaren.
+verify_jwt = true

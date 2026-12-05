@@ -50,5 +50,5 @@ export function beskedSummary(n: Need): string[] {
   ].filter(Boolean);
 }
 
-export const AI_NOTE = 'Förslag från verktyget. I demonstrationen bygger de på enkla regler och ordlikhet, inte på en AI-tjänst. Du avgör alltid.';
+export const AI_NOTE = 'Tema, förvaltning och liknande behov räknas fram med regler i verktyget. Knapparna med AI använder Claude i demonstrationen, eller regionens godkända AI-tjänst. Text med personnummer skickas aldrig. Du avgör alltid.';
 export { tokens };

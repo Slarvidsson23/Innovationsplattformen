@@ -148,10 +148,18 @@ export function useFacets<T>(items: T[], state: ViewState, defs: { id: string; l
 }
 
 /* ---------- Processkarta ---------- */
-export function ProcessMap({ current, counts, selected, onSelect, linkTo, compact, label = 'Tjänstens process' }: {
+export function ProcessMap({ current, counts, selected, onSelect, linkTo, compact, label = 'Tjänstens process', legend }: {
   current?: ProcessStep; counts?: Partial<Record<ProcessStep, number>>; selected?: ProcessStep; onSelect?: (s: ProcessStep) => void;
   linkTo?: (s: ProcessStep) => string; compact?: boolean; label?: string;
+  /** Förklaring under kartan. Visas alltid när kartan har siffror, så att det är tydligt vad de betyder. */
+  legend?: ReactNode;
 }) {
+  const tipFor = (st: (typeof STEPS)[number]) => {
+    const n = counts?.[st.id] ?? 0;
+    const what = counts ? `${n} ${n === 1 ? 'behov är' : 'behov är'} i steget just nu. ` : '';
+    const act = onSelect ? (selected === st.id ? 'Klicka igen för att visa alla.' : 'Klicka för att visa bara dem.') : linkTo ? 'Klicka för att läsa om steget.' : '';
+    return `${st.n}. ${st.label}: ${st.question} ${what}${act}`;
+  };
   const ci = current ? STEPS.findIndex((s) => s.id === current) : -1;
   const p = ci < 0 ? 0 : ci / (STEPS.length - 1);
   return (
@@ -162,19 +170,25 @@ export function ProcessMap({ current, counts, selected, onSelect, linkTo, compac
           const cls = `pnode ${i < ci ? 'done' : ''} ${i === ci ? 'cur' : ''} ${selected === s.id ? 'sel' : ''}`;
           const inner = (
             <>
-              <span className="pcirc">{counts?.[s.id] ? <span className="pcount" aria-label={`${counts[s.id]} behov`}>{counts[s.id]}</span> : null}<Icon name={s.icon} size={compact ? 18 : 24} /></span>
+              <span className="pcirc">{counts?.[s.id] ? <span className="pcount" aria-label={`${counts[s.id]} behov i steget`}>{counts[s.id]}</span> : null}<Icon name={s.icon} size={compact ? 18 : 24} /></span>
               <span className="ptext"><span className="plabel">{s.label}</span><span className="pq">{s.question}</span></span>
             </>
           );
           const aria = i === ci ? { 'aria-current': 'step' as const } : {};
           return (
             <li key={s.id} style={{ '--i': i } as CSSProperties}>
-              {linkTo ? <Link to={linkTo(s.id)} className={cls} {...aria}>{inner}</Link>
-                : <button type="button" className={cls} aria-pressed={selected === s.id} onClick={() => onSelect?.(s.id)} {...aria}>{inner}</button>}
+              {linkTo ? <Link to={linkTo(s.id)} className={cls} title={tipFor(s)} {...aria}>{inner}</Link>
+                : <button type="button" className={cls} title={tipFor(s)} aria-pressed={selected === s.id} onClick={() => onSelect?.(s.id)} {...aria}>{inner}</button>}
             </li>
           );
         })}
       </ol>
+      {(legend || counts) && (
+        <p className="pmap-legend xs">
+          <Icon name="bulb" size={14} />
+          <span>{legend ?? <>Siffran på en cirkel är antalet behov som är i det steget just nu{onSelect ? <>. <b>Klicka på ett steg</b> för att bara visa de behoven, och klicka igen för att visa alla</> : ''}. Steg utan siffra har inga behov just nu.</>}</span>
+        </p>
+      )}
     </nav>
   );
 }

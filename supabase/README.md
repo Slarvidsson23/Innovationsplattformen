@@ -96,3 +96,15 @@ Migreringen `20261206000000_redaktor_framsyn_utlamnande.sql` lägger till:
 - **Utlämnande av allmän handling.** `disclosure_view` ger registrator, arkivarie och stödteamet den diarieförda delen av ett behov. `log_disclosure` loggar varje utlämnande. Loggen visar utlämnanden som *Lämnade ut handling*.
 
 Kör migreringen i SQL Editor efter de två tidigare, i datumordning.
+
+## AI-funktionen
+
+Funktionen `ai` ger förslag i behovsguiden, verktygen och samordningen när plattformen körs med server. Den kräver inloggning, vägrar text som ser ut som ett personnummer och anropar en modell med ett OpenAI-kompatibelt gränssnitt som regionen har godkänt.
+
+```bash
+npm run sync:functions
+supabase functions deploy ai
+supabase secrets set AI_URL=https://<regionens-modell>/v1/chat/completions AI_KEY=<nyckel> AI_MODEL=<modellnamn>
+```
+
+Slå sedan på den i klienten genom att sätta `ai: true` i `src/store/serverConfig.ts`. Utan funktionen används verktygets egna regler, så inget går sönder. **Nyckeln läggs bara som hemlighet i Supabase, aldrig i klienten eller i GitHub.**

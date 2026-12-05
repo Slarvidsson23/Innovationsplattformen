@@ -22,6 +22,7 @@ export default function About() {
       </section>
       <section className="card stack">
         <h2 className="h2">Så provar du hela fallet</h2>
+        <p className="small"><b>Enklast:</b> starta starthandledningen med knappen <b>?</b> uppe till höger. Den leder dig genom stegen nedan, byter roll åt dig och kan göra varje steg åt dig.</p>
         <ol className="stack small" style={{ margin: 0, paddingLeft: 18 }}>
           <li>Logga in som <strong>Lina</strong> och beskriv ett behov med egna ord. Be om besked.</li>
           <li>Logga in som <strong>Erik</strong>. Öppna Samordning, lämna besked på Linas behov.</li>
@@ -34,13 +35,17 @@ export default function About() {
       <section id="ai" className="card stack" style={{ scrollMarginTop: 20 }}>
         <span className="eyebrow"><Icon name="ai" size={16} /> AI i verktyget</span>
         <h2 className="h2">Så kan AI hjälpa, och var gränsen går</h2>
-        <p className="small">I demonstrationen bygger förslagen på enkla regler och ordlikhet i webbläsaren. Ingen text skickas till någon AI-tjänst. I drift kan samma ställen använda en språkmodell som regionen godkänt enligt Policy för digitalisering och AI.</p>
+        <p className="small">Tema, förvaltning och liknande behov räknas fram med regler i webbläsaren. Knapparna märkta med AI använder <b>Claude</b> när demonstrationen körs i Claude, och annars samma regler. Text som ser ut att innehålla personnummer skickas aldrig. I drift kan samma ställen använda en språkmodell som regionen godkänt enligt Policy för digitalisering och AI.</p>
         <div className="grid">
           {[
             ['pen', 'Beskriva behovet', 'Förslag på tema och förvaltning. Varning när ett behov beskrivs som en lösning, och när texten ser ut att innehålla personnummer.'],
             ['search', 'Hitta det som redan finns', 'Liknande behov, fall och kollegor som gjort något liknande, med de ord som är gemensamma.'],
             ['flag', 'Förbereda besked', 'En sammanfattning av behovskortet inför stödteamets gemensamma bedömning.'],
             ['chart', 'Se mönster', 'Signaler när flera behov liknar varandra eller väntar hos samma funktion.'],
+            ['ai', 'Göra svaren tydligare', 'Följdfrågor i behovsguiden när ett svar är vagt, beskriver en lösning eller bygger på antaganden. Svaren kan också talas in.'],
+            ['link', 'Formulera överlämningen', 'Förslag på en konkret fråga och önskat besked till en specialistfunktion.'],
+            ['compass', 'Pröva framtider', 'Två scenarier utifrån en signal, med vilka grupper som berörs.'],
+            ['doc', 'Skriva underlag', 'Ett kort veckobrev till ledningen utifrån veckans genomgång, och en problemformulering i verktygen.'],
           ].map(([icon, t, d]) => <div key={t} className="card card-tight stack" style={{ gap: 4 }}><Icon name={icon as 'pen'} size={20} color="var(--lilja)" /><b>{t}</b><span className="small muted">{d}</span></div>)}
         </div>
         <ul className="small stack" style={{ margin: 0, paddingLeft: 18 }}>

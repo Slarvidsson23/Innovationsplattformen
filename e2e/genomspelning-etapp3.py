@@ -62,5 +62,5 @@ with sync_playwright() as pw:
 
     # 5 Metodbank och metodkort
     p.goto(B+'/stod'); p.wait_for_timeout(300); shot(p,'05-metodbank')
-    p.goto(B+'/metod/test'); p.wait_for_timeout(300); expect(p.locator('text=Använd i:')).to_be_visible(); print('6 metodkort kopplat till arbete')
+    p.goto(B+'/metod/test'); p.wait_for_timeout(300); expect(p.locator('text=Använd i ett av dina behov')).to_be_visible(); expect(p.locator('h2:has-text("Så gör ni")')).to_be_visible(); print('6 metodkort kopplat till arbete')
     print('FEL', errs); br.close()

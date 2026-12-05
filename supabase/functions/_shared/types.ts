@@ -303,6 +303,8 @@ export interface Need {
   _version?: number;
   /** Diarienummer när behovet skickades in. Ett inskickat behov kan vara allmän handling. */
   registry?: { dnr: string; registeredAt: ISODate; secrecyCheck: boolean; server?: string };
+  /** Resultat från verktygen, till exempel en intressentkarta eller fem varför. */
+  toolResults?: { id: string; tool: string; title: string; text: string; data: Record<string, unknown>; by: string; at: ISODate }[];
   /** Om behovet formulerades utifrån ett scenario eller en signal i framsynen. */
   origin?: { scenarioId?: string; signalId?: string };
   /** Den som tagit emot ett besked och tagit nästa steg själv. */
@@ -383,6 +385,14 @@ export interface Preferences {
   /** Spelinslag på eller av: milstolpar, lärandemärken, utmaningar och upptäcktskartan. */
   gamification: boolean;
   channel: 'verktyget' | 'epost';
+  /** Kurser: klara lektioner och när kursen blev klar. */
+  courses?: Record<string, { done: string[]; completedAt?: ISODate }>;
+  /** Utkast i verktygen, sparade per verktyg. */
+  toolDrafts?: Record<string, Record<string, unknown>>;
+  /** Starthandledningen: var personen är, och om den är klar eller avbruten. */
+  tour?: { step: number; done?: boolean; dismissed?: boolean };
+  /** Sidor där personen har stängt tipsrutan Nästa steg. */
+  coachSeen?: string[];
 }
 
 export type RoleLens = 'samordnare' | 'specialist' | 'chef' | 'ledare' | 'medarbetare';

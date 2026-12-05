@@ -15,6 +15,9 @@ import { AssessmentPanel, Exploration, PromiseBar } from './Promise';
 import { HandoverContext, SummaryPanel, TestPrep } from './Explore';
 import { prepProgress } from '../domain/exploration';
 import { supportCatalog } from '../domain/content';
+import { GlossaryLink, Term } from '../components/hint';
+import { AiButton } from '../components/ai';
+import { draftText } from '../domain/aiService';
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { BeskedType, Handover, Need } from '../domain/types';
@@ -259,7 +262,7 @@ function FullView({ need: n }: { need: Need }) {
       {n.besked && ((lens !== 'larande' && lens !== 'testa') || needsBeskedAction(n)) && (
         <section id="besked-sek" className={`card card-tight stack ${needsBeskedAction(n) && (n.authorId === me?.id || ownerId(n) === me?.id) ? 'card-accent' : ''}`} aria-label="Besked">
           <div className="row between">
-            <div><p className="eyebrow">Besked · {beskedDef(n.besked.type).label}</p><p className="small" style={{ marginTop: 4 }}>{n.besked.reason} <strong>Nästa steg:</strong> {n.besked.nextStep}</p></div>
+            <div><p className="eyebrow">Besked · <Term id={n.besked.type}>{beskedDef(n.besked.type).label}</Term></p><p className="small" style={{ marginTop: 4 }}>{n.besked.reason} <strong>Nästa steg:</strong> {n.besked.nextStep}</p></div>
             <span className="xs muted">{person(n.besked.givenBy)?.name}, {formatDate(n.besked.at)}</span>
           </div>
           {n.besked.nextStepOwnerId && <p className="small"><strong>{person(n.besked.nextStepOwnerId)?.name} äger nästa steg.</strong>{n.besked.nextStepOwnerId !== me?.id ? ' Du behöver inte göra något mer än att läsa beskedet.' : ''}</p>}
@@ -294,6 +297,14 @@ function FullView({ need: n }: { need: Need }) {
       {(lens === 'helheten' || lens === 'risk') && <Handovers need={n} iAmCoord={iAmCoord} detailed={detailed} />}
       {(lens === 'helheten' || lens === 'risk') && n.status !== 'inskickat' && <ResponsibilityMap need={n} />}
       {lens === 'helheten' && <People need={n} detailed={detailed} />}
+      {lens === 'helheten' && (n.toolResults ?? []).length > 0 && (
+        <details className="fold">
+          <summary>Verktyg och underlag <span className="row xs muted" style={{ fontWeight: 400 }}>{n.toolResults!.length} st <span className="chev" aria-hidden="true">›</span></span></summary>
+          <div className="fold-body stack">
+            {n.toolResults!.map((r) => <div key={r.id} className="card card-tight stack"><p className="small" style={{ fontWeight: 700 }}>{r.title} <span className="xs muted" style={{ fontWeight: 400 }}>· {person(r.by)?.name}, {formatDate(r.at)}</span></p><p className="small" style={{ whiteSpace: 'pre-wrap' }}>{r.text}</p><Link className="xs" to={`/verktyg/${r.tool}`}>Öppna verktyget</Link></div>)}
+          </div>
+        </details>
+      )}
       {(lens === 'helheten' || lens === 'larande') && n.status !== 'inskickat' && <TeamProgress need={n} />}
       {(lens === 'larande' || lens === 'helheten') && n.status !== 'inskickat' && (
         <details className="fold" open={lens === 'larande' || detailed}>
@@ -358,7 +369,7 @@ function BeskedForm({ need: n }: { need: Need }) {
       <p className="small muted">Inskickat {formatDateTime(n.submittedAt)}. Beskedet avgör vem som äger nästa steg.</p>
       <div className="field"><label htmlFor="typ">Besked</label>
         <select id="typ" className="input" value={type} onChange={(e) => pick(e.target.value as BeskedType)}>{BESKED.map((b) => <option key={b.type} value={b.type}>{b.label}</option>)}</select>
-        <span className="hint">{def.when}. Verksamheten får: {def.gets}. Nästa steg ägs av: {def.owner}.{def.needsCoordinator ? ' Du blir stödsamordnare.' : ' Ingen stödsamordnare utses.'}</span></div>
+        <span className="hint">{def.when}. Verksamheten får: {def.gets}. Nästa steg ägs av: {def.owner}.{def.needsCoordinator ? ' Du blir stödsamordnare.' : ' Ingen stödsamordnare utses.'} <GlossaryLink id={type}>Jämför stödformerna</GlossaryLink></span></div>
       <div className="field"><label htmlFor="skal">Skäl</label><textarea id="skal" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></div>
       <div className="field"><label htmlFor="nasta">Nästa steg</label><input id="nasta" type="text" value={next} onChange={(e) => setNext(e.target.value)} placeholder="Till exempel: Jag ringer dig senast fredag" /></div>
       {type === 'paus' ? (
@@ -603,6 +614,7 @@ function Handovers({ need: n, iAmCoord, detailed }: { need: Need; iAmCoord: bool
                 <div className="field"><label htmlFor="ov-till">Mottagare</label><select id="ov-till" className="input" value={to} onChange={(e) => setTo(e.target.value)}><option value="">Välj …</option>{recipients.map((p) => <option key={p.id} value={p.id}>{p.name} – {supportCatalog(db, true).find((s) => s.id === p.supportActorId)?.name}</option>)}</select></div>
                 <div className="field"><label htmlFor="ov-q">Konkret fråga</label><input id="ov-q" type="text" value={q} onChange={(e) => setQ(e.target.value)} /></div>
                 <div className="field"><label htmlFor="ov-w">Önskat besked</label><input id="ov-w" type="text" value={w} onChange={(e) => setW(e.target.value)} /></div>
+                <AiButton label="Föreslå fråga och önskat besked" task="overlamningsfraga" input={`${n.title}\n${draftText(n.answers)}${to ? `\nMottagare: ${supportCatalog(db, true).find((s) => s.id === db.people.find((p) => p.id === to)?.supportActorId)?.name ?? ''}` : ''}`} onResult={(r) => { const fq = r.match(/Fråga:\s*(.+)/)?.[1]; const fw = r.match(/Önskat besked:\s*(.+)/)?.[1]; if (fq) setQ(fq.trim()); if (fw) setW(fw.trim()); }} />
                 <div className="field"><label htmlFor="ov-d">Svar senast</label><input id="ov-d" type="date" value={due} onChange={(e) => setDue(e.target.value)} /></div>
                 {hasSummary
                   ? <label className="check small"><input type="checkbox" checked={withSummary} onChange={(e) => setWithSummary(e.target.checked)} /> Skicka med de fyra fälten: vad vi har sett, hur vi tolkar det, vad vi inte vet och vad vi föreslår. Mottagaren ser dem, men inte resten av behovet.</label>
@@ -624,7 +636,7 @@ function People({ need: n, detailed }: { need: Need; detailed?: boolean }) {
     <details className="fold" open={detailed}>
       <summary>Vem är med <span className="row xs muted" style={{ fontWeight: 400 }}>{n.participants.length} {n.participants.length === 1 ? 'person' : 'personer'} <span className="chev" aria-hidden="true">›</span></span></summary>
       <div className="fold-body grid">
-        {n.participants.map((p) => <div key={p.personId} className="stack" style={{ gap: 4 }}><span className="xs muted">{label[p.role]}</span><PersonLine id={p.personId} /></div>)}
+        {n.participants.map((p) => <div key={p.personId} className="stack" style={{ gap: 4 }}><span className="xs muted"><Term id={p.role}>{label[p.role]}</Term></span><PersonLine id={p.personId} /></div>)}
         {n.handovers.filter((h) => ['skickad', 'bekraftad'].includes(h.status)).map((h) => <div key={h.id} className="stack" style={{ gap: 4 }}><span className="xs muted">{h.status === 'skickad' ? 'Väntar på besked från' : 'Svarar på en fråga'}</span><PersonLine id={h.toId} /></div>)}
       </div>
     </details>

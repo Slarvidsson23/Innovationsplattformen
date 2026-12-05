@@ -1,3 +1,4 @@
+import { NEW_METHODS, NEW_PHASE, RICH } from './methodsRich';
 // Metodkort och tips. Varje tips kan följas i fyra steg: tips, förklaring, metodkort, kunskapsgrund.
 
 export interface Method {
@@ -14,6 +15,10 @@ export interface Method {
   quiz: { q: string; options: string[]; correct: number; explain: string };
   /** Vilka roller metoden oftast hjälper. */
   for: ('chef' | 'ledare' | 'medarbetare' | 'samordnare' | 'specialist')[];
+  /** Fördjupning: tid, deltagare, material, steg, frågor, fallgropar, exempel, varianter och relaterade metoder. */
+  duration?: string; people?: string; materials?: string[]; level?: 'Grund' | 'Fördjupning';
+  steps?: { title: string; text: string }[]; questions?: string[]; pitfalls?: string[];
+  example?: { title: string; text: string }; variants?: string[]; related?: string[];
 }
 
 /** Faserna i upptäcktskartan, och arbetsmomentet i behovet där metoden används. */
@@ -25,7 +30,7 @@ export const PHASES: { id: Phase; label: string; question: string }[] = [
   { id: 'infora', label: 'Införa', question: 'Räcker det för att göra det till vardag?' },
 ];
 /** Grundinnehållet i koden. Redaktörens ändringar läggs ovanpå, se setMethodEdits. */
-const BASE_PHASE: Record<string, { phase: Phase; moment: string; anchor: 'atagande' | 'tester' | 'aterblick' | 'inforande' }> = {
+const CORE_PHASE: Record<string, { phase: Phase; moment: string; anchor: 'atagande' | 'tester' | 'aterblick' | 'inforande' }> = {
   intervju: { phase: 'forsta', moment: 'När ni ska förstå problemet, innan ni väljer lösning', anchor: 'atagande' },
   premortem: { phase: 'prova', moment: 'När ni planerar ett test, innan ni startar', anchor: 'tester' },
   test: { phase: 'prova', moment: 'När ni planerar och genomför ett test', anchor: 'tester' },
@@ -37,7 +42,7 @@ const BASE_PHASE: Record<string, { phase: Phase; moment: string; anchor: 'atagan
   oversikt: { phase: 'infora', moment: 'När ett test gått bra och ni överväger införande', anchor: 'inforande' },
 };
 
-const BASE_METHODS: Method[] = [
+const CORE_METHODS: Method[] = [
   {
     id: 'intervju',
     action: 'Intervjua dem som berörs',
@@ -169,6 +174,9 @@ const BASE_METHODS: Method[] = [
     for: ['chef', 'ledare'],
   },
 ];
+
+const BASE_PHASE = { ...CORE_PHASE, ...NEW_PHASE };
+const BASE_METHODS: Method[] = [...CORE_METHODS.map((m) => ({ ...m, ...RICH[m.id] })), ...NEW_METHODS];
 
 /** Metodkorten som visas: grundinnehållet med redaktörens ändringar. Uppdateras av setMethodEdits. */
 export let METHODS: Method[] = BASE_METHODS;

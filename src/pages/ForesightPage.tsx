@@ -10,6 +10,7 @@ import { formatDate } from '../domain/util';
 import { Icon } from '../components/ui';
 import { FilterBar, PageHeader, useFacets, useViewState, type ViewState } from '../components/kit';
 import { LearnNav } from '../components/SubNav';
+import { AiButton } from '../components/ai';
 
 type Tab = 'fragor' | 'signaler' | 'scenarier';
 
@@ -198,6 +199,12 @@ function Scenarios() {
         <div className="card stack">
           <div className="field"><label htmlFor="sc-t">Rubrik</label><input id="sc-t" type="text" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></div>
           <div className="field"><label htmlFor="sc-p">Anta att …</label><textarea id="sc-p" rows={2} value={f.premise} onChange={(e) => setF({ ...f, premise: e.target.value })} placeholder="Till exempel: flera verksamheter ser tecken på att besökare får svårare att ställa om vid störningar." /></div>
+          <AiButton label="Föreslå två varianter" task="scenarier" input={f.premise} onResult={(r) => {
+            const ls = r.split('\n').map((x) => x.trim()).filter(Boolean);
+            const berors = ls.find((x) => /^Berör:/i.test(x))?.replace(/^Berör:\s*/i, ''); const foljd = ls.find((x) => /^Följd:/i.test(x))?.replace(/^Följd:\s*/i, '');
+            const vs = ls.filter((x) => !/^(Berör|Följd):/i.test(x) && x.includes(':')).slice(0, 2).map((x) => { const [name, ...rest] = x.replace(/^[-•\d.\s]+/, '').split(':'); return { name: name.trim(), text: rest.join(':').trim() }; });
+            setF({ ...f, variants: vs.length ? [...vs, ...f.variants.slice(vs.length)] : f.variants, affected: berors ?? f.affected, consequence: foljd ?? f.consequence });
+          }} />
           <div className="grid">
             {f.variants.map((v, i) => (
               <fieldset key={i} className="card card-tight stack" style={{ margin: 0 }}>

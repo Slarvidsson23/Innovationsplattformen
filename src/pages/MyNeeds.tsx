@@ -81,6 +81,7 @@ export default function MyNeeds() {
         <div className="section-h"><span className="eyebrow"><Icon name="route" size={16} /> Var i processen</span><Link to="/process" className="link-tertiary">Om processen <Icon name="arrow" size={14} /></Link></div>
         <ProcessMap compact counts={counts} selected={(state.sel.steg ?? [])[0] as ProcessStep | undefined} label="Filtrera på steg i processen"
           onSelect={(s) => set({ sel: { ...state.sel, steg: (state.sel.steg ?? []).includes(s) ? [] : [s] } })} />
+        {(state.sel.steg ?? [])[0] && <p className="small card card-tight card-tint row between"><span>Visar bara behov i steget <b>{STEPS.find((x) => x.id === state.sel.steg[0])?.label}</b>.</span><button className="btn btn-small" onClick={() => set({ sel: { ...state.sel, steg: [] } })}>Visa alla steg</button></p>}
       </section>
 
       <FilterBar label="Sök och filtrera behov" state={state} set={set} facets={facets} total={rows.length} shown={shown.length}

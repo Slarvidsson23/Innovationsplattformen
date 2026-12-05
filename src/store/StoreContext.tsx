@@ -59,6 +59,8 @@ interface Store {
   editContent: (a: { type: 'spara'; kind: ContentEdit['kind']; targetId: string; values: Record<string, string | string[] | number>; isNew?: boolean } | { type: 'dolj'; kind: ContentEdit['kind']; targetId: string; hidden: boolean } | { type: 'aterstall'; id: string }) => boolean;
   /** Den diarieförda delen av ett behov, för den som prövar ett utlämnande. */
   fetchRecord: (needId: string) => Promise<Need | undefined>;
+  /** Sparar ett verktygsresultat i ett behov. */
+  saveToolResult: (needId: string, r: { tool: string; title: string; text: string; data: Record<string, unknown> }) => void;
   /** Loggar att ett behovskort lämnats ut som allmän handling. */
   logDisclosure: (needId: string, note: string) => void;
   handoverAction: (needId: string, handoverId: string, action: HandoverAction) => void;
@@ -78,7 +80,8 @@ interface Store {
   addDecision: (needId: string, note: Omit<DecisionNote, 'id' | 'at' | 'by'>, newFormulation?: string) => void;
   registerOwnTest: (needId: string, observation: string) => void;
   closure: (needId: string, action: 'foresla' | 'bekrafta' | 'mer_stod' | 'bevilja' | 'avsla', text?: string, date?: string, answers?: { selfLead: string; nextStepBy: string; returnWhen: string }) => void;
-  markRead: () => void;
+  /** Läsmarkerar notiser: alla, eller bara de angivna. */
+  markRead: (ids?: string[]) => void;
   testAction: (needId: string, a: TestAct) => void;
   implementation: (needId: string, a: { type: 'starta'; scope?: 'enhet' | 'forvaltning' | 'region' } | { type: 'besluta'; text: string; level: 'verksamheten' | 'ledningen'; basis: string }) => void;
   capability: (needId: string, cap: string, state: CapabilityState, evidence: string, ledBy?: string, nextBy?: string) => void;
@@ -629,6 +632,14 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         } catch (e) { toast(e instanceof DomainError ? e.message : 'Något gick fel.', 'fel'); return false; }
       },
 
+      saveToolResult: (needId, r) =>
+        mutateNeed(needId, (n) => {
+          const m = require();
+          if (!roleOf(n, m.id) && !m.isCoordinator) throw new DomainError('Du kan bara spara i behov du deltar i.');
+          if (!r.text.trim()) throw new DomainError('Verktyget är tomt.');
+          return { need: { ...n, toolResults: [...(n.toolResults ?? []), { id: uid('verktyg'), ...r, by: m.id, at: new Date().toISOString() }] }, event: { text: `${m.name} har sparat ${r.title.toLowerCase()} i ”${n.title}”.`, notify: n.participants.map((p) => p.personId).filter((x) => x !== m.id) }, ok: 'Sparat i behovet. Det syns under Helheten.' };
+        }),
+
       fetchRecord: async (needId) => {
         const local = db.needs.find((n) => n.id === needId);
         if (repo.kind !== 'server' || (local && local._access === 'full')) return local;
@@ -724,9 +735,10 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         toast('Ditt svar är skickat.');
       },
 
-      markRead: () => {
+      markRead: (ids) => {
         if (!me) return;
-        commit({ ...db, events: db.events.map((e) => (e.notify.includes(me.id) && !e.read.includes(me.id) ? { ...e, read: [...e.read, me.id] } : e)) });
+        const only = ids ? new Set(ids) : null;
+        commit({ ...db, events: db.events.map((e) => (e.notify.includes(me.id) && !e.read.includes(me.id) && (!only || only.has(e.id)) ? { ...e, read: [...e.read, me.id] } : e)) });
       },
 
       setPrefs: (p) => {

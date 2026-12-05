@@ -30,10 +30,12 @@ export default function ProcessPage() {
         secondary={<Link to="/styrdokument" className="btn"><Icon name="doc" size={18} /> Styrdokumenten</Link>} />
 
       <section className="card stack-lg" aria-label="Processkartan">
-        <ProcessMap selected={sel} onSelect={choose} counts={me ? counts : undefined} />
+        <ProcessMap selected={sel} onSelect={choose} counts={me ? counts : undefined} legend={me ? 'Siffran på en cirkel är hur många av dina behov som är i steget just nu. Välj ett steg för att läsa vad som händer där och vem som leder.' : 'Välj ett steg för att läsa vad som händer där och vem som leder.'} />
         <div className="lanes" style={{ '--n': STEPS.length } as CSSProperties} role="table" aria-label="Vem leder i varje steg">
+          <div style={{ display: 'contents' }} role="row">
           <div className="lane-h" role="columnheader">Vem</div>
           {STEPS.map((x) => <div key={x.id} role="columnheader" className={`xs ${x.id === sel ? 'col-sel' : ''}`} style={{ fontWeight: 700 }}>{x.n}</div>)}
+          </div>
           {lanes.map((l) => (
             <div key={l} style={{ display: 'contents' }} role="row">
               <div className="lane-h" role="rowheader">{LANE_LABEL[l]}</div>
@@ -79,6 +81,7 @@ export default function ProcessPage() {
             <span style={{ fontSize: '1.25rem', fontWeight: 700 }}>{s.tool.label}</span>
             <span className="btn btn-small" style={{ alignSelf: 'flex-start' }}>Öppna <Icon name="arrow" size={16} /></span>
           </Link>
+          {s.id === 'besked' && <Link to="/stodformer" className="card card-tight card-link stack"><span className="eyebrow">Stödformerna</span><span className="small">Vad betyder vägledning, vägvisning, överlämning, utforskning, coachning, strategiskt uppdrag, paus och inget fortsatt stöd?</span></Link>}
           {me && (
             <section className="card card-tight stack" aria-label="Behov i steget">
               <span className="eyebrow">{here.length ? `${here.length} behov i steget` : 'Inga behov i steget just nu'}</span>

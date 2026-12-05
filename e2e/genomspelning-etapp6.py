@@ -70,7 +70,7 @@ with sync_playwright() as pw:
     expect(p.locator('#steg-h')).to_have_text('Pröva i liten skala'); expect(p.locator('text=Korta förbättringscykler')).to_be_visible(); print('11 processkarta')
     login(p,'malin'); p.goto(B+'/matt'); p.wait_for_timeout(300); expect(p.locator('.kpi')).to_have_count(11); print('12 mål och mått')
     login(p,'lina'); p.goto(B+'/matt'); p.wait_for_timeout(200); expect(p.locator('.kpi')).to_have_count(0)
-    login(p,'jonas'); p.goto(B+'/medaljer'); p.wait_for_timeout(300); expect(p.locator('.medal-card')).to_have_count(9); print('13 medaljer')
+    login(p,'jonas'); p.goto(B+'/medaljer'); p.wait_for_timeout(300); expect(p.locator('.medal-card')).to_have_count(18); print('13 medaljer')
     login(p,'david'); p.goto(B+'/guide?ny=1'); p.wait_for_timeout(200)
     for i,t in enumerate(['Patienter som ska boka om sin tid','Vi behöver en app för ombokning','Många samtal','Inget','Färre uteblivna besök','Var börjar vi?']):
         p.fill('textarea', t); p.click('button:has-text("Nästa fråga"), button:has-text("Visa mitt utkast")'); p.wait_for_timeout(120)

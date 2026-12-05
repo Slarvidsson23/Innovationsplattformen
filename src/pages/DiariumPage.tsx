@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { saveFile } from '../components/share';
 import { useStore } from '../store/StoreContext';
 import { CoordinationNav } from '../components/SubNav';
 import { FilterBar, PageHeader, Tag, useFacets, useViewState } from '../components/kit';
@@ -14,9 +15,7 @@ export function canSeeDiary(p: Person | null | undefined) {
 }
 
 function download(name: string, text: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const a = document.createElement('a'); a.href = url; a.download = name; a.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  void saveFile(name, text, type);
 }
 
 /** Diariet: registrerade handlingar per ärende, med export till regionens diarium. */

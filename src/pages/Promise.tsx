@@ -3,6 +3,8 @@ import { AI_NOTE, beskedSummary } from '../domain/ai';
 // Samma löfte i varje vy: vem gör nästa steg, vilket stöd har vi lovat och vad ska verksamheten kunna själv efteråt.
 // Här finns också den gemensamma bedömningen och omprövningen innan ett test bestäms.
 import { useState } from 'react';
+import { AiAdvice } from '../components/ai';
+import { draftText } from '../domain/aiService';
 import { Link } from 'react-router-dom';
 import type { Assessment, CriterionVerdict, Need } from '../domain/types';
 import { useStore } from '../store/StoreContext';
@@ -50,6 +52,7 @@ export function AssessmentPanel({ need: n }: { need: Need }) {
       <div className="ai-card">
         <span className="ai-badge"><Icon name="ai" size={16} /> Sammanfattning inför bedömningen</span>
         <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{beskedSummary(n).map((x) => <li key={x}>{x}</li>)}</ul>
+        <AiAdvice label="Sammanfatta och föreslå stödform" task="bedomning" input={`${n.title}\n${draftText(n.answers)}`} />
         <span className="xs muted">{AI_NOTE}</span>
       </div>
       {list.length > 0 && !mine && <p className="small card card-tight card-wait">{list.length === 1 ? 'En kollega' : `${list.length} kollegor`} har redan bedömt. Deras omdömen visas när du har sparat din egen, så att du inte påverkas av dem.</p>}

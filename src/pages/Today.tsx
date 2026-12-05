@@ -5,6 +5,7 @@ import { accessTo, roleOf } from '../domain/access';
 import { situation } from '../domain/situation';
 import { formatDateTime } from '../domain/util';
 import { Empty, HandoverChip, Icon, TipCard } from '../components/ui';
+import { TodayNav } from '../components/SubNav';
 import { LENS_LABEL, answerSuggestion, lensFor, pendingSuggestions } from '../domain/adapt';
 import { networkGoal } from '../domain/engagement';
 import { learningPaths, nextStep } from '../domain/learning';
@@ -69,6 +70,7 @@ export default function Today() {
   const total = waiting.length + mine.length;
   return (
     <div className="page stack-lg">
+      <TodayNav />
       <div>
         <h1 className="h1">Hej {me.name.split(' ')[0]}</h1>
         <p className="lead" style={{ marginTop: 6 }}>
@@ -134,7 +136,7 @@ export default function Today() {
             <section className="card card-tight" aria-labelledby="nytt">
               <div className="row between">
                 <h2 id="nytt" className="h2" style={{ fontSize: 17 }}>Sedan sist</h2>
-                {unread > 0 && <button className="btn btn-small" onClick={markRead}>Markera som läst</button>}
+                {unread > 0 && <button className="btn btn-small" onClick={() => markRead()}>Markera som läst</button>}
               </div>
               <ul className="stack small" style={{ listStyle: 'none', padding: 0, margin: '12px 0 0' }}>
                 {news.length === 0 && reminders.length <= 3 && <li className="muted">Inga notiser ännu.</li>}
@@ -166,7 +168,7 @@ export default function Today() {
           {db.needs.filter((n) => roleOf(n, me.id) && n.status !== 'avslutad' && n.handovers.some((h) => h.toId !== me.id && ['skickad', 'bekraftad', 'inte_nu'].includes(h.status))).slice(0, 2).map((n) => (
             <section key={n.id} className="card card-tight stack" aria-label="Överlämningar du följer">
               <p className="eyebrow">Väntar på andra · {n.title}</p>
-              {n.handovers.filter((h) => ['skickad', 'bekraftad', 'inte_nu'].includes(h.status)).map((h) => <div key={h.id} className="stack" style={{ gap: 4 }}><span className="small">{h.question}</span><HandoverChip h={h} /></div>)}
+              {n.handovers.filter((h) => ['skickad', 'bekraftad', 'inte_nu'].includes(h.status)).map((h) => <div key={h.id} className="stack" style={{ gap: 4 }}><span className="small">{h.question}</span><HandoverChip h={h} explain={false} /></div>)}
             </section>
           ))}
           {first?.topic && TOPIC_METHOD[first.topic] && <TipCard methodId={TOPIC_METHOD[first.topic]!} context={`idag-${first.topic}`} />}
@@ -244,7 +246,7 @@ function LensWidget({ lens }: { lens: RoleLens }) {
           return (
             <Link key={n.id} to={`/behov/${n.id}`} className="stack" style={{ gap: 4, textDecoration: 'none', color: 'inherit' }}>
               <span className="small" style={{ fontWeight: 600 }}>{n.title}</span>
-              {!offPath && <span className="dots" aria-label={`${STAGES[i].label}, steg ${i + 1} av 5`}>{STAGES.slice(0, 5).map((s, j) => <span key={s.id} className={j <= i ? 'on' : ''} />)}</span>}
+              {!offPath && <span className="dots" role="img" aria-label={`${STAGES[i].label}, steg ${i + 1} av 5`}>{STAGES.slice(0, 5).map((s, j) => <span key={s.id} className={j <= i ? 'on' : ''} />)}</span>}
               <span className="xs muted">{STAGES[i].label}{risksFor(n).length ? ' · något behöver besked' : ''}</span>
             </Link>
           );

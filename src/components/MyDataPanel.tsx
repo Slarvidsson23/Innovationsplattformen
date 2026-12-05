@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { saveFile } from './share';
 import { useStore } from '../store/StoreContext';
 import { Icon } from './ui';
 
@@ -13,9 +14,7 @@ export function MyDataPanel() {
     setBusy(true);
     const data = await exportMyData();
     setBusy(false);
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-    const a = document.createElement('a'); a.href = url; a.download = `mina-uppgifter-${new Date().toISOString().slice(0, 10)}.json`; a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    await saveFile(`mina-uppgifter-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 2), 'application/json');
   };
   return (
     <section className="card stack" aria-labelledby="mina-h">

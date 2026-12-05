@@ -1,6 +1,7 @@
 // PDF av behovskort och uppdragskort. Laddas först när någon ber om en PDF, så att första sidan går snabbt.
 import { jsPDF } from 'jspdf';
 import type { PrintDoc } from '../domain/printout';
+import { saveFile } from './share';
 
 const MM = { left: 20, right: 20, top: 22, bottom: 20 };
 
@@ -54,9 +55,6 @@ export function renderPdf(doc: PrintDoc): Blob {
   return pdf.output('blob');
 }
 
-export function downloadPdf(doc: PrintDoc): void {
-  const url = URL.createObjectURL(renderPdf(doc));
-  const a = document.createElement('a');
-  a.href = url; a.download = doc.fileName; document.body.appendChild(a); a.click(); a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+export async function downloadPdf(doc: PrintDoc): Promise<'saved' | 'declined' | 'failed'> {
+  return saveFile(doc.fileName, renderPdf(doc), 'application/pdf');
 }
