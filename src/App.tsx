@@ -1,5 +1,6 @@
 import { NavLink, Route, Routes, Link, useLocation } from 'react-router-dom';
-import { lazy, Suspense, useEffect } from 'react';
+import { ScrollMemory } from './components/navigation';
+import { lazy, Suspense } from 'react';
 import { useStore } from './store/StoreContext';
 import { Icon } from './components/ui';
 import { serverConfigured, supabase, useDemo } from './store/supabase';
@@ -31,6 +32,7 @@ const DiariumPage = lazy(() => import('./pages/DiariumPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 const ForesightPage = lazy(() => import('./pages/ForesightPage'));
 const EmailIntakePage = lazy(() => import('./pages/EmailIntakePage'));
+const MethodsPage = lazy(() => import('./pages/MethodsPage'));
 const EditorPage = lazy(() => import('./pages/EditorPage'));
 const PrintPage = lazy(() => import('./pages/PrintPage'));
 const AccessibilityPage = lazy(() => import('./pages/AccessibilityPage'));
@@ -44,10 +46,10 @@ import { OrgForm } from './components/OrgForm';
 import { PageHeader } from './components/kit';
 
 /** Sidor som hör till Lära i huvudmenyn. */
-export const LEARN = ['/larande', '/fall', '/stod', '/metod', '/kollegor', '/medaljer', '/process', '/styrdokument', '/framsyn', '/redaktion', '/stodformer', '/kurser', '/verktyg'];
+export const LEARN = ['/metoder', '/larande', '/fall', '/stod', '/metod', '/kollegor', '/medaljer', '/process', '/styrdokument', '/framsyn', '/redaktion', '/stodformer', '/kurser', '/verktyg'];
 
 function Header() {
-  const { db, me, login, mode, logout } = useStore();
+  const { db, me, mode, logout } = useStore();
   const { pathname } = useLocation();
   const unread = me ? db.events.filter((e) => e.notify.includes(me.id) && !e.read.includes(me.id)).length : 0;
   return (
@@ -73,35 +75,40 @@ function Header() {
               <NavLink to="/" end>Start</NavLink>
               <NavLink to="/process">Så fungerar det</NavLink>
               <NavLink to="/fall">Fall</NavLink>
-              <NavLink to="/stod">Stöd och metoder</NavLink>
+              <NavLink to="/stod">Stöd</NavLink>
+              <NavLink to="/metoder">Metodbanken</NavLink>
               <NavLink to="/om">Om</NavLink>
             </>
           )}
         </nav>
         <div className="userbox">
+          {mode === 'server' && me && <Link to="/profil" className="userbox-name">{me.name || 'Min profil'}</Link>}
           <HelpMenu />
-          {mode === 'server' ? (
-            <span className="row" style={{ gap: 8, color: '#fff' }}>
-              {me && <Link to="/profil" style={{ color: '#fff', fontWeight: 600, textDecoration: 'none' }}>{me.name || 'Min profil'}</Link>}
-              <button className="btn btn-small" onClick={logout}>Logga ut</button>
-            </span>
-          ) : (
-            <>
-              <span className="demo-user">
-                <label htmlFor="login" className="demo-user-label">Prova en roll</label>
-              <select id="login" value={me?.id ?? ''} onChange={(e) => login(e.target.value || null)} title={demoRoleOf(me?.id)?.sees ?? 'Välj en roll för att se vad den ser och gör'}>
-                <option value="">Ingen roll vald</option>
-                {DEMO_ROLES.map((g) => <optgroup key={g.group} label={g.group}>{g.roles.map((r) => { const p = db.people.find((x) => x.id === r.personId); return p ? <option key={p.id} value={p.id}>{r.role} – {p.name}</option> : null; })}</optgroup>)}
-                {/* Övriga personer i exemplen går att välja bara i automatiska tester, så att rollflödestestet kan gå igenom alla. */}
-                {(automated || (me && !DEMO_ROLE_IDS.includes(me.id))) && <optgroup label="Övriga personer i exemplen">{db.people.filter((p) => !DEMO_ROLE_IDS.includes(p.id) && (automated || p.id === me?.id)).map((p) => <option key={p.id} value={p.id}>{p.name} – {p.title}</option>)}</optgroup>}
-              </select>
-              </span>
-              {serverConfigured && <button className="btn btn-small btn-login" onClick={() => useDemo(false)}>Logga in på riktigt</button>}
-            </>
-          )}
+          {mode === 'server' && <button className="btn btn-small" onClick={logout}>Logga ut</button>}
         </div>
       </div>
     </header>
+  );
+}
+
+/** Demonstrationens rad överst: att det är en demonstration, och rollväljaren. Allt som bara gäller demonstrationen samlas här,
+ *  så att sidhuvudet under ser ut som i drift. */
+function DemoBand() {
+  const { db, me, login } = useStore();
+  return (
+    <div className="demo-band demo-band-row">
+      <span className="demo-band-text"><strong>Demonstration.</strong> Allt sparas bara i den här webbläsaren. Skriv inga patient- eller personuppgifter. <Link to="/om" style={{ color: '#f3c6dc' }}>Läs mer</Link></span>
+      <span className="demo-user">
+        <label htmlFor="login" className="demo-user-label">Prova en roll</label>
+        <select id="login" value={me?.id ?? ''} onChange={(e) => login(e.target.value || null)} title={demoRoleOf(me?.id)?.sees ?? 'Välj en roll för att se vad den ser och gör'}>
+          <option value="">Ingen roll vald</option>
+          {DEMO_ROLES.map((g) => <optgroup key={g.group} label={g.group}>{g.roles.map((r) => { const p = db.people.find((x) => x.id === r.personId); return p ? <option key={p.id} value={p.id}>{r.role} – {p.name}</option> : null; })}</optgroup>)}
+          {/* Övriga personer i exemplen går att välja bara i automatiska tester, så att rollflödestestet kan gå igenom alla. */}
+          {(automated || (me && !DEMO_ROLE_IDS.includes(me.id))) && <optgroup label="Övriga personer i exemplen">{db.people.filter((p) => !DEMO_ROLE_IDS.includes(p.id) && (automated || p.id === me?.id)).map((p) => <option key={p.id} value={p.id}>{p.name} – {p.title}</option>)}</optgroup>}
+        </select>
+      </span>
+      {serverConfigured && <button className="demo-login" onClick={() => useDemo(false)}><Icon name="user" size={14} color="#fff" /> Logga in på riktigt</button>}
+    </div>
   );
 }
 
@@ -114,11 +121,6 @@ function Toasts() {
   );
 }
 
-function ScrollTop() {
-  const { pathname } = useLocation();
-  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
-  return null;
-}
 
 /** Första inloggningen med server: namn och plats i regionen innan man börjar. */
 function Onboarding() {
@@ -130,8 +132,32 @@ function Onboarding() {
   );
 }
 
+/** Kontot väntar på en administratör, eller har nekats. Inget annat i plattformen visas. */
+function Pending({ denied }: { denied: boolean }) {
+  const { logout } = useStore();
+  return (
+    <main className="page page-narrow stack-lg" id="vantar">
+      <PageHeader eyebrow="Ditt konto" icon={denied ? 'shield' : 'clock'} title={denied ? 'Kontot har inte godkänts' : 'Kontot väntar på godkännande'}
+        lead={denied
+          ? 'En administratör har valt att inte öppna plattformen för din adress. Kontakta Innovationsenheten om du tror att det är fel.'
+          : 'Plattformen är öppen för medarbetare i Region Uppsala. Din adress godkänns inte automatiskt, så en administratör tittar på registreringen. Du får besked när kontot är öppnat.'} />
+      {!denied && <div className="card stack">
+        <h2 className="h3">Medan du väntar</h2>
+        <ul className="stack-sm">
+          <li>Du kan redan nu <a href="mailto:innovation@regionuppsala.se">mejla in ett behov</a>. Det hamnar hos mottagningen på samma sätt.</li>
+          <li>Är du anställd i regionen? Logga in med din adress som slutar på regionuppsala.se, så öppnas kontot direkt.</li>
+        </ul>
+      </div>}
+      <p><button className="btn" onClick={logout}>Logga ut</button></p>
+    </main>
+  );
+}
+
 export default function App() {
   const { mode, me, db } = useStore();
+  if (mode === 'server' && me && me.approval && me.approval !== 'godkand') {
+    return <><Header /><Pending denied={me.approval === 'nekad'} /><Toasts /></>;
+  }
   if (mode === 'server' && db.people.length > 0 && me && !me.name) {
     return <><Header /><Onboarding /><Toasts /></>;
   }
@@ -139,10 +165,9 @@ export default function App() {
     <>
       {mode === 'server'
         ? <div className="demo-band"><strong>Prototyp.</strong> Data delas med kollegor och sparas hos regionens leverantör inom EU. Skriv inga patient- eller personuppgifter. <Link to="/om" style={{ color: '#f3c6dc' }}>Läs mer</Link></div>
-        : <div className="demo-band"><strong>Demonstration.</strong> Allt sparas bara i den här webbläsaren. Skriv inga patient- eller personuppgifter. <Link to="/om" style={{ color: '#f3c6dc' }}>Läs mer</Link>
-            {serverConfigured && <button className="demo-login" onClick={() => useDemo(false)}><Icon name="user" size={14} color="#fff" /> Logga in på riktigt</button>}</div>}
+        : <DemoBand />}
       <Header />
-      <ScrollTop />
+      <ScrollMemory />
       <main>
         <Suspense fallback={<div className="page" aria-busy="true"><p className="muted">Laddar …</p></div>}>
         <Routes>
@@ -157,6 +182,7 @@ export default function App() {
           <Route path="/samordning" element={<Coordination />} />
           <Route path="/samordning/:tab" element={<Coordination />} />
           <Route path="/epost" element={<EmailIntakePage />} />
+          <Route path="/metoder" element={<MethodsPage />} />
           <Route path="/framsyn" element={<ForesightPage />} />
           <Route path="/framsyn/:tab" element={<ForesightPage />} />
           <Route path="/redaktion" element={<EditorPage />} />
@@ -201,6 +227,7 @@ export default function App() {
           <Link to="/stodformer">Stödformer och begrepp</Link>
           <Link to="/styrdokument">Styrdokumenten</Link>
           <Link to="/om">Om demonstrationen och dina uppgifter</Link>
+          <Link to="/metoder">Metodbanken</Link>
           <Link to="/epost">Mejla in ett behov</Link>
           <Link to="/oppna-data">Öppna data</Link>
           <Link to="/tillganglighet">Tillgänglighet</Link>

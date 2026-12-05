@@ -4,8 +4,30 @@
 
 export type ISODate = string; // 'YYYY-MM-DD' eller full ISO-tid
 
+export type Approval = 'godkand' | 'vantar' | 'nekad';
+
+/** En registrering som väntar på eller har fått beslut av en administratör. */
+export interface Registration {
+  id: string;
+  email: string;
+  name: string;
+  at: string;
+  approval: Approval;
+  note?: string;
+  decidedBy?: string;
+  decidedAt?: string;
+}
+
+/** Vem som får börja använda plattformen direkt. */
+export interface SignupPolicy {
+  mode: 'oppen' | 'domaner' | 'alla_granskas';
+  domains: string[];
+}
+
 export interface Person {
   id: string;
+  /** Saknas eller 'godkand' för de flesta. Bara serverläget sätter annat. */
+  approval?: Approval;
   name: string;
   /** Visningstitel: yrkestitel och enhet. Räknas fram av withOrg när profilen ändras. */
   title: string;
@@ -443,6 +465,9 @@ export interface Database {
   audit?: AuditEntry[];
   /** Gallringsregler i månader. */
   gallring?: Gallring;
+  /** Registreringar som en administratör granskar. */
+  registrations?: Registration[];
+  signupPolicy?: SignupPolicy;
   /** Utmaningsfrågor från ledningen. */
   challenges?: ChallengeQuestion[];
   scenarios?: Scenario[];

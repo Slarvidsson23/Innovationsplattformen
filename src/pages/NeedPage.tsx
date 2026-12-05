@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { BackButton } from '../components/navigation';
 import { demoEmailOf, handoverEmail } from '../domain/emailIntake';
 import { StepLearning } from '../components/StepLearning';
 import { statusLine } from '../domain/statusLine';
@@ -75,6 +76,7 @@ function RecipientView({ need: n, handovers }: { need: Need; handovers: Handover
   useFocusTarget(mal);
   return (
     <div className="page page-narrow stack-lg">
+      <BackButton fallback="/idag" />
       <div>
         <p className="eyebrow">Du ser bara det som gäller din fråga</p>
         <p className="small muted" style={{ marginTop: 4 }}>Behov: {n.title} · ägs av {person(ownerId(n))?.name}, {n.unit}</p>
@@ -237,6 +239,7 @@ function FullView({ need: n }: { need: Need }) {
 
   return (
     <div className="page stack-lg">
+      <BackButton fallback="/behov" />
       <div>
         <div className="row"><Tag value={n.unit || 'Okänd verksamhet'} />{n.theme && <Tag value={n.theme} />}<span className="chip chip-action">{situation(n)}</span>{n.registry && <span className="xs muted tabular" title="Diarienummer">Dnr {n.registry.dnr}</span>}{n.assignment && n.assignment.closure !== 'avslutat' && <span className="xs muted">Coachning till {formatDate(n.assignment.endDate)}</span>}</div>
         <div className="row between" style={{ marginTop: 10, alignItems: 'flex-start' }}>

@@ -15,6 +15,17 @@ Det här är en **fungerande demonstrationsversion**. Den bygger på design- och
 | Lokal arbetsledare | Ta på sig föreslagna steg, registrera ett eget test med observation, bekräfta avslut eller be om mer stöd |
 | Alla | Idag-vy med det som väntar på ens svar, notiser, beslutsanteckningar, hur bilden av problemet ändrats, metodkort med tipstrappa och en profil med egna inställningar |
 
+### Navigation, fler verktyg och moderering
+
+- **Ordnat sidhuvud:** märket, menyn och ditt konto på en rad. Demots rollväljare ligger i ett eget band ovanför.
+- **Tillbaka till samma ställe:** knappen *Tillbaka* och webbläsarens bakåt hamnar på samma höjd i listan som du kom ifrån. Behov, fall, kurser, metoder, verktyg och utskrift har en tillbakaknapp.
+- **Flytande undermenyer:** undermenyn och flikarna följer med när du scrollar.
+- **Info på processen:** håll muspekaren över, eller tabba till, ett steg i processkartan för att se vad som händer, vem som leder och när steget är klart.
+- **Metodbanken** har en egen sida och ligger i huvudmenyn, i Stöd och lärande och på startsidan. Filtrera på del av arbetet, för vem, nivå och verktyg.
+- **Sju nya verktyg:** testplan (PDSA), empatikarta, beslutsmatris, riskanalys, kommunikationsplan, workshopplan och drivkraftsdiagram.
+- **Nya konton:** administratören väljer om plattformen är öppen, öppen för regionens adresser eller om alla granskas, och godkänner eller nekar dem som väntar.
+- **Fler administratörer:** en administratör kan ge andra rollen. Den sista kan inte tas bort.
+
 ### Förslagen från granskningen av användarupplevelse och lärande
 
 - **Vardagsord:** *ansvarig chef*, *arbetsledare*, *samordnare* och *medhjälpare* i gränssnittet. Styrdokumentens begrepp finns kvar i ordlistan.

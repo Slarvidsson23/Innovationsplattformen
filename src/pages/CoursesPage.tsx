@@ -1,4 +1,5 @@
 // Korta kurser: lektioner om 3–6 minuter, en fråga eller något att göra, och ett kursintyg.
+import { BackButton } from '../components/navigation';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
@@ -69,7 +70,7 @@ function CourseView({ c, lessonId }: { c: Course; lessonId?: string }) {
     return (
       <div className="page page-narrow stack-lg">
         <LearnNav />
-        <Link to="/kurser" className="small">← Alla kurser</Link>
+        <BackButton fallback="/kurser" />
         <PageHeader eyebrow={`Kurs · ${c.minutes} minuter`} icon="medal" title={c.title} lead={c.short}
           primary={<Link className="btn btn-primary" to={`/kurser/${c.id}/${next.id}`}>{p?.done.length ? 'Fortsätt' : 'Börja kursen'} <Icon name="arrow" size={16} /></Link>} />
         <ol className="lesson-list">
@@ -103,7 +104,7 @@ function CourseView({ c, lessonId }: { c: Course; lessonId?: string }) {
   return (
     <div className="page page-narrow stack-lg">
       <LearnNav />
-      <Link to={`/kurser/${c.id}`} className="small">← {c.title}</Link>
+      <BackButton fallback={`/kurser/${c.id}`} />
       <div className="dots" aria-hidden="true">{c.lessons.map((x, i) => <span key={x.id} className={i <= idx ? 'on' : ''} />)}</div>
       <div><p className="eyebrow">Lektion {idx + 1} av {c.lessons.length} · {l.minutes} minuter</p><h1 className="h1" style={{ marginTop: 6 }}>{l.title}</h1></div>
       <article className="stack lesson-text">{l.text.map((t, i) => <p key={i}>{t}</p>)}</article>

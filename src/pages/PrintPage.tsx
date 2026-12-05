@@ -1,4 +1,5 @@
 // Utskrift och PDF av behovskortet och uppdragskortet, och behovskortet som allmän handling.
+import { BackButton } from '../components/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import type { Need } from '../domain/types';
 import { Link, useParams } from 'react-router-dom';
@@ -62,7 +63,7 @@ export default function PrintPage() {
   return (
     <div className="page stack-lg print-page">
       <div className="no-print stack">
-        <Link to={`/behov/${n.id}`} className="small">← Tillbaka till behovet</Link>
+        <BackButton fallback={`/behov/${n.id}`} />
         <div className="row between" style={{ alignItems: 'flex-end' }}>
           <div>
             <p className="eyebrow"><Icon name="save" size={16} /> Skriv ut eller spara</p>

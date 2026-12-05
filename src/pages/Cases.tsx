@@ -1,4 +1,5 @@
 import { useCallback, useMemo, type CSSProperties } from 'react';
+import { BackButton } from '../components/navigation';
 import { OUTCOME_LABEL, missingEvidence } from '../domain/verification';
 import type { CaseEvidence } from '../domain/types';
 import { FilterBar, PageHeader, Tag, useFacets, useViewState } from '../components/kit';
@@ -82,7 +83,7 @@ function CaseView({ n }: { n: Need }) {
   return (
     <div className="page page-narrow stack-lg">
       <LearnNav />
-      <Link to="/fall" className="small">← Alla fall</Link>
+      <BackButton fallback="/fall" />
       <div>
         <div className="row" style={{ gap: 6 }}><Origin n={n} /><p className="eyebrow">{n.unit} · {n.theme} · avslutat för stödets del</p></div>
         <h1 className="h1" style={{ marginTop: 6 }}>{n.title}</h1>

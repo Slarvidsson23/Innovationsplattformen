@@ -7,30 +7,32 @@ import { Icon } from '../components/ui';
 import { Tabs } from '../components/viz';
 import { DEFAULT_GALLRING, HANDLING_LABEL, TABELL_LABEL } from '../domain/audit';
 import { formatDateTime } from '../domain/util';
-import type { AuditEntry, Person } from '../domain/types';
+import type { AuditEntry, Person, SignupPolicy } from '../domain/types';
 
-type Tab = 'roller' | 'logg' | 'gallring';
+type Tab = 'roller' | 'registreringar' | 'logg' | 'gallring';
 
 /** Administration: roller, logg över ändringar och gallring. Registratorn ser loggen. */
 export default function AdminPage() {
-  const { me } = useStore();
+  const { me, db } = useStore();
   const { tab } = useParams();
+  const waiting = (db.registrations ?? []).filter((r) => r.approval === 'vantar').length;
   const nav = useNavigate();
   const archivist = me?.stodrollId === 'arkivarie';
   if (!me?.isAdmin && !archivist) {
     return <div className="page page-narrow"><PageHeader eyebrow="Administration" icon="shield" title="För administratörer" lead="Här ger administratörer roller, följer loggen över ändringar och styr gallringen. Be en administratör om du behöver rollen mottagning." /></div>;
   }
   const tabs: [Tab, React.ReactNode][] = me?.isAdmin
-    ? [['roller', <><Icon name="users" size={18} /> Roller</>], ['logg', <><Icon name="list" size={18} /> Logg</>], ['gallring', <><Icon name="clock" size={18} /> Gallring</>]]
+    ? [['roller', <><Icon name="users" size={18} /> Roller</>], ['registreringar', <><Icon name="user" size={18} /> Nya konton{waiting > 0 && <span className="count-badge" aria-label={`${waiting} väntar`}>{waiting}</span>}</>], ['logg', <><Icon name="list" size={18} /> Logg</>], ['gallring', <><Icon name="clock" size={18} /> Gallring</>]]
     : [['logg', <><Icon name="list" size={18} /> Logg</>]];
   const t = (tabs.some(([k]) => k === tab) ? tab : tabs[0][0]) as Tab;
   return (
     <div className="page stack-lg">
       <CoordinationNav />
-      <PageHeader eyebrow="Administration" icon="shield" title={t === 'roller' ? 'Roller' : t === 'logg' ? 'Logg över ändringar' : 'Gallring'}
-        lead={t === 'roller' ? 'Ge och ta bort rollerna mottagning och administratör. Varje ändring loggas.' : t === 'logg' ? 'Vem gjorde vad och när. Loggen visar vilka fält som ändrades, inte innehållet, och går inte att ändra.' : 'Hur länge utkast, notiser och loggrader sparas. Diarieförda handlingar gallras enligt regionens dokumenthanteringsplan.'} />
+      <PageHeader eyebrow="Administration" icon="shield" title={t === 'roller' ? 'Roller' : t === 'registreringar' ? 'Nya konton' : t === 'logg' ? 'Logg över ändringar' : 'Gallring'}
+        lead={t === 'roller' ? 'Ge och ta bort rollerna mottagning, redaktör och administratör. Du kan göra fler personer till administratörer. Varje ändring loggas.' : t === 'registreringar' ? 'Bestäm vem som får börja använda plattformen. Adresser som regeln inte godkänner direkt väntar här tills en administratör har tittat på dem.' : t === 'logg' ? 'Vem gjorde vad och när. Loggen visar vilka fält som ändrades, inte innehållet, och går inte att ändra.' : 'Hur länge utkast, notiser och loggrader sparas. Diarieförda handlingar gallras enligt regionens dokumenthanteringsplan.'} />
       {tabs.length > 1 && <Tabs<Tab> label="Administrationens delar" value={t} onChange={(v) => nav(`/admin/${v}`)} options={tabs} />}
       {t === 'roller' && <Roles />}
+      {t === 'registreringar' && <Registrations />}
       {t === 'logg' && <AuditLog />}
       {t === 'gallring' && <GallringPanel />}
     </div>
@@ -48,6 +50,7 @@ function Roles() {
   const text = useCallback((p: Person) => `${p.name} ${p.title} ${p.unit}`, []);
   const { shown, facets } = useFacets(people, state, defs, text);
   const sorted = [...shown].sort((a, b) => a.name.localeCompare(b.name, 'sv'));
+  const admins = people.filter((p) => p.isAdmin).length;
   return (
     <section className="stack">
       <FilterBar label="Sök personer" state={state} set={set} facets={facets} total={people.length} shown={shown.length} placeholder="Sök på namn, titel eller förvaltning" />
@@ -61,7 +64,7 @@ function Roles() {
                 <td data-label="Förvaltning"><Tag value={p.unit} /></td>
                 <td data-label="Mottagning"><label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!p.isCoordinator} onChange={(e) => setRoles(p.id, { isCoordinator: e.target.checked, isAdmin: !!p.isAdmin, isEditor: !!p.isEditor })} aria-label={`Mottagning för ${p.name}`} style={{ width: 20, height: 20, accentColor: 'var(--lilja)' }} /><span className="small">{p.isCoordinator ? 'Ja' : 'Nej'}</span></label></td>
                 <td data-label="Redaktör"><label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!p.isEditor} onChange={(e) => setRoles(p.id, { isCoordinator: !!p.isCoordinator, isAdmin: !!p.isAdmin, isEditor: e.target.checked })} aria-label={`Redaktör för ${p.name}`} style={{ width: 20, height: 20, accentColor: 'var(--lilja)' }} /><span className="small">{p.isEditor ? 'Ja' : 'Nej'}</span></label></td>
-                <td data-label="Administratör"><label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!p.isAdmin} onChange={(e) => setRoles(p.id, { isCoordinator: !!p.isCoordinator, isAdmin: e.target.checked, isEditor: !!p.isEditor })} aria-label={`Administratör för ${p.name}`} style={{ width: 20, height: 20, accentColor: 'var(--lilja)' }} /><span className="small">{p.isAdmin ? 'Ja' : 'Nej'}{p.id === me?.id ? ' (du)' : ''}</span></label></td>
+                <td data-label="Administratör"><label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!p.isAdmin} disabled={!!p.isAdmin && admins <= 1} title={p.isAdmin && admins <= 1 ? 'Det måste finnas minst en administratör.' : undefined} onChange={(e) => setRoles(p.id, { isCoordinator: !!p.isCoordinator, isAdmin: e.target.checked, isEditor: !!p.isEditor })} aria-label={`Administratör för ${p.name}`} style={{ width: 20, height: 20, accentColor: 'var(--lilja)' }} /><span className="small">{p.isAdmin ? 'Ja' : 'Nej'}{p.id === me?.id ? ' (du)' : ''}</span></label></td>
               </tr>
             ))}
           </tbody>
@@ -69,6 +72,96 @@ function Roles() {
       </div>
       <p className="tertiary"><Icon name="shield" size={14} /> Personen väljer själv förvaltning, nivå och roll i en stödfunktion i Min profil. Rollerna mottagning, redaktör och administratör kan bara ges här. Redaktören ändrar metodkort, tips och stödkatalog. Det måste alltid finnas minst en administratör.</p>
     </section>
+  );
+}
+
+const MODE_LABEL: Record<SignupPolicy['mode'], [string, string]> = {
+  oppen: ['Öppen', 'Alla som loggar in kommer in direkt. Passar under en pilot.'],
+  domaner: ['Regionens adresser', 'Adresser på de domäner du anger kommer in direkt. Andra väntar på en administratör.'],
+  alla_granskas: ['Granska alla', 'Varje nytt konto väntar tills en administratör har godkänt det.'],
+};
+
+/** Moderering av nya konton: regeln och kön. */
+function Registrations() {
+  const { db, person, setApproval, setSignupPolicy } = useStore();
+  const policy = db.signupPolicy ?? { mode: 'oppen' as const, domains: ['regionuppsala.se'] };
+  const [mode, setMode] = useState<SignupPolicy['mode']>(policy.mode);
+  const [domains, setDomains] = useState(policy.domains.join(', '));
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const regs = db.registrations ?? [];
+  const waiting = regs.filter((r) => r.approval === 'vantar').sort((a, b) => a.at.localeCompare(b.at));
+  const decided = regs.filter((r) => r.approval !== 'vantar').sort((a, b) => (b.decidedAt ?? '').localeCompare(a.decidedAt ?? ''));
+  const parsed = domains.split(/[\s,;]+/).map((d) => d.trim().toLowerCase().replace(/^@/, '')).filter(Boolean);
+  const changed = mode !== policy.mode || parsed.join(',') !== policy.domains.join(',');
+  const domainOf = (e: string) => e.split('@')[1] ?? '';
+  return (
+    <div className="stack-lg">
+      <section className="card stack" aria-labelledby="regel-h">
+        <h2 className="h3" id="regel-h">Vem kommer in direkt?</h2>
+        <fieldset className="stack-sm" style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className="sr-only">Regel för nya konton</legend>
+          {(Object.keys(MODE_LABEL) as SignupPolicy['mode'][]).map((m) => (
+            <label key={m} className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+              <input type="radio" name="signup-mode" value={m} checked={mode === m} onChange={() => setMode(m)} style={{ marginTop: 4 }} />
+              <span><b>{MODE_LABEL[m][0]}</b><br /><span className="small muted">{MODE_LABEL[m][1]}</span></span>
+            </label>
+          ))}
+        </fieldset>
+        {mode === 'domaner' && (
+          <label className="stack-xs">
+            <span className="small"><b>Domäner som godkänns direkt</b>, skilda med komma</span>
+            <input className="input" id="reg-domaner" value={domains} onChange={(e) => setDomains(e.target.value)} placeholder="regionuppsala.se" />
+          </label>
+        )}
+        <div><button className="btn btn-primary" disabled={!changed || (mode === 'domaner' && parsed.length === 0)} onClick={() => setSignupPolicy({ mode, domains: parsed })}>Spara regeln</button></div>
+      </section>
+
+      <section className="stack" aria-labelledby="kon-h">
+        <h2 className="h3" id="kon-h">Väntar på dig ({waiting.length})</h2>
+        {waiting.length === 0 && <p className="muted">Ingen väntar just nu. Nya registreringar som behöver granskas syns här och i dina notiser.</p>}
+        {waiting.map((r) => (
+          <article key={r.id} className="card stack-sm reg-card" data-reg={r.id}>
+            <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+              <div><b>{r.name || 'Namn inte angivet'}</b><div className="small">{r.email}</div></div>
+              <span className="xs muted">Registrerade sig {formatDateTime(r.at)}</span>
+            </div>
+            <p className="small muted" style={{ margin: 0 }}>
+              {domainOf(r.email) ? <>Domänen <b>{domainOf(r.email)}</b> godkänns inte automatiskt. </> : null}
+              Godkänn om personen arbetar i eller för regionen, till exempel som konsult eller praktikant.
+            </p>
+            <label className="stack-xs">
+              <span className="xs">Anteckning, syns i loggen (valfri)</span>
+              <input className="input" value={notes[r.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} placeholder="Till exempel: konsult i projektet Digital ombokning" />
+            </label>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn btn-primary btn-small" onClick={() => setApproval(r.id, 'godkand', notes[r.id])}><Icon name="check" size={14} /> Godkänn</button>
+              <button className="btn btn-small" onClick={() => setApproval(r.id, 'nekad', notes[r.id])}>Neka</button>
+            </div>
+          </article>
+        ))}
+      </section>
+
+      {decided.length > 0 && (
+        <section className="stack" aria-labelledby="beslut-h">
+          <h2 className="h3" id="beslut-h">Beslutade</h2>
+          <div className="table-wrap">
+            <table className="ntable table-cards">
+              <thead><tr><th>Person</th><th>Beslut</th><th>Av</th><th></th></tr></thead>
+              <tbody>
+                {decided.map((r) => (
+                  <tr key={r.id}>
+                    <td data-label="Person"><b>{r.name || r.email}</b><div className="xs muted">{r.email}</div>{r.note && <div className="xs">{r.note}</div>}</td>
+                    <td data-label="Beslut">{r.approval === 'godkand' ? 'Godkänd' : 'Nekad'}<div className="xs muted">{r.decidedAt ? formatDateTime(r.decidedAt) : ''}</div></td>
+                    <td data-label="Av">{r.decidedBy ? person(r.decidedBy)?.name ?? 'Administratör' : ''}</td>
+                    <td data-label=""><button className="btn btn-small" onClick={() => setApproval(r.id, r.approval === 'godkand' ? 'nekad' : 'godkand')}>{r.approval === 'godkand' ? 'Stäng av' : 'Godkänn ändå'}</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </div>
   );
 }
 

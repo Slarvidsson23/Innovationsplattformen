@@ -1,8 +1,9 @@
 // Verktyg: interaktiva mallar som ger en bild och en text. Utkastet sparas automatiskt, och resultatet kan sparas i ett behov.
-import { useEffect, useMemo, useState } from 'react';
+import { BackButton } from '../components/navigation';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
-import { TOOLS, benefit, toolById, toolLines, toolRows, toolText, type ToolData, type ToolDef, type ToolField } from '../content/tools';
+import { TOOLS, benefit, matrixScores, toolById, toolLines, toolRows, toolText, type ToolData, type ToolDef, type ToolField } from '../content/tools';
 import { methodById } from '../content/methods';
 import { roleOf } from '../domain/access';
 import { Icon } from '../components/ui';
@@ -44,7 +45,7 @@ function ToolRunner({ t }: { t: ToolDef }) {
   return (
     <div className="page stack-lg">
       <LearnNav />
-      <Link to="/verktyg" className="small">← Alla verktyg</Link>
+      <BackButton fallback="/verktyg" />
       <PageHeader eyebrow="Verktyg" icon={t.icon} title={t.name} lead={t.short}
         secondary={m ? <Link className="btn" to={`/metod/${m.id}`}><Icon name="book" size={18} /> Metodkortet</Link> : undefined} />
       <div className="tool-layout">
@@ -195,6 +196,76 @@ export function ToolVisual({ t, d }: { t: ToolDef; d: ToolData }) {
       );
     }
     case 'interview': return <div className="stack"><p className="small"><b>Syfte:</b> {s('syfte') || '–'} · <b>Vi pratar med:</b> {s('vem') || '–'}</p><ol className="small" style={{ margin: 0, paddingLeft: 20 }}>{toolLines(d.fragor).map((q, i) => <li key={i}>{q}</li>)}</ol></div>;
+    case 'pdsa': return (
+      <div className="pdsa" aria-label="Planera, gör, studera, agera">
+        <div className="pdsa-q pdsa-p"><p className="xs" style={{ fontWeight: 700 }}>Planera</p><p className="small"><b>{s('forandring') || 'Förändringen'}</b></p><p className="xs">Tror: {s('forutsagelse') || '–'}</p><p className="xs">Mäter: {s('matt') || '–'} · Utgångsläge: {s('baslinje') || '–'}</p></div>
+        <div className="pdsa-q pdsa-d"><p className="xs" style={{ fontWeight: 700 }}>Gör</p><p className="small">{s('period') || 'Hur länge och var'}</p></div>
+        <div className="pdsa-q pdsa-a"><p className="xs" style={{ fontWeight: 700 }}>Agera</p><p className="small">{s('agera') || 'Fortsätta, justera eller avsluta'}</p><p className="xs">Beslutar: {s('beslutar') || '–'}</p></div>
+        <div className="pdsa-q pdsa-s"><p className="xs" style={{ fontWeight: 700 }}>Studera</p><p className="small">{s('studera') || 'Fylls i efter testet. Jämför med förutsägelsen.'}</p></div>
+      </div>
+    );
+    case 'empathy': return (
+      <div className="empathy">
+        {([['Säger', d.sager], ['Tänker', d.tanker], ['Gör', d.gor], ['Känner', d.kanner]] as [string, unknown][]).map(([h, v]) => <div key={h} className="quad"><p className="xs" style={{ fontWeight: 700 }}>{h}</p><ul>{toolLines(v).map((x, i) => <li key={i}>{x}</li>)}</ul></div>)}
+        <div className="empathy-person"><b className="small">{s('person') || 'Personen'}</b>{s('behov') && <span className="xs">Behöver: {s('behov')}</span>}</div>
+      </div>
+    );
+    case 'matrix': {
+      const sc = matrixScores(d); const top = sc[0]?.total ?? 0;
+      return (
+        <div className="stack">
+          {s('fraga') && <p className="small"><b>{s('fraga')}</b></p>}
+          <div className="table-wrap"><table className="table"><thead><tr><th>Alternativ</th><th>Nytta</th><th>Låg kostnad</th><th>Går att göra</th><th>Låg risk</th><th>Summa</th></tr></thead>
+            <tbody>{sc.map((r) => <tr key={r.alt} className={r.total === top && top > 0 ? 'matrix-top' : ''}><td><b>{r.alt}</b></td>{r.parts.map((p, i) => <td key={i} className="tabular">{p || '–'}</td>)}<td className="tabular"><b>{r.total}</b></td></tr>)}</tbody></table></div>
+          <p className="xs muted">Summan är ett stöd för samtalet. Fråga varför alternativet med högst poäng ändå kan vara fel val.</p>
+        </div>
+      );
+    }
+    case 'risk': {
+      const rs = toolRows(d.rader); const P = ['Hög', 'Mellan', 'Låg']; const K = ['Liten', 'Mellan', 'Stor'];
+      const heat = (p: string, k: string) => P.indexOf(p) <= 0 && K.indexOf(k) >= 1 ? 'risk-hot' : P.indexOf(p) <= 1 && K.indexOf(k) >= 1 ? 'risk-warm' : '';
+      return (
+        <div className="stack">
+          <div className="prio" role="group" aria-label="Sannolikhet uppåt, konsekvens åt höger">
+            {P.map((p) => K.map((k) => (
+              <div key={p + k} role="group" aria-label={`Sannolikhet ${p.toLowerCase()}, konsekvens ${k.toLowerCase()}`} className={`prio-cell ${heat(p, k)}`}>
+                {rs.filter((r) => r[1] === p && r[2] === k).map((r, i) => <span key={i} className="prio-chip">{r[0] || 'Risk'}</span>)}
+              </div>
+            )))}
+            <span className="prio-y xs muted">Sannolikhet ↑</span><span className="prio-x xs muted">Konsekvens →</span>
+          </div>
+          {rs.filter((r) => r[3]).map((r, i) => <p key={i} className="xs"><b>{r[0]}:</b> {r[3]}{r[4] ? ` (${r[4]})` : ''}</p>)}
+        </div>
+      );
+    }
+    case 'comms': return (
+      <ol className="journey">{toolRows(d.rader).map((r, i) => <li key={i} className="mood-ok"><span className="j-dot" aria-hidden="true" /><b className="small">{r[0] || `Steg ${i + 1}`} · {r[1] || 'Målgrupp'}</b><span className="xs">{r[2]}</span><span className="xs muted">{[r[3], r[4]].filter(Boolean).join(' · ')}</span></li>)}</ol>
+    );
+    case 'agenda': {
+      const rs = toolRows(d.rader); const total = rs.reduce((a, r) => a + (Number(r[0]) || 0), 0); let at = 0;
+      return (
+        <div className="stack">
+          <p className="small"><b>{s('syfte') || 'Syftet'}</b> · {s('deltagare') || 'Deltagare'} · <b>{total} minuter</b></p>
+          <div className="agenda">{rs.map((r, i) => { const start = at; at += Number(r[0]) || 0; return (
+            <div key={i} className="agenda-row" style={{ '--w': `${Math.max(8, ((Number(r[0]) || 0) / Math.max(total, 1)) * 100)}%` } as CSSProperties}>
+              <span className="xs tabular muted">{start}–{at} min</span><span className="agenda-bar"><b className="xs">{r[1] || 'Moment'}</b></span><span className="xs">{r[2]}{r[3] ? ` · ${r[3]}` : ''}</span>
+            </div>); })}</div>
+        </div>
+      );
+    }
+    case 'driver': {
+      const rs = toolRows(d.rader); const prim = [...new Set(rs.map((r) => r[0]).filter(Boolean))];
+      return (
+        <div className="driver">
+          <div className="driver-goal"><p className="xs" style={{ fontWeight: 700 }}>Mål</p><p className="small"><b>{s('mal') || 'Målet'}</b></p></div>
+          <div className="driver-tree">{prim.map((p) => (
+            <div key={p} className="driver-branch"><span className="change-chip">{p}</span>
+              <div className="stack" style={{ gap: 4 }}>{rs.filter((r) => r[0] === p).map((r, i) => <span key={i} className="xs">{r[1] || '–'} → <b>{r[2] || 'idé'}</b></span>)}</div>
+            </div>
+          ))}</div>
+        </div>
+      );
+    }
     case 'change': return (
       <div className="change-chain">
         {[['Mål', [s('mal')]], ['Drivkrafter', toolLines(d.drivkrafter)], ['Idéer', toolLines(d.ideer)], ['Antaganden', toolLines(d.antaganden)], ['Mått', toolLines(d.matt)]].map(([h, xs]) => (

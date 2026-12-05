@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { applyEmailReply, cleanBody, demoEmailOf, emailReply, replyTarget, type ConvertedEmail } from '../domain/emailIntake';
 import { REOPEN_LABEL, addFeedback, closeNeed, reopenNeed } from '../domain/followup';
-import type { ReopenReason, AppEvent, BeskedType, Commitment, Database, DecisionNote, Gallring, Need, OwnerChoice, Person, Preferences } from '../domain/types';
+import type { Approval, SignupPolicy, ReopenReason, AppEvent, BeskedType, Commitment, Database, DecisionNote, Gallring, Need, OwnerChoice, Person, Preferences } from '../domain/types';
 import { applyHandoverAction, createHandover, type HandoverAction } from '../domain/handover';
 import { confirmClosure, decideMoreSupport, proposeClosure, requestMoreSupport } from '../domain/closure';
 import { beskedDef } from '../domain/besked';
@@ -19,7 +19,7 @@ import { suggestTheme } from '../domain/ai';
 import { diaryHooks } from '../domain/diarium';
 import { approveCase, requestReview, returnCase, setEvidence } from '../domain/verification';
 import { dueReminders, toEvents } from '../domain/reminders';
-import { deleteAccount, disclosureEntry, exportMyData, gallra, setRolesLocal, withAudit } from '../domain/audit';
+import { decideRegistration, deleteAccount, disclosureEntry, exportMyData, gallra, setRolesLocal, withAudit } from '../domain/audit';
 import type { ContentEdit, ExplorationSummary, PrepQuestionId } from '../domain/types';
 import { addPreparation, addSummary, latestSummary } from '../domain/exploration';
 import { addReminder, claimNeed, escalationTarget, type FollowItem } from '../domain/queue';
@@ -105,6 +105,8 @@ interface Store {
   setPrefs: (p: Partial<Preferences>) => void;
   setRoles: (personId: string, roles: { isCoordinator: boolean; isAdmin: boolean; isEditor?: boolean }) => void;
   setGallring: (g: Gallring) => void;
+  setApproval: (id: string, approval: Approval, note?: string) => void;
+  setSignupPolicy: (p: SignupPolicy) => void;
   runGallring: () => Promise<void>;
   exportMyData: () => Promise<unknown>;
   deleteMyAccount: () => Promise<void>;
@@ -912,6 +914,14 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         if (!me) return;
         try { commit(setRolesLocal(db, me.id, personId, roles)); toast('Rollerna är ändrade.'); } catch (e) { toast(e instanceof DomainError ? e.message : 'Något gick fel.', 'fel'); }
       },
+      setApproval: (id, approval, note) => {
+        if (!me) return;
+        try {
+          commit(decideRegistration(db, me.id, id, approval, note, new Date().toISOString()));
+          toast(approval === 'godkand' ? 'Kontot är godkänt. Personen får besked och kan börja.' : approval === 'nekad' ? 'Kontot är nekat.' : 'Registreringen väntar igen.');
+        } catch (e) { toast(e instanceof DomainError ? e.message : 'Något gick fel.', 'fel'); }
+      },
+      setSignupPolicy: (p) => { if (me?.isAdmin) { commit({ ...db, signupPolicy: p }); toast('Regeln för nya konton är sparad.'); } },
       setGallring: (g) => { if (me?.isAdmin) { commit({ ...db, gallring: g }); toast('Gallringsreglerna är sparade.'); } },
       runGallring: async () => {
         if (!me?.isAdmin) return;

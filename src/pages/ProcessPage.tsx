@@ -39,7 +39,7 @@ export default function ProcessPage() {
           {lanes.map((l) => (
             <div key={l} style={{ display: 'contents' }} role="row">
               <div className="lane-h" role="rowheader">{LANE_LABEL[l]}</div>
-              {STEPS.map((x) => { const inv = x.lanes[l]; return <div key={x.id} role="cell" className={x.id === sel ? 'col-sel' : ''}>{inv ? <span className={`inv inv-${inv}`}>{INVOLVEMENT_LABEL[inv]}</span> : <span className="sr-only">Inte med</span>}</div>; })}
+              {STEPS.map((x) => { const inv = x.lanes[l]; return <div key={x.id} role="cell" className={x.id === sel ? 'col-sel' : ''}>{inv ? <span className={`inv inv-${inv}`} title={`${LANE_LABEL[l]} ${INVOLVEMENT_LABEL[inv].toLowerCase()} i steget ${x.label.toLowerCase()}. ${inv === 'leder' ? 'Äger steget och tar besluten.' : inv === 'stodjer' ? 'Hjälper till, men äger inte steget.' : 'Kopplas in om frågan kräver det.'}`}>{INVOLVEMENT_LABEL[inv]}</span> : <span className="sr-only">Inte med</span>}</div>; })}
             </div>
           ))}
         </div>

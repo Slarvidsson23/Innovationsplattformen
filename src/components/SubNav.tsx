@@ -19,7 +19,8 @@ export function LearnNav() {
   return (
     <nav className="subnav" aria-label="Lära">
       <NavLink to="/larande"><Icon name="compass" size={16} />Mitt lärande</NavLink>
-      <NavLink to="/stod" className={({ isActive }) => (isActive || location.hash.includes('/metod') ? 'active' : '')}><Icon name="book" size={16} />Stöd och metoder</NavLink>
+      <NavLink to="/stod"><Icon name="users" size={16} />Hitta stöd</NavLink>
+      <NavLink to="/metoder" className={() => (location.hash.includes('/metod') ? 'active' : '')}><Icon name="book" size={16} />Metodbanken</NavLink>
       <NavLink to="/kurser"><Icon name="star" size={16} />Kurser</NavLink>
       <NavLink to="/verktyg"><Icon name="grid" size={16} />Verktyg</NavLink>
       <NavLink to="/fall"><Icon name="map" size={16} />Fall</NavLink>

@@ -204,4 +204,22 @@ assert.equal((await q(`select data->'decision'->>'by' b from shared_items where 
 await assert.rejects(as('lina', () => q(`update shared_items set data = data || $1::jsonb where kind = 'obstacle' and id = 'h1'`, [JSON.stringify({ deciderId: U.lina })])), /stödteamet/);
 ok('bara den som har mandat sparar ett beslut om ett hinder, andra kan begära komplettering');
 
-console.log(`\n${passed} av 19 SQL-tester godkända`);
+// 20 Registrering: med regeln domäner hamnar andra adresser i kön och ser inget förrän en administratör godkänner.
+await as('sara', () => q(`update signup_policy set mode = 'domaner', domains = array['example.se']`));
+const U2 = { kim: '00000000-0000-0000-0000-000000000011', ola: '00000000-0000-0000-0000-000000000012' };
+await db.query('insert into auth.users (id, email) values ($1, $2)', [U2.kim, 'kim@gmail.com']);
+await db.query('insert into auth.users (id, email) values ($1, $2)', [U2.ola, 'ola@example.se']);
+assert.equal((await q('select approval from profiles where id = $1', [U2.kim]))[0].approval, 'vantar');
+assert.equal((await q('select approval from profiles where id = $1', [U2.ola]))[0].approval, 'godkand');
+const asKim = async (fn) => { await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub', '${U2.kim}', false);`); try { return await fn(); } finally { await db.exec("reset role; select set_config('request.jwt.claim.sub', '', false);"); } };
+assert.equal((await asKim(() => q('select * from public.visible_needs()'))).length, 0);
+assert.equal((await asKim(() => q('select id from profiles'))).length, 1);
+await asKim(() => q(`update profiles set approval = 'godkand' where id = $1`, [U2.kim]));
+assert.equal((await q('select approval from profiles where id = $1', [U2.kim]))[0].approval, 'vantar');
+await assert.rejects(as('lina', () => q(`select public.set_approval($1, 'godkand')`, [U2.kim])), /behorighet/);
+await as('sara', () => q(`select public.set_approval($1, 'godkand', 'Konsult i projektet')`, [U2.kim]));
+assert.ok((await asKim(() => q('select id from profiles'))).length > 1);
+assert.ok((await q(`select count(*)::int c from audit_log where rad = $1`, [U2.kim]))[0].c >= 1);
+ok('registrering: andra domäner väntar, ser inget och godkänns bara av en administratör');
+
+console.log(`\n${passed} av 20 SQL-tester godkända`);

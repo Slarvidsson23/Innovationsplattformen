@@ -30,7 +30,7 @@ export const DEFAULT_PREFS: Preferences = {
   channel: 'verktyget',
 };
 
-export const DB_VERSION = 11;
+export const DB_VERSION = 12;
 
 /** Demonstrationens startdata. Med scale: false bara grundexemplen, som de äldre testerna räknar på. */
 export function seed(now: Date = new Date(), opts: { scale?: boolean } = {}): Database {
@@ -147,7 +147,7 @@ function baseSeed(now: Date, withScale: boolean): Database {
     people,
     supportActors: SUPPORT_ACTORS,
     needs: withFollowUp(allNeeds, iso).map(withWorkers),
-    events: scaleEvents(scale, iso),
+    events: [{ id: 'h-registreringar', at: iso(-1), actorId: 'system', needId: '', href: '/admin/registreringar', text: 'Tre nya konton väntar på godkännande. Deras adresser godkänns inte automatiskt.', notify: ['nora'], read: [] }, ...scaleEvents(scale, iso)],
     challenges: fs.challenges,
     scenarios: fs.scenarios,
     contentEdits: withScale ? scaleContentEdits(iso) : [],
@@ -166,6 +166,14 @@ function baseSeed(now: Date, withScale: boolean): Database {
       uncertain: 'Om kommunens föreningar liknar dem som hyr på Wiks slott', affected: 'Föreningar och personalen som bokar', against: 'Kommunen har fler lokaler och en egen bokningsorganisation',
     }, ...fs.signals],
     themeWatches: {},
+    // Registreringar som väntar på en administratör. Regeln godkänner regionens adresser direkt.
+    signupPolicy: { mode: 'domaner', domains: ['regionuppsala.se'] },
+    registrations: [
+      { id: 'reg-konsult', email: 'maja.lind@konsultbolaget.se', name: 'Maja Lind', at: iso(-1), approval: 'vantar' },
+      { id: 'reg-kommun', email: 'johan.ek@uppsala.se', name: 'Johan Ek', at: iso(-2), approval: 'vantar' },
+      { id: 'reg-privat', email: 'nisse1977@gmail.com', name: '', at: iso(-4), approval: 'vantar' },
+      { id: 'reg-student', email: 'sara.student@student.uu.se', name: 'Sara Berg', at: iso(-12), approval: 'godkand', note: 'Praktik på Innovationsenheten hösten 2026', decidedBy: 'rebecka', decidedAt: iso(-11) },
+    ],
   };
 }
 

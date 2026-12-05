@@ -50,7 +50,7 @@ export default function Start() {
           <p className="start-progress-link" style={{ marginTop: 18, fontWeight: 600 }}>Mina behov →</p>
         </Link>
       </section>
-      <p className="small" style={{ marginTop: -12 }}><Icon name="mail" size={16} /> Hellre mejla? Skriv till <b>innovation@regionuppsala.se</b>, så gör vi det till ett behov och svarar direkt. <Link to="/epost">Så går det till</Link></p>
+      <p className="small" style={{ marginTop: -12 }}><Icon name="book" size={16} /> <Link to="/metoder"><b>Metodbanken</b></Link>: metoder för att förstå problemet, pröva i liten skala och besluta, med steg och verktyg. <span style={{ marginLeft: 12 }} /><Icon name="mail" size={16} /> Hellre mejla? Skriv till <b>innovation@regionuppsala.se</b>, så gör vi det till ett behov och svarar direkt. <Link to="/epost">Så går det till</Link></p>
 
       <section className="card stack-lg" aria-labelledby="loftet">
         <div className="section-h">

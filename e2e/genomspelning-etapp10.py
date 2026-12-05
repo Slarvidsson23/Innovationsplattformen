@@ -22,13 +22,14 @@ with sync_playwright() as pw:
     # 2 Tooltip på begrepp i behovssidan
     login(p,'erik'); p.goto(B+'/behov/behov-trafik'); p.wait_for_timeout(400)
     t=p.locator('.term').first; t.hover(); p.wait_for_timeout(200)
-    expect(p.locator('[role=tooltip]').first).to_be_visible(); print('2 tooltip')
+    expect(p.locator('[role=tooltip]:visible').first).to_be_visible(); print('2 tooltip')
 
     # 3 Processkartan förklarar siffrorna och filtrerar
     p.goto(B+'/process'); p.wait_for_timeout(300)
     expect(p.locator('.pmap-legend').first).to_be_visible()
     n=p.locator('.pmap a, .pmap button').first
-    assert n.get_attribute('title'), 'nod saknar förklaring'; print('3 processkartans förklaring')
+    # Förklaringen är en egen ruta vid muspekaren, kopplad med aria-describedby.
+    assert n.get_attribute('aria-describedby') or p.locator('.pmap [role=tooltip]').count()>0, 'nod saknar förklaring'; print('3 processkartans förklaring')
 
     # 4 Metod: rik sida, kopiera och ladda ned
     p.goto(B+'/metod/fiskben'); p.wait_for_timeout(300)

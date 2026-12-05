@@ -4,7 +4,7 @@ import type { IconName } from '../components/ui';
 export type FieldKind = 'text' | 'long' | 'number' | 'lines' | 'rows';
 export interface Column { id: string; label: string; kind: 'text' | 'select'; options?: string[] }
 export interface ToolField { id: string; label: string; kind: FieldKind; help?: string; placeholder?: string; cols?: Column[]; unit?: string; preset?: string[] }
-export type ToolView = 'problem' | 'stakeholders' | 'whys' | 'fishbone' | 'priority' | 'journey' | 'premortem' | 'benefit' | 'interview' | 'change';
+export type ToolView = 'problem' | 'stakeholders' | 'whys' | 'fishbone' | 'priority' | 'journey' | 'premortem' | 'benefit' | 'interview' | 'change' | 'pdsa' | 'empathy' | 'matrix' | 'risk' | 'comms' | 'agenda' | 'driver';
 export interface ToolDef { id: string; name: string; short: string; method?: string; icon: IconName; minutes: number; fields: ToolField[]; view: ToolView; ai?: string }
 
 export type ToolData = Record<string, string | number | string[] | string[][]>;
@@ -51,6 +51,36 @@ export const TOOLS: ToolDef[] = [
       { id: 'fragor', label: 'Frågor, en per rad', kind: 'lines', preset: ['Berätta om senaste gången det här hände.', 'Vad försökte du få gjort?', 'Vad kunde du se eller veta i stunden?', 'Vem behövde du fråga?', 'Vad gjorde du sedan?', 'Om du fick ändra en sak, vad skulle det vara?'] }] },
   { id: 'forandringsteori', name: 'Förändringsteori', short: 'Kedjan från mål till drivkrafter, idéer, antaganden och mått.', icon: 'hub', minutes: 30, view: 'change', method: 'forandringsteori',
     fields: [{ id: 'mal', label: 'Mål: vad, för vem, hur mycket och till när', kind: 'long' }, { id: 'drivkrafter', label: 'Det som driver målet', kind: 'lines' }, { id: 'ideer', label: 'Förändringsidéer att testa', kind: 'lines' }, { id: 'antaganden', label: 'Antaganden ni är minst säkra på', kind: 'lines' }, { id: 'matt', label: 'Mått', kind: 'lines' }] },
+  { id: 'testplan', name: 'Testplan (PDSA)', short: 'Planera ett litet test: förändring, förutsägelse, mått och vem som beslutar. Fyll i resultatet efteråt.', icon: 'spark', minutes: 15, view: 'pdsa', method: 'test',
+    fields: [
+      { id: 'forandring', label: 'Förändringen ni testar', kind: 'text', placeholder: 'Till exempel: sms med länk till ombokning två dagar före besöket' },
+      { id: 'forutsagelse', label: 'Det tror vi händer', kind: 'long', help: 'Skriv det innan testet. Det är så ni lär er av resultatet.' },
+      { id: 'matt', label: 'Det mäter vi', kind: 'text', placeholder: 'Till exempel: andel uteblivna besök per vecka' },
+      { id: 'baslinje', label: 'Utgångsläge', kind: 'text', placeholder: 'Till exempel: 9 procent de senaste åtta veckorna' },
+      { id: 'period', label: 'Hur länge och var', kind: 'text', placeholder: 'Till exempel: fyra veckor på en mottagning' },
+      { id: 'beslutar', label: 'Vem beslutar efter testet', kind: 'text' },
+      { id: 'studera', label: 'Det såg vi (efter testet)', kind: 'long' },
+      { id: 'agera', label: 'Det gör vi nu: fortsätta, justera eller avsluta, och varför', kind: 'long' },
+    ] },
+  { id: 'empatikarta', name: 'Empatikarta', short: 'Vad säger, tänker, gör och känner den som berörs? Hjälper er se problemet från deras håll.', icon: 'users', minutes: 15, view: 'empathy', method: 'intervju',
+    fields: [
+      { id: 'person', label: 'Vem och i vilken situation', kind: 'text', placeholder: 'Till exempel: en förälder som ska boka om ett besök på kvällen' },
+      { id: 'sager', label: 'Säger', kind: 'lines', help: 'Citat från samtal. En per rad.' },
+      { id: 'tanker', label: 'Tänker', kind: 'lines' },
+      { id: 'gor', label: 'Gör', kind: 'lines' },
+      { id: 'kanner', label: 'Känner', kind: 'lines' },
+      { id: 'behov', label: 'Det personen behöver', kind: 'long' },
+    ] },
+  { id: 'beslutsmatris', name: 'Beslutsmatris', short: 'Jämför alternativ på nytta, kostnad, genomförbarhet och risk. Poängen är ett stöd för samtalet, inte ett beslut.', icon: 'grid', minutes: 15, view: 'matrix', method: 'prioritering',
+    fields: [{ id: 'fraga', label: 'Vad ska avgöras?', kind: 'text' }, { id: 'rader', label: 'Alternativ', kind: 'rows', cols: [{ id: 'alt', label: 'Alternativ', kind: 'text' }, { id: 'nytta', label: 'Nytta', kind: 'select', options: ['1', '2', '3', '4', '5'] }, { id: 'kostnad', label: 'Låg kostnad', kind: 'select', options: ['1', '2', '3', '4', '5'] }, { id: 'gora', label: 'Går att göra', kind: 'select', options: ['1', '2', '3', '4', '5'] }, { id: 'risk', label: 'Låg risk', kind: 'select', options: ['1', '2', '3', '4', '5'] }] }] },
+  { id: 'riskanalys', name: 'Riskanalys', short: 'Vad kan gå fel, hur troligt är det, hur allvarligt och vad gör ni åt det?', icon: 'shield', minutes: 20, view: 'risk', method: 'premortem',
+    fields: [{ id: 'vad', label: 'Det ni analyserar', kind: 'text' }, { id: 'rader', label: 'Risker', kind: 'rows', cols: [{ id: 'risk', label: 'Risk', kind: 'text' }, { id: 'sannolikhet', label: 'Sannolikhet', kind: 'select', options: ['Låg', 'Mellan', 'Hög'] }, { id: 'konsekvens', label: 'Konsekvens', kind: 'select', options: ['Liten', 'Mellan', 'Stor'] }, { id: 'atgard', label: 'Åtgärd', kind: 'text' }, { id: 'agare', label: 'Ägare', kind: 'text' }] }] },
+  { id: 'kommunikationsplan', name: 'Kommunikationsplan', short: 'Vem behöver veta vad, när och genom vilken kanal, och vem ser till att det händer?', icon: 'mail', minutes: 15, view: 'comms', method: 'spridning',
+    fields: [{ id: 'vad', label: 'Förändringen', kind: 'text' }, { id: 'rader', label: 'Insatser', kind: 'rows', cols: [{ id: 'nar', label: 'När', kind: 'text' }, { id: 'malgrupp', label: 'Målgrupp', kind: 'text' }, { id: 'budskap', label: 'Budskap', kind: 'text' }, { id: 'kanal', label: 'Kanal', kind: 'select', options: ['Arbetsplatsträff', 'Intranät', 'E-post', 'Möte', 'Affisch', 'Sms', 'Webb'] }, { id: 'vem', label: 'Vem', kind: 'text' }] }] },
+  { id: 'workshop', name: 'Workshopplan', short: 'Planera en workshop eller ett möte minut för minut, med syfte och ansvarig för varje moment.', icon: 'clock', minutes: 15, view: 'agenda', method: 'samskapande',
+    fields: [{ id: 'syfte', label: 'Syftet med workshoppen', kind: 'text' }, { id: 'deltagare', label: 'Deltagare', kind: 'text' }, { id: 'rader', label: 'Moment', kind: 'rows', cols: [{ id: 'min', label: 'Minuter', kind: 'select', options: ['5', '10', '15', '20', '30', '45', '60'] }, { id: 'moment', label: 'Moment', kind: 'text' }, { id: 'varfor', label: 'Syfte', kind: 'text' }, { id: 'vem', label: 'Leds av', kind: 'text' }] }] },
+  { id: 'drivkraft', name: 'Drivkraftsdiagram', short: 'Bryt ner ett mål i det som driver det och de idéer som kan påverka drivkrafterna.', icon: 'target', minutes: 20, view: 'driver', method: 'forandringsteori',
+    fields: [{ id: 'mal', label: 'Målet', kind: 'text', placeholder: 'Till exempel: halvera uteblivna besök till juni' }, { id: 'rader', label: 'Drivkrafter och idéer', kind: 'rows', cols: [{ id: 'primar', label: 'Primär drivkraft', kind: 'text' }, { id: 'sekundar', label: 'Sekundär drivkraft', kind: 'text' }, { id: 'ide', label: 'Idé att testa', kind: 'text' }] }] },
 ];
 
 export const toolById = (id: string) => TOOLS.find((t) => t.id === id);
@@ -77,6 +107,9 @@ export function toolText(t: ToolDef, d: ToolData): string {
     case 'fishbone': return [`Problem: ${s('problem')}`, ...t.fields.slice(1).map((f) => `${f.label}: ${lines(d[f.id]).join('; ') || '–'}`)].join('\n');
     case 'benefit': { const b = benefit(d); return [`Tid som frigörs: ${Math.round(b.hoursYear)} timmar per år`, `Värde: ${kr(b.kronorYear)} per år`, `Netto efter årlig kostnad: ${kr(b.net)} per år`, `Återbetalningstid: ${Number.isFinite(b.payback) ? `${b.payback.toFixed(1)} år` : 'betalar sig inte med dessa antaganden'}`, s('annat') && `Annan nytta: ${s('annat')}`].filter(Boolean).join('\n'); }
     case 'interview': return [`Syfte: ${s('syfte')}`, `Vi pratar med: ${s('vem')}`, '', ...lines(d.fragor ?? t.fields[2].preset).map((q, i) => `${i + 1}. ${q}`)].join('\n');
+    case 'pdsa': return [`Förändring: ${s('forandring')}`, `Förutsägelse: ${s('forutsagelse')}`, `Mått: ${s('matt')}`, `Utgångsläge: ${s('baslinje')}`, `Period: ${s('period')}`, `Beslutar: ${s('beslutar')}`, s('studera') && `Det såg vi: ${s('studera')}`, s('agera') && `Det gör vi nu: ${s('agera')}`].filter(Boolean).join('\n');
+    case 'empathy': return [`Person: ${s('person')}`, `Säger: ${lines(d.sager).join('; ')}`, `Tänker: ${lines(d.tanker).join('; ')}`, `Gör: ${lines(d.gor).join('; ')}`, `Känner: ${lines(d.kanner).join('; ')}`, `Behöver: ${s('behov')}`].join('\n');
+    case 'matrix': return [`Fråga: ${s('fraga')}`, ...matrixScores(d).map((r) => `${r.alt}: ${r.total} poäng (nytta ${r.parts[0]}, kostnad ${r.parts[1]}, går att göra ${r.parts[2]}, risk ${r.parts[3]})`)].join('\n');
     case 'change': return [`Mål: ${s('mal')}`, `Drivkrafter: ${lines(d.drivkrafter).join('; ')}`, `Idéer: ${lines(d.ideer).join('; ')}`, `Antaganden: ${lines(d.antaganden).join('; ')}`, `Mått: ${lines(d.matt).join('; ')}`].join('\n');
     default: {
       const f = t.fields.find((x) => x.kind === 'rows')!;
@@ -84,6 +117,11 @@ export function toolText(t: ToolDef, d: ToolData): string {
       return [...head, ...rows(d[f.id]).map((r) => f.cols!.map((c, i) => `${c.label}: ${r[i] || '–'}`).join(' · '))].join('\n');
     }
   }
+}
+
+/** Beslutsmatrisens summor, högst först. */
+export function matrixScores(d: ToolData) {
+  return rows(d.rader).map((r) => { const parts = r.slice(1, 5).map((x) => Number(x) || 0); return { alt: r[0] || 'Alternativ', parts, total: parts.reduce((a, b) => a + b, 0) }; }).sort((a, b) => b.total - a.total);
 }
 
 export { rows as toolRows, lines as toolLines };

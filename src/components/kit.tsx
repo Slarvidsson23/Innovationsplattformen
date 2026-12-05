@@ -1,11 +1,11 @@
 // Gemensamma byggstenar för informationshierarkin: sidhuvud, taggar, sektionsrubriker,
 // filterfält för stora mängder, processkarta och medaljer.
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon, type IconName } from './ui';
 import { useStore } from '../store/StoreContext';
 import { tagStyle } from '../content/tags';
-import { STEPS, type ProcessStep } from '../content/process';
+import { LANE_LABEL, STEPS, type Lane, type ProcessStep } from '../content/process';
 
 /* ---------- Sidhuvud: en primär handling, sekundära bredvid, metadata som tertiär nivå ---------- */
 export function PageHeader({ eyebrow, icon, title, lead, primary, secondary, meta, display }: {
@@ -158,14 +158,9 @@ export function ProcessMap({ current, counts, selected, onSelect, linkTo, compac
   /** Förklaring under kartan. Visas alltid när kartan har siffror, så att det är tydligt vad de betyder. */
   legend?: ReactNode;
 }) {
-  const tipFor = (st: (typeof STEPS)[number]) => {
-    const n = counts?.[st.id] ?? 0;
-    const what = counts ? `${n} ${n === 1 ? 'behov är' : 'behov är'} i steget just nu. ` : '';
-    const act = onSelect ? (selected === st.id ? 'Klicka igen för att visa alla.' : 'Klicka för att visa bara dem.') : linkTo ? 'Klicka för att läsa om steget.' : '';
-    return `${st.n}. ${st.label}: ${st.question} ${what}${act}`;
-  };
   const ci = current ? STEPS.findIndex((s) => s.id === current) : -1;
   const p = ci < 0 ? 0 : ci / (STEPS.length - 1);
+  const tipId = useId().replace(/:/g, '');
   return (
     <nav aria-label={label}>
       <ol className={`pmap ${compact ? 'compact' : ''}`} style={{ '--n': STEPS.length, '--p': p } as CSSProperties}>
@@ -180,9 +175,19 @@ export function ProcessMap({ current, counts, selected, onSelect, linkTo, compac
           );
           const aria = i === ci ? { 'aria-current': 'step' as const } : {};
           return (
-            <li key={s.id} style={{ '--i': i } as CSSProperties}>
-              {linkTo ? <Link to={linkTo(s.id)} className={cls} title={tipFor(s)} {...aria}>{inner}</Link>
-                : <button type="button" className={cls} title={tipFor(s)} aria-pressed={selected === s.id} onClick={() => onSelect?.(s.id)} {...aria}>{inner}</button>}
+            <li key={s.id} style={{ '--i': i } as CSSProperties} className={`ptip-host ${i < 2 ? 'tip-left' : i > STEPS.length - 3 ? 'tip-right' : ''}`}>
+              {linkTo ? <Link to={linkTo(s.id)} className={cls} aria-describedby={`ptip-${tipId}-${s.id}`} {...aria}>{inner}</Link>
+                : <button type="button" className={cls} aria-describedby={`ptip-${tipId}-${s.id}`} aria-pressed={selected === s.id} onClick={() => onSelect?.(s.id)} {...aria}>{inner}</button>}
+              {/* Mer information när man håller muspekaren över eller tabbar till steget. */}
+              <span role="tooltip" id={`ptip-${tipId}-${s.id}`} className="ptip">
+                <b>{s.n}. {s.label}</b>
+                <span className="ptip-q">{s.question}</span>
+                <span>{s.what}</span>
+                <span><b>Leder:</b> {Object.entries(s.lanes).filter(([, v]) => v === 'leder').map(([k]) => LANE_LABEL[k as Lane]).join(', ') || 'Verksamheten'}{Object.entries(s.lanes).some(([, v]) => v === 'stodjer') ? <> · <b>Stödjer:</b> {Object.entries(s.lanes).filter(([, v]) => v === 'stodjer').map(([k]) => LANE_LABEL[k as Lane]).join(', ')}</> : null}</span>
+                <span><b>Klart när:</b> {s.done}</span>
+                {counts && <span className="ptip-count">{counts[s.id] ?? 0} behov i steget just nu.</span>}
+                {(onSelect || linkTo) && <span className="ptip-act">{onSelect ? (selected === s.id ? 'Klicka igen för att visa alla.' : 'Klicka för att visa bara dem.') : 'Klicka för att läsa mer om steget.'}</span>}
+              </span>
             </li>
           );
         })}

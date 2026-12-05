@@ -77,11 +77,21 @@ Byt prefix i `app.next_dnr()` när registraturen har bestämt ärendeserie.
 
 Migreringen `20261205020000_admin_logg_gallring.sql` lägger till:
 
-- **Roller.** Administratörer ger och tar bort rollerna mottagning och administratör under Administration → Roller. Det måste alltid finnas minst en administratör. Den första ger ni er själva i SQL Editor:
+- **Roller.** Administratörer ger och tar bort rollerna mottagning, redaktör och administratör under Administration → Roller. En administratör kan göra fler personer till administratörer. Det måste alltid finnas minst en administratör, så rutan för den sista går inte att avmarkera. Den första ger ni er själva i SQL Editor:
   `update public.profiles set is_admin = true, is_coordinator = true where email = 'din.adress@regionuppsala.se';`
 - **Logg.** Varje ändring av behov, profiler och delat material sparas i `audit_log`. Bara administratörer och arkivarier kan läsa den.
 - **Gallring.** Gamla utkast, notiser och loggrader raderas enligt de tider ni anger. Kör den för hand eller schemalägg den med `setup/schemalaggning.sql`.
 - **Dataskydd.** Varje användare kan ladda ned sina uppgifter och ta bort sitt konto under Min profil. Inskickade behov finns kvar, men namnet ersätts med "Borttagen användare".
+
+## Nya konton
+
+Migreringen `20261208000000_registrering.sql` låter en administratör bestämma vem som får börja använda plattformen. Under Administration → Nya konton väljer administratören en av tre regler:
+
+- **Öppen.** Alla som loggar in kommer in direkt. Det är förvalt, så att en installation fungerar som förut tills någon ändrar regeln.
+- **Regionens adresser.** Adresser på de angivna domänerna, till exempel `regionuppsala.se`, kommer in direkt. Andra väntar.
+- **Granska alla.** Varje nytt konto väntar.
+
+Den som väntar ser en sida som säger att kontot granskas, och når inga behov, notiser, delat material, diarium eller personkatalog. Det skyddas i databasen med restriktiva regler och i `visible_needs`, inte bara i gränssnittet. Administratörerna får en notis när någon hamnar i kön. Godkänn eller neka med en valfri anteckning. Beslutet loggas, och den som godkänns får en notis (och ett mejl via `notify` om hen har mejl påslaget). Den allra första användaren godkänns alltid. Kör migreringen efter de tidigare.
 
 ## Test mot en riktig databas
 

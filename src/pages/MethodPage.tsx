@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { BackButton } from '../components/navigation';
 import { LearnNav } from '../components/SubNav';
 import { Link, useParams } from 'react-router-dom';
 import { METHOD_PHASE, PHASES, methodById } from '../content/methods';
@@ -22,7 +23,7 @@ export default function MethodPage() {
   return (
     <div className="page stack-lg">
       <LearnNav />
-      <Link to="/stod#metoder" className="small">← Alla metoder</Link>
+      <BackButton fallback="/metoder" />
       <div className="method-head">
         <p className="eyebrow">Metodkort{phase ? ` · ${PHASES.find((p) => p.id === phase.phase)?.label}` : ''}</p>
         <h1 className="h1" style={{ marginTop: 6 }}>{m.action}</h1>

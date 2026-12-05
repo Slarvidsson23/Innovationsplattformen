@@ -1,7 +1,7 @@
 // Logg, gallring och de registrerades rättigheter i demonstrationen.
 // Med server gör databasen samma sak med triggrar och funktioner (supabase/migrations).
 
-import type { AuditEntry, Database, Gallring, Need } from './types';
+import type { Approval, AuditEntry, Database, Gallring, Need, SignupPolicy } from './types';
 import { DomainError } from './util';
 
 export const DEFAULT_GALLRING: Gallring = { utkastManader: 12, notiserManader: 24, loggManader: 36 };
@@ -106,6 +106,30 @@ export function setRolesLocal(db: Database, by: string, person: string, roles: {
   if (!db.people.find((x) => x.id === by)?.isAdmin) throw new DomainError('Bara administratörer ger roller.');
   if (person === by && !roles.isAdmin && db.people.filter((x) => x.isAdmin).length <= 1) throw new DomainError('Det måste finnas minst en administratör.');
   return { ...db, people: db.people.map((x) => (x.id === person ? { ...x, ...roles } : x)) };
+}
+
+/** Godkänn, neka eller sätt en registrering att vänta. Bara administratörer, och beslutet loggas. */
+export function decideRegistration(db: Database, by: string, id: string, approval: Approval, note: string | undefined, now: string): Database {
+  if (!db.people.find((x) => x.id === by)?.isAdmin) throw new DomainError('Bara administratörer godkänner konton.');
+  if (id === by) throw new DomainError('Du kan inte ändra ditt eget godkännande.');
+  const r = (db.registrations ?? []).find((x) => x.id === id);
+  if (!r) throw new DomainError('Registreringen finns inte.');
+  const text = approval === 'godkand' ? 'Kontot godkändes' : approval === 'nekad' ? 'Kontot nekades' : 'Kontot sattes att vänta';
+  const entry: AuditEntry = { id: `a-reg-${id}-${now}`, at: now, actor: by, tabell: 'profiles', rad: id, handling: 'roll', falt: ['approval'], beskrivning: `${text}: ${r.email}${note ? ` (${note})` : ''}` };
+  return {
+    ...db,
+    registrations: (db.registrations ?? []).map((x) => (x.id === id ? { ...x, approval, note: note || undefined, decidedBy: by, decidedAt: now } : x)),
+    audit: [...(db.audit ?? []), entry],
+  };
+}
+
+/** Om en ny adress godkänns direkt enligt regeln. Samma logik som app.on_new_user i databasen. */
+export function autoApproved(policy: SignupPolicy | undefined, email: string): boolean {
+  const p = policy ?? { mode: 'oppen', domains: [] };
+  if (p.mode === 'oppen') return true;
+  if (p.mode === 'alla_granskas') return false;
+  const dom = email.split('@')[1]?.toLowerCase() ?? '';
+  return p.domains.map((d) => d.trim().toLowerCase().replace(/^@/, '')).includes(dom);
 }
 
 export const HANDLING_LABEL: Record<AuditEntry['handling'], string> = {

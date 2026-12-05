@@ -29,7 +29,7 @@ with sync_playwright() as pw:
     p.goto(B+'/behov/behov-ingang'); p.wait_for_timeout(400)
     p.click('#efter-stodet button:has-text("Väck behovet igen")'); p.locator('#vack-text').fill('Nu ska entrén byggas om, och samma problem kommer tillbaka i vår.')
     p.click('#efter-stodet button:has-text("Väck behovet igen") >> nth=-1'); p.wait_for_timeout(300)
-    expect(p.locator('text=Skickat till mottagningen').first).to_be_visible(); print('3 väcka igen')
+    expect(p.locator('.status-line')).to_contain_text('Väckt igen'); print('3 väcka igen')
 
     # 3 Mottagningen ser att det är väckt igen, och nöjdheten
     login(p,'erik'); p.goto(B+'/samordning/tur'); p.wait_for_timeout(300)
@@ -54,6 +54,6 @@ with sync_playwright() as pw:
     # 6 Lugnare Idag och Lära
     login(p,'lina'); p.goto(B+'/idag'); p.wait_for_timeout(300)
     expect(p.locator('summary:has-text("För dig")')).to_be_visible(); expect(p.locator('text=Får verktyget lära sig')).not_to_be_visible()
-    p.goto(B+'/larande'); p.wait_for_timeout(300); assert p.locator('nav[aria-label="Lära"] > a').count()<=6
+    p.goto(B+'/larande'); p.wait_for_timeout(300); assert p.locator('nav[aria-label="Lära"] > a').count()<=7
     p.click('nav[aria-label="Lära"] summary:has-text("Mer")'); expect(p.locator('.subnav-more-list a:has-text("Stödformer och begrepp")')).to_be_visible(); print('7 Idag och Lära')
     print('FEL', errs); br.close()

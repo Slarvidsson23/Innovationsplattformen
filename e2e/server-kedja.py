@@ -177,7 +177,33 @@ with sync_playwright() as pw:
         else: raise AssertionError('Utlämnandet loggades inte')
     steg('Erik lämnar ut Linas behov som allmän handling, och det loggas', s9)
 
+    def s10():
+        p = st['erik']; p.goto(APP + '#/admin/registreringar')
+        expect(p.locator('h1:has-text("Nya konton")')).to_be_visible(timeout=15000)
+        p.check('input[name=signup-mode][value=domaner]'); p.fill('#reg-domaner', 'test.se'); p.click('button:has-text("Spara regeln")')
+        for _ in range(20):
+            if sql("select mode from signup_policy")[0][0] == 'domaner': break
+            time.sleep(0.5)
+        else: raise AssertionError('Regeln sparades inte')
+        ctx = br.new_context(viewport={'width': 1280, 'height': 900}); k = ctx.new_page()
+        k.goto(APP); k.fill('#epost', 'kim@extern.example'); k.click('button:has-text("Skicka inloggningslänk")')
+        expect(k.locator('h1:has-text("Kolla din e-post")')).to_be_visible(timeout=15000)
+        k.goto(inloggningslank('kim@extern.example'))
+        expect(k.locator('h1:has-text("Kontot väntar på godkännande")')).to_be_visible(timeout=20000)
+        assert sql("select approval from profiles where email = 'kim@extern.example'")[0][0] == 'vantar'
+        p.goto(APP + '#/idag'); p.goto(APP + '#/admin/registreringar'); p.reload()
+        card = p.locator('.reg-card:has-text("kim@extern.example")')
+        expect(card).to_be_visible(timeout=15000)
+        card.locator('input').fill('Konsult'); card.locator('button:has-text("Godkänn")').click()
+        for _ in range(20):
+            if sql("select approval from profiles where email = 'kim@extern.example'")[0][0] == 'godkand': break
+            time.sleep(0.5)
+        else: raise AssertionError('Kim godkändes inte i databasen')
+        k.reload(); expect(k.locator('h1:has-text("Berätta vem du är")')).to_be_visible(timeout=20000)
+        assert any('Kontot godkändes' in r[0] for r in sql("select beskrivning from audit_log where tabell = 'profiles'"))
+    steg('Erik kräver regionens adresser, en extern väntar och godkänns, och det loggas', s10)
+
     br.close()
 
-print(f'\n{9 - len(fel)} av 9 steg godkända')
+print(f'\n{10 - len(fel)} av 10 steg godkända')
 sys.exit(1 if fel else 0)
