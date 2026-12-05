@@ -708,3 +708,11 @@ tr.is-target td { background: var(--lilja-tt); }
 .subnav-more-list a:hover, .subnav-more-list a.active { background: var(--lilja-tt); }
 @media (max-width: 720px) { .subnav-more-list { position: static; box-shadow: none; } }
 .start-progress-link { color: var(--progress-ink, var(--progress)); }
+.status-line { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--sunk); font-size: 1.02rem; }
+.status-line.you { background: var(--lilja-tt); border: 1px solid var(--lilja-t); }
+.status-line svg { flex: none; margin-top: 3px; }
+.status-mini { color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.step-learn { border-left: 4px solid var(--lilja); } .step-learn-link { display: inline-flex; gap: 6px; align-items: center; }
+.nav-short { display: none; }
+@media (max-width: 720px) { .nav-long { display: none; } .nav-short { display: inline; } }
+.bulk-bar { align-items: center; gap: 10px; position: sticky; top: 8px; z-index: 5; } .saved-views { gap: 6px; } .saved-view { display: inline-flex; gap: 0; }

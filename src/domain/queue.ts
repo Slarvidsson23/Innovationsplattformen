@@ -61,7 +61,7 @@ export function followUpQueue(db: Database, now = new Date()): FollowItem[] {
   return out.sort((a, b) => b.daysLate - a.daysLate);
 }
 
-/** Vem en fråga lyfts till: närmaste chef i samma enhet, annars helhetsägaren. */
+/** Vem en fråga lyfts till: närmaste chef i samma enhet, annars den ansvariga chefen. */
 export function escalationTarget(db: Database, item: FollowItem): Person | undefined {
   const p = db.people.find((x) => x.id === item.personId);
   const chefs = db.people.filter((x) => x.id !== p?.id && x.forvaltningId === p?.forvaltningId && x.enhet === p?.enhet && ['enhetschef', 'avdelningschef', 'verksamhetschef'].includes(x.level ?? ''));

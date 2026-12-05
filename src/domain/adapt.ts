@@ -9,10 +9,10 @@ import { mastered } from './learning';
 import { methodById } from '../content/methods';
 
 export const LENS_LABEL: Record<RoleLens, { title: string; focus: string }> = {
-  samordnare: { title: 'Stödsamordnare', focus: 'Inflöde och frågor som behöver besked först' },
+  samordnare: { title: 'Samordnare', focus: 'Inflöde och frågor som behöver besked först' },
   specialist: { title: 'Specialist', focus: 'Frågor till dig och dina svarstider först' },
-  chef: { title: 'Chef och helhetsägare', focus: 'Beslut och val först, sedan läget i dina behov' },
-  ledare: { title: 'Lokal arbetsledare', focus: 'Dina åtaganden och nästa test först' },
+  chef: { title: 'Chef och ansvarig chef', focus: 'Beslut och val först, sedan läget i dina behov' },
+  ledare: { title: 'Arbetsledare', focus: 'Dina åtaganden och nästa test först' },
   medarbetare: { title: 'Medarbetare', focus: 'Dina behov och nästa steg i lärresan först' },
 };
 

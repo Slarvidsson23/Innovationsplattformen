@@ -71,7 +71,7 @@ export default function Overview() {
         <section className="card stack" aria-labelledby="ls">
           <div>
             <h2 id="ls" className="h2">Portföljlandskapet</h2>
-            <p className="small muted">Varje prick är ett behov. Den flyttar åt höger när arbetet går framåt. {me?.isCoordinator ? 'Som stödsamordnare ser du alla behov.' : 'Du ser namnet på de behov du deltar i.'}</p>
+            <p className="small muted">Varje prick är ett behov. Den flyttar åt höger när arbetet går framåt. {me?.isCoordinator ? 'Som samordnare ser du alla behov.' : 'Du ser namnet på de behov du deltar i.'}</p>
           </div>
           <div className="row">
             <div className="field" style={{ flex: '0 1 220px' }}><label htmlFor="f-tema">Tema</label><select id="f-tema" className="input" value={theme} onChange={(e) => setTheme(e.target.value)}><option value="">Alla teman</option>{[...new Set(live.map((n) => n.theme))].sort().map((x) => <option key={x}>{x}</option>)}</select></div>
@@ -92,7 +92,7 @@ export default function Overview() {
             <table className="table"><thead><tr><th>Var</th><th>Öppna</th><th>Efter fristen</th><th>Äldsta, dagar</th></tr></thead>
               <tbody>{waitingBySupport(db).map((r) => <tr key={r.id}><td>{r.label}</td><td>{r.open}</td><td>{r.overdue}</td><td>{r.oldestDays}</td></tr>)}</tbody></table>
           )}
-          <p className="small">Ett ärligt <b>”inte nu, tidigast i mars”</b> är bättre än tystnad. Då kan helhetsägaren välja en annan väg.</p>
+          <p className="small">Ett ärligt <b>”inte nu, tidigast i mars”</b> är bättre än tystnad. Då kan den ansvariga chefen välja en annan väg.</p>
           {(() => { const g = networkGoal(db); return <div className={`card card-tight ${g.met ? 'card-good' : 'card-wait'}`}><p className="small"><b>Stödnätverkets gemensamma mål:</b> {g.text.toLowerCase()}. {g.met ? 'Uppfyllt just nu.' : `Just nu står ${g.late} av ${g.open} över tiden.`} Målet gäller nätverket tillsammans och visar inte vem som ligger efter.</p></div>; })()}
         </section>
       )}

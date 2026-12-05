@@ -24,9 +24,9 @@ with sync_playwright() as pw:
     p.goto(B+'/idag'); p.goto(B+'/behov/behov-trafik'); p.wait_for_timeout(300)
     expect(p.locator('#atagande [aria-label="Tidslinje"]')).to_be_visible(); print('1 samtycke och förslag')
 
-    # 2 Risklinsen förvald för stödsamordnaren
+    # 2 Risklinsen förvald för samordnaren
     login(p,'erik'); p.goto(B+'/behov/behov-unga'); p.wait_for_timeout(300)
-    expect(p.locator('#risk-h')).to_contain_text('riskerar att hamna mellan stolarna'); expect(p.locator('role=tab[name="Det som kan fastna"]')).to_have_attribute('aria-selected','true')
+    expect(p.locator('#risk-h')).to_contain_text('riskerar att hamna mellan stolarna'); expect(p.locator('role=tab[name="Allt i behovet"]')).to_have_attribute('aria-selected','true')
     shot(p,'03-risk'); print('2 risklins')
 
     # 3 Påverkan

@@ -43,13 +43,13 @@ export const MEASURES: Measure[] = [
   {
     id: 'test60', goalId: 'prova', label: 'Första test inom 60 dagar', unit: 'andel', target: 0.7, kind: 'ledande',
     definition: 'Andel behov med coachning där ett första test startat inom 60 dagar från beskedet.', why: 'Ett litet test visar mer än en stor plan.',
-    source: 'Besked och tester i behovet', owner: 'Helhetsägaren, följs upp av Region Uppsala Innovation',
+    source: 'Besked och tester i behovet', owner: 'Den ansvariga chefen, följs upp av Region Uppsala Innovation',
     points: (db) => live(db).filter((n) => n.besked?.type === 'coachning').map((n) => { const first = tests(n).map((t) => t.startedAt ?? t.createdAt).sort()[0]; return { at: first ?? n.besked!.at, ok: days(n.besked!.at, first) <= 60 }; }),
   },
   {
     id: 'forutsagelse', goalId: 'prova', label: 'Tester med låst förutsägelse', unit: 'andel', target: 1, kind: 'ledande',
     definition: 'Andel startade tester där förutsägelsen skrevs innan start.', why: 'Utan förutsägelse går det inte att lära av resultatet.',
-    source: 'Tester i behovet', owner: 'Lokal arbetsledare',
+    source: 'Tester i behovet', owner: 'Arbetsledare',
     points: (db) => live(db).flatMap((n) => tests(n).filter((t) => t.startedAt).map((t) => ({ at: t.startedAt!, ok: t.prediction.trim().length > 0 }))),
   },
   {
@@ -61,13 +61,13 @@ export const MEASURES: Measure[] = [
   {
     id: 'fortsatter', goalId: 'sjalva', label: 'Uppdrag där verksamheten fortsätter själv', unit: 'andel', target: 0.8, kind: 'resultat',
     definition: 'Andel avslutade uppdrag där verksamheten har skrivit vad den leder själv efteråt.', why: 'Förmåga som stannar kvar är det egentliga resultatet.',
-    source: 'Avslutet av uppdraget', owner: 'Helhetsägaren',
+    source: 'Avslutet av uppdraget', owner: 'Den ansvariga chefen',
     points: (db) => live(db).filter((n) => n.assignment?.closure === 'avslutat').map((n) => ({ at: n.assignment!.endDate, ok: !!n.assignment!.closureAnswers?.selfLead })),
   },
   {
     id: 'aterblick', goalId: 'lara', label: 'Beslutade tester med återblick', unit: 'andel', target: 0.9, kind: 'ledande',
     definition: 'Andel tester med beslut där teamet också gjort en återblick.', why: 'Återblicken är det som gör ett resultat till en lärdom.',
-    source: 'Tester och beslutsanteckningar', owner: 'Lokal arbetsledare',
+    source: 'Tester och beslutsanteckningar', owner: 'Arbetsledare',
     points: (db) => live(db).flatMap((n) => tests(n).filter((t) => t.status === 'beslutat').map((t) => ({ at: t.decidedAt ?? t.createdAt, ok: n.decisions.some((d) => d.testId === t.id) }))),
   },
   {
@@ -79,7 +79,7 @@ export const MEASURES: Measure[] = [
   {
     id: 'avvecklat', goalId: 'lara', label: 'Avslutade försök med lärdom', unit: 'antal', kind: 'resultat',
     definition: 'Antal tester som avslutats med en dokumenterad motivering.', why: 'Att avsluta det som inte fungerar räknas som framgång, inte som misslyckande.',
-    source: 'Testbeslut', owner: 'Helhetsägaren',
+    source: 'Testbeslut', owner: 'Den ansvariga chefen',
     points: (db) => live(db).flatMap((n) => tests(n).filter((t) => t.decision === 'avsluta').map((t) => ({ at: t.decidedAt ?? t.createdAt, ok: !!t.decisionText }))),
   },
   {

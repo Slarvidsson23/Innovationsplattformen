@@ -30,7 +30,7 @@ with sync_playwright() as pw:
 
     # 4 Fem menyval och ingen Översikt för medarbetare
     login(p,'david'); p.goto(B+'/idag'); p.wait_for_timeout(300)
-    links=p.locator('nav.nav a').all_inner_texts(); assert [l.strip().split('\n')[0] for l in links]==['Idag','Behov','Lära','Min profil'], links
+    links=p.locator('nav.nav a').all_inner_texts(); assert [l.strip().split('\n')[0] for l in links]==['Idag','Behov','Stöd och lärande','Min profil'], links
     p.goto(B+'/oversikt'); p.wait_for_timeout(200); expect(p.locator('text=är till för stödteamet och ledningen')).to_be_visible(); print('4 meny och åtkomst')
 
     # 5 Byt nivå i profilen: verksamhetschef ser Översikt

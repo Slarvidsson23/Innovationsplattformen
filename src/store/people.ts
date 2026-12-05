@@ -24,7 +24,7 @@ export const PEOPLE: Person[] = [
   mk('helena', 'Helena Vik', { forvaltningId: 'akademiska', enhet: 'Hjärtmottagningen', level: 'avdelningschef' }),
   mk('david', 'David Ros', { forvaltningId: 'akademiska', enhet: 'Hjärtmottagningen', level: 'medarbetare', jobTitle: 'Sjuksköterska' }),
   mk('fatima', 'Fatima Nur', { forvaltningId: 'nara', enhet: 'Vårdcentralen Norr', level: 'enhetschef' }),
-  // Innovationsstödet: stödsamordnare och mottagning
+  // Innovationsstödet: samordnare och mottagning
   mk('erik', 'Erik Nord', { forvaltningId: LK, enhet: FOI, level: 'medarbetare', stodrollId: 'innovationsradgivare' }),
   { ...mk('nora', 'Nora Lind', { forvaltningId: LK, enhet: FOI, level: 'medarbetare', stodrollId: 'innovationsledare' }), isAdmin: true },
   mk('samir', 'Samir Aziz', { forvaltningId: LK, enhet: FOI, level: 'medarbetare', stodrollId: 'innovationsradgivare' }),
@@ -52,7 +52,7 @@ export const PEOPLE: Person[] = [
 ];
 
 export const SUPPORT_ACTORS: SupportActor[] = [
-  { id: 'innovation', name: 'Region Uppsala Innovation', placement: `${FOI}, ledningskontoret`, helpsWith: 'Att förstå ett viktigt problem, pröva ett nytt arbetssätt och bli bättre på att göra det själva', duration: 'Från ett samtal till några månaders coachning', requires: 'En chef som äger frågan och avsatt tid för en lokal arbetsledare vid coachning', contactPersonIds: ['erik', 'nora', 'samir'], cap: 6 },
+  { id: 'innovation', name: 'Region Uppsala Innovation', placement: `${FOI}, ledningskontoret`, helpsWith: 'Att förstå ett viktigt problem, pröva ett nytt arbetssätt och bli bättre på att göra det själva', duration: 'Från ett samtal till några månaders coachning', requires: 'En chef som äger frågan och avsatt tid för en arbetsledare vid coachning', contactPersonIds: ['erik', 'nora', 'samir'], cap: 6 },
   { id: 'verksamhetsutveckling', name: 'Verksamhetsutvecklare i förvaltningen', placement: 'Förvaltningarnas staber', helpsWith: 'Förbättringsarbete i den egna förvaltningen, processkartläggning och uppföljning', duration: 'Från ett samtal till ett längre förbättringsarbete', requires: 'Att chefen prioriterar arbetet', contactPersonIds: ['peter'] },
   { id: 'kvalitet', name: 'Kvalitet och patientsäkerhet', placement: 'Vårdförvaltningarna: Akademiska sjukhuset, Lasarettet i Enköping, Nära vård och hälsa och Folktandvården', helpsWith: 'Lokalt förbättringsarbete, mätning, avvikelser och patientsäkerhet', duration: 'Från ett samtal till ett förbättringsarbete', requires: 'En verksamhet som vill följa upp sitt arbete', contactPersonIds: ['karin', 'sanna'] },
   { id: 'system', name: 'IT-centrum', placement: 'Ledningskontoret (tidigare Resurscentrum)', helpsWith: 'Vad befintliga system kan göra, och vad en ändring skulle kräva', duration: 'Besked inom två veckor', requires: 'En konkret fråga', contactPersonIds: ['anna', 'per'] },

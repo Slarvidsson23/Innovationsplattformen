@@ -1,4 +1,6 @@
 import { useCallback, useMemo, type CSSProperties } from 'react';
+import { OUTCOME_LABEL, missingEvidence } from '../domain/verification';
+import type { CaseEvidence } from '../domain/types';
 import { FilterBar, PageHeader, Tag, useFacets, useViewState } from '../components/kit';
 import { tagStyle } from '../content/tags';
 import { LearnNav } from '../components/SubNav';
@@ -28,9 +30,11 @@ export default function Cases() {
   const cases = useMemo(() => db.needs.filter(isCase), [db]);
   const [state, set] = useViewState('fall', { q: '', sel: {}, sort: 'intresse', group: 'ingen', view: 'kort' });
   const defs = useMemo(() => [
+    { id: 'granskning', label: 'Granskning', icon: 'shield' as const, get: (n: Need) => [n.caseInfo?.review?.status === 'verifierat' ? 'Verifierat' : 'Demoexempel'], order: ['Verifierat', 'Demoexempel'] },
+    { id: 'gav', label: 'Utfall', icon: 'target' as const, get: (n: Need) => (n.caseInfo?.evidence ? [OUTCOME_LABEL[n.caseInfo.evidence.outcome]] : ['Underlag saknas']) },
     { id: 'tema', label: 'Tema', icon: 'tag' as const, get: (n: Need) => [n.theme], color: true },
     { id: 'forv', label: 'Förvaltning', icon: 'building' as const, get: (n: Need) => [n.unit], color: true },
-    { id: 'utfall', label: 'Utfall', icon: 'flag' as const, get: (n: Need) => [...new Set(tests(n).filter((t) => t.decision).map((t) => DECISION_OF[t.decision!]))] },
+    { id: 'utfall', label: 'Testbeslut', icon: 'flag' as const, get: (n: Need) => [...new Set(tests(n).filter((t) => t.decision).map((t) => DECISION_OF[t.decision!]))] },
     { id: 'metod', label: 'Metod', icon: 'book' as const, get: (n: Need) => [...(tests(n).length ? ['Små tester'] : []), ...(n.decisions.length ? ['Återblick'] : []), ...(n.commitments.some((c) => /intervju|samtal/i.test(c.what)) ? ['Intervjuer'] : []), ...(n.implementation ? ['Vägval inför införande'] : [])] },
   ], []);
   const text = useCallback((n: Need) => `${n.title} ${n.unit} ${n.theme} ${n.formulations.map((f) => f.text).join(' ')} ${n.assignment?.nextTimeAnswer ?? ''} ${tests(n).map((t) => t.change).join(' ')}`, []);
@@ -84,6 +88,7 @@ function CaseView({ n }: { n: Need }) {
         <h1 className="h1" style={{ marginTop: 6 }}>{n.title}</h1>
       </div>
 
+      <CaseEvidenceCard n={n} />
       <CaseReviewPanel n={n} />
 
       <ol className="case-story">
@@ -180,7 +185,7 @@ function Origin({ n }: { n: Need }) {
   return <span className={`chip ${doc ? 'chip-good' : ''}`} title={doc ? 'Granskat av verksamheten' : 'Påhittat för att visa formatet'}>{doc ? 'Dokumenterat fall' : 'Demoexempel'}</span>;
 }
 
-/** Granskning: helhetsägaren och den lokala ledaren godkänner innan fallet märks verifierat och publiceras som öppna data. */
+/** Granskning: den ansvariga chefen och den lokala ledaren godkänner innan fallet märks verifierat och publiceras som öppna data. */
 function CaseReviewPanel({ n }: { n: Need }) {
   const { me, person, caseReview } = useStore();
   const [checks, setChecks] = useState({ facts: false, noPersonalData: false, openData: false });
@@ -197,7 +202,7 @@ function CaseReviewPanel({ n }: { n: Need }) {
       <section className="card stack" aria-label="Verifiering">
         <span className="eyebrow"><Icon name="shield" size={14} /> {r ? 'Återvisat' : 'Demoexempel'}</span>
         {r?.returned && <p className="small"><b>{person(r.returned.by)?.name}:</b> <i>{r.returned.note}</i></p>}
-        <p className="small">Ett fall märks som verifierat först när helhetsägaren och den lokala ledaren har bekräftat att fakta stämmer, att texten saknar person- och patientuppgifter och att det får publiceras som öppna data.</p>
+        <p className="small">Ett fall märks som verifierat först när den ansvariga chefen och den lokala ledaren har bekräftat att fakta stämmer, att texten saknar person- och patientuppgifter och att det får publiceras som öppna data.</p>
         <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => caseReview(n.id, { type: 'begar' })}>Be verksamheten granska fallet</button>
       </section>
     ) : null;
@@ -219,6 +224,47 @@ function CaseReviewPanel({ n }: { n: Need }) {
           </div>
         </div>
       )}
+    </section>
+  );
+}
+
+/** Vad förändringen gav: utgångsläge, mätperiod, resultat, beslut och uppföljning. Den som deltog fyller i, och utan det kan fallet inte verifieras. */
+function CaseEvidenceCard({ n }: { n: Need }) {
+  const { me, person, caseReview, db } = useStore();
+  const e = n.caseInfo?.evidence;
+  const canEdit = !!me && n.participants.some((p) => p.personId === me.id) && n.caseInfo?.review?.status !== 'verifierat';
+  const [edit, setEdit] = useState(false);
+  const [f, setF] = useState<CaseEvidence>(e ?? { baseline: '', period: '', result: '', decision: '', outcome: 'infort', followUpBy: me?.id ?? '', followUpAt: '' });
+  const miss = missingEvidence(e);
+  if (edit) {
+    return (
+      <section className="card stack" aria-labelledby="ev-h">
+        <h2 id="ev-h" className="h2">Vad förändringen gav</h2>
+        {([['baseline', 'Utgångsläge', 'Till exempel: 40 samtal per förmiddag, mätt i två veckor'], ['period', 'Mätperiod', 'Till exempel: fyra veckor i september'], ['result', 'Resultat', 'Vad ni mätte efter förändringen'], ['decision', 'Beslut', 'Vad som beslutades utifrån resultatet']] as [keyof CaseEvidence, string, string][]).map(([k, l, ph]) => (
+          <div key={k} className="field"><label htmlFor={`ev-${k}`}>{l}</label><input id={`ev-${k}`} type="text" value={String(f[k] ?? '')} placeholder={ph} onChange={(x) => setF({ ...f, [k]: x.target.value })} /></div>
+        ))}
+        <div className="row">
+          <div className="field" style={{ flex: '1 1 200px' }}><label htmlFor="ev-utfall">Utfall</label><select id="ev-utfall" className="input" value={f.outcome} onChange={(x) => setF({ ...f, outcome: x.target.value as CaseEvidence['outcome'] })}>{Object.entries(OUTCOME_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+          <div className="field" style={{ flex: '1 1 200px' }}><label htmlFor="ev-vem">Följer upp</label><select id="ev-vem" className="input" value={f.followUpBy} onChange={(x) => setF({ ...f, followUpBy: x.target.value })}><option value="">Välj …</option>{n.participants.map((p) => <option key={p.personId} value={p.personId}>{db.people.find((x) => x.id === p.personId)?.name}</option>)}</select></div>
+          <div className="field" style={{ flex: '1 1 160px' }}><label htmlFor="ev-nar">Följs upp</label><input id="ev-nar" type="date" value={f.followUpAt} onChange={(x) => setF({ ...f, followUpAt: x.target.value })} /></div>
+        </div>
+        <p className="xs muted">Ett försök som avslutades är också ett fall. Skriv varför, så slipper nästa team göra samma sak.</p>
+        <div className="row"><button className="btn btn-primary" onClick={() => { caseReview(n.id, { type: 'underlag', evidence: f }); setEdit(false); }}>Spara underlaget</button><button className="btn" onClick={() => setEdit(false)}>Avbryt</button></div>
+      </section>
+    );
+  }
+  return (
+    <section className="card stack" aria-labelledby="ev-h">
+      <div className="row between"><h2 id="ev-h" className="h2">Vad förändringen gav</h2>{canEdit && <button className="btn btn-small" onClick={() => setEdit(true)}>{e ? 'Ändra underlaget' : 'Fyll i underlaget'}</button>}</div>
+      {e ? (
+        <dl className="check-list">
+          <div><dt>Utgångsläge</dt><dd>{e.baseline}</dd></div>
+          <div><dt>Mätperiod</dt><dd>{e.period}</dd></div>
+          <div><dt>Resultat</dt><dd>{e.result}</dd></div>
+          <div><dt>Beslut</dt><dd>{e.decision} <span className="chip">{OUTCOME_LABEL[e.outcome]}</span></dd></div>
+          <div><dt>Uppföljning</dt><dd>{person(e.followUpBy)?.name ?? 'Ingen vald'}, {formatDate(e.followUpAt)}{e.held ? `. Höll förändringen: ${e.held}` : ''}</dd></div>
+        </dl>
+      ) : <p className="small muted">Underlaget saknas: {miss.join(', ')}. Utan det kan fallet inte verifieras.</p>}
     </section>
   );
 }

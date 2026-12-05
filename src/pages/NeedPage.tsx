@@ -1,4 +1,7 @@
 import { useState, type ReactNode } from 'react';
+import { demoEmailOf, handoverEmail } from '../domain/emailIntake';
+import { StepLearning } from '../components/StepLearning';
+import { statusLine } from '../domain/statusLine';
 import { REOPEN_LABEL, canClose, feedbackDue, isNeedOwner } from '../domain/followup';
 import type { ReopenReason } from '../domain/types';
 import { LoginHint } from '../components/hint';
@@ -64,7 +67,7 @@ export default function NeedPage() {
 /* ---------------- Mottagarens avgränsade vy ---------------- */
 
 function RecipientView({ need: n, handovers }: { need: Need; handovers: Handover[] }) {
-  const { me, person } = useStore();
+  const { me, person, mode } = useStore();
   const [params] = useSearchParams();
   const mal = params.get('mal');
   // Den fråga länken gällde visas först.
@@ -77,6 +80,7 @@ function RecipientView({ need: n, handovers }: { need: Need; handovers: Handover
         <p className="small muted" style={{ marginTop: 4 }}>Behov: {n.title} · ägs av {person(ownerId(n))?.name}, {n.unit}</p>
       </div>
       {list.map((h) => <RecipientHandover key={h.id} need={n} h={h} meId={me!.id} />)}
+      {mode !== 'server' && list.filter((h) => h.toId === me!.id && ['skickad', 'bekraftad'].includes(h.status)).map((h) => <EmailNotice key={`e-${h.id}`} need={n} h={h} />)}
     </div>
   );
 }
@@ -109,6 +113,14 @@ function RecipientHandover({ need: n, h, meId, embedded = false }: { need: Need;
   const [colleague, setColleague] = useState('');
   const actions = allowedActions(h, meId);
   const owner = person(ownerId(n));
+  // Från aviseringen: ?gor=bekrafta, inte_nu eller svara öppnar rätt del direkt.
+  const [params] = useSearchParams();
+  const gor = params.get('mal') === `ov-${h.id}` ? params.get('gor') : null;
+  useEffect(() => {
+    if (!gor) return;
+    if (gor === 'inte_nu' || gor === 'inte_vi') setMode(gor);
+    window.setTimeout(() => document.getElementById(gor === 'svara' && h.status === 'bekraftad' ? `svar-${h.id}` : gor === 'inte_nu' ? 'later' : `d-${h.id}`)?.focus(), 400);
+  }, [gor]); // eslint-disable-line react-hooks/exhaustive-deps
   const me = person(meId);
   const colleagues = db.people.filter((p) => p.supportActorId && p.supportActorId === me?.supportActorId && p.id !== meId);
 
@@ -164,7 +176,7 @@ function RecipientHandover({ need: n, h, meId, embedded = false }: { need: Need;
           <h2 className="h2">Ditt besked</h2>
           <p className="small">Du har lovat att svara senast <strong>{formatDate(h.confirmedDue, true)}</strong>.</p>
           <div className="field"><label htmlFor={`svar-${h.id}`}>Besked</label><textarea id={`svar-${h.id}`} rows={4} value={text} onChange={(e) => setText(e.target.value)} /></div>
-          <p className="small">Ditt besked går till <strong>{owner?.name}</strong>, helhetsägare. {person(h.fromId)?.name} får också veta att du svarat.</p>
+          <p className="small">Ditt besked går till <strong>{owner?.name}</strong>, ansvarig chef. {person(h.fromId)?.name} får också veta att du svarat.</p>
           <button className="btn btn-primary" onClick={() => handoverAction(n.id, h.id, { type: 'besvara', answer: text })}>Skicka beskedet till {owner?.name}</button>
         </section>
       )}
@@ -186,7 +198,7 @@ function RecipientHandover({ need: n, h, meId, embedded = false }: { need: Need;
 
 /* ---------------- Deltagarnas vy ---------------- */
 
-type Lens = 'nasta' | 'helheten' | 'testa' | 'risk' | 'larande';
+type Lens = 'nasta' | 'helheten' | 'testa' | 'larande';
 
 const ANCHOR_ID: Record<Anchor, string> = { besked: 'besked-sek', val: 'val-sek', atagande: 'atagande', overlamningar: 'overlamningar', tester: 'tester', aterblick: 'larande-sek', uppdrag: 'uppdrag', mottagare: 'fragor-till-dig', inforande: 'inforande', efter: 'efter-stodet' };
 
@@ -195,7 +207,7 @@ function FullView({ need: n }: { need: Need }) {
   const role = roleOf(n, me?.id ?? null);
   const [params, setParams] = useSearchParams();
   // Förvald lins efter roll i behovet. Den som har behörighet kan alltid byta.
-  const [lens, setLens] = useState<Lens>(params.get('till') ? 'helheten' : n.status === 'avslutad' ? (n.closedAt && Date.now() - Date.parse(n.closedAt) < 14 * 86400000 ? 'helheten' : 'larande') : role === 'samordnare' ? 'risk' : role === 'helhetsagare' ? 'helheten' : 'nasta');
+  const [lens, setLens] = useState<Lens>(params.get('till') ? 'helheten' : n.status === 'avslutad' ? (n.closedAt && Date.now() - Date.parse(n.closedAt) < 14 * 86400000 ? 'helheten' : 'larande') : role === 'samordnare' || role === 'helhetsagare' ? 'helheten' : 'nasta');
   const { prefs } = useStore();
   const detailed = prefs.detail === 'utforlig';
   const actions = me ? actionsFor(db, n, me.id) : [];
@@ -232,13 +244,14 @@ function FullView({ need: n }: { need: Need }) {
           <Link className="btn btn-small btn-ghost no-print" to={`/behov/${n.id}/utskrift/behovskort`}><Icon name="doc" size={16} /> Skriv ut eller PDF</Link>
         </div>
         {n.formulations.at(-1) && n.formulations.at(-1)!.text.trim() !== n.title.trim() && <p className="lead" style={{ marginTop: 6 }}>{n.formulations.at(-1)!.text}</p>}
+        {(() => { const s = statusLine(db, n, me?.id); return <p className={`status-line ${s.you ? 'you' : ''}`} role="status"><Icon name={s.you ? 'bell' : 'clock'} size={18} /><span><b>Läget:</b> {s.text}</span></p>; })()}
         <div className="card card-tight" style={{ marginTop: 14 }}><ProcessMap compact current={processStepOf(n)} linkTo={(x) => `/process?steg=${x}`} label="Var behovet är i processen" /></div>
         <PromiseBar need={n} />
-        <p className="xs muted" style={{ marginTop: 8 }}>Du ser behovet som {({ helhetsagare: 'helhetsägare', lokal: 'lokal arbetsledare', samordnare: 'stödsamordnare', bidrag: 'bidragsgivare' } as const)[role ?? 'bidrag'] ?? 'författare'}</p>
+        <p className="xs muted" style={{ marginTop: 8 }}>Du ser behovet som {({ helhetsagare: 'ansvarig chef', lokal: 'arbetsledare', samordnare: 'samordnare', bidrag: 'medhjälpare' } as const)[role ?? 'bidrag'] ?? 'författare'}</p>
       </div>
 
       <div role="tablist" aria-label="Visa behovet" className="lens-tabs">
-        {([['nasta', 'Mitt nästa steg'], ['helheten', 'Helheten'], ...(testTab ? [['testa', 'Utforska och testa']] : []), ['risk', 'Det som kan fastna'], ['larande', 'Lärande']] as [Lens, string][]).map(([k, l]) => (
+        {([['nasta', 'Nästa steg'], ['helheten', 'Allt i behovet'], ...(testTab ? [['testa', 'Utforska och testa']] : []), ['larande', 'Lärdomar']] as [Lens, string][]).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={lens === k} className="lens-tab" onClick={() => setLens(k)}>{l}{k === 'testa' && openTests > 0 && <><span className="badge" aria-hidden="true">{openTests}</span><span className="sr-only"> ({openTests} pågående)</span></>}</button>
         ))}
       </div>
@@ -251,6 +264,7 @@ function FullView({ need: n }: { need: Need }) {
           <h2 id="fragor-h" className="h2">{myQuestions.length === 1 ? 'En fråga till dig' : `${myQuestions.length} frågor till dig`}</h2>
           <p className="small muted" style={{ marginTop: -6 }}>Du deltar i behovet och har också fått en fråga som specialist. Här svarar du på den.</p>
           {myQuestions.map((h) => <RecipientHandover key={h.id} need={n} h={h} meId={me!.id} embedded />)}
+          {mode !== 'server' && myQuestions.map((h) => <EmailNotice key={`e-${h.id}`} need={n} h={h} />)}
         </section>
       )}
 
@@ -313,7 +327,7 @@ function FullView({ need: n }: { need: Need }) {
       {n.besked && ((lens !== 'larande' && lens !== 'testa') || needsBeskedAction(n)) && (
         <section id="besked-sek" className={`card card-tight stack ${needsBeskedAction(n) && (n.authorId === me?.id || ownerId(n) === me?.id) ? 'card-accent' : ''}`} aria-label="Besked">
           <div className="row between">
-            <div><p className="eyebrow">Besked · <Term id={n.besked.type}>{beskedDef(n.besked.type).label}</Term>{mode !== 'server' && <span className="xs muted" style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}> · simulerat i demonstrationen</span>}</p><p className="small" style={{ marginTop: 4 }}>{n.besked.reason} <strong>Nästa steg:</strong> {n.besked.nextStep}</p>{whoContacts(n.besked.type, person(n.besked.givenBy)?.name.split(' ')[0] ?? 'Stödsamordnaren') && <p className="small" style={{ marginTop: 4 }}><strong>Vem kontaktar vem:</strong> {whoContacts(n.besked.type, person(n.besked.givenBy)?.name.split(' ')[0] ?? 'Stödsamordnaren')}</p>}</div>
+            <div><p className="eyebrow">Besked · <Term id={n.besked.type}>{beskedDef(n.besked.type).label}</Term>{mode !== 'server' && <span className="xs muted" style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}> · simulerat i demonstrationen</span>}</p><p className="small" style={{ marginTop: 4 }}>{n.besked.reason} <strong>Nästa steg:</strong> {n.besked.nextStep}</p>{whoContacts(n.besked.type, person(n.besked.givenBy)?.name.split(' ')[0] ?? 'Samordnaren') && <p className="small" style={{ marginTop: 4 }}><strong>Vem kontaktar vem:</strong> {whoContacts(n.besked.type, person(n.besked.givenBy)?.name.split(' ')[0] ?? 'Samordnaren')}</p>}</div>
             <span className="xs muted">{person(n.besked.givenBy)?.name}, {formatDate(n.besked.at)}</span>
           </div>
           {n.besked.nextStepOwnerId && <p className="small"><strong>{person(n.besked.nextStepOwnerId)?.name} äger nästa steg.</strong>{n.besked.nextStepOwnerId !== me?.id ? ' Du behöver inte göra något mer än att läsa beskedet.' : ''}</p>}
@@ -332,7 +346,8 @@ function FullView({ need: n }: { need: Need }) {
       )}
 
       {lens !== 'larande' && lens !== 'testa' && n.status !== 'inskickat' && <Commitments need={n} onlyMine={lens === 'nasta'} />}
-      {lens === 'risk' && <RiskPanel need={n} />}
+      {lens === 'helheten' && <RiskPanel need={n} />}
+      {lens === 'nasta' && n.status !== 'utkast' && (roleOf(n, me?.id ?? null) || n.authorId === me?.id) && <StepLearning need={n} />}
       {lens === 'nasta' && leads && testTab && (
         <button className="card card-tight card-link row test-pointer" onClick={() => setLens('testa')}>
           <Icon name="spark" size={20} color="var(--action)" />
@@ -345,8 +360,8 @@ function FullView({ need: n }: { need: Need }) {
       {lens === 'testa' && <Exploration need={n} />}
       {lens === 'testa' && (n.status === 'pagar' || (n.tests ?? []).length > 0) && <TestLoop need={n} />}
       {lens === 'testa' && <Implementation need={n} />}
-      {(lens === 'helheten' || lens === 'risk') && <Handovers need={n} iAmCoord={iAmCoord} detailed={detailed} />}
-      {(lens === 'helheten' || lens === 'risk') && n.status !== 'inskickat' && <ResponsibilityMap need={n} />}
+      {lens === 'helheten' && <Handovers need={n} iAmCoord={iAmCoord} detailed={detailed} />}
+      {lens === 'helheten' && n.status !== 'inskickat' && <ResponsibilityMap need={n} />}
       {lens === 'helheten' && <People need={n} detailed={detailed} />}
       {lens === 'helheten' && (n.toolResults ?? []).length > 0 && (
         <details className="fold">
@@ -395,7 +410,7 @@ function Similar({ need: n }: { need: Need }) {
           </li>
         ))}
       </ul>
-      <p className="xs muted">{me?.isCoordinator ? 'Föreslå ett gemensamt samtal om helhetsägarna vill.' : `${coord?.name ?? 'Stödsamordnaren'} kan koppla ihop er om ni vill.`}</p>
+      <p className="xs muted">{me?.isCoordinator ? 'Föreslå ett gemensamt samtal om de ansvariga cheferna vill.' : `${coord?.name ?? 'Samordnaren'} kan koppla ihop er om ni vill.`}</p>
     </section>
   );
 }
@@ -420,7 +435,7 @@ function BeskedForm({ need: n }: { need: Need }) {
       <p className="small muted">Inskickat {formatDateTime(n.submittedAt)}. Beskedet avgör vem som äger nästa steg.</p>
       <div className="field"><label htmlFor="typ">Besked</label>
         <select id="typ" className="input" value={type} onChange={(e) => pick(e.target.value as BeskedType)}>{BESKED.map((b) => <option key={b.type} value={b.type}>{b.label}</option>)}</select>
-        <span className="hint">{def.when}. Verksamheten får: {def.gets}. Nästa steg ägs av: {def.owner}.{def.needsCoordinator ? ' Du blir stödsamordnare.' : ' Ingen stödsamordnare utses.'} <GlossaryLink id={type}>Jämför stödformerna</GlossaryLink></span></div>
+        <span className="hint">{def.when}. Verksamheten får: {def.gets}. Nästa steg ägs av: {def.owner}.{def.needsCoordinator ? ' Du blir samordnare.' : ' Ingen samordnare utses.'} <GlossaryLink id={type}>Jämför stödformerna</GlossaryLink></span></div>
       <div className="field"><label htmlFor="skal">Skäl</label><textarea id="skal" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></div>
       <div className="field"><label htmlFor="nasta">Nästa steg</label><input id="nasta" type="text" value={next} onChange={(e) => setNext(e.target.value)} placeholder="Till exempel: Jag ringer dig senast fredag" /></div>
       {type === 'paus' ? (
@@ -654,7 +669,7 @@ function Handovers({ need: n, iAmCoord, detailed }: { need: Need; iAmCoord: bool
             {h.status === 'inte_nu' && <p className="small"><strong>Svar:</strong> inte nu, kan prövas igen tidigast {formatDate(h.notNowUntil)}.</p>}
             {h.status === 'inte_vi' && <p className="small"><strong>Svar:</strong> inte vi. Förslag: {h.suggestion}</p>}
             {h.supplements.map((s, i) => <p key={i} className="small"><strong>Komplettering {formatDate(s.at)}:</strong> {s.text}</p>)}
-            {h.ownerChoice && <p className="xs muted">Helhetsägaren valde väg {formatDate(h.ownerChoice.at)}.</p>}
+            {h.ownerChoice && <p className="xs muted">Den ansvariga chefen valde väg {formatDate(h.ownerChoice.at)}.</p>}
             {iAmCoord && (h.status === 'inte_nu' || h.status === 'inte_vi' || isUnanswered(h)) && (
               <div className="stack">
                 <div className="field"><label htmlFor={`r-${h.id}`}>Besked till {person(ownerId(n))?.name}</label><textarea id={`r-${h.id}`} rows={3} value={ret[h.id] ?? defaultReturn(h)} onChange={(e) => setRet({ ...ret, [h.id]: e.target.value })} /></div>
@@ -956,8 +971,28 @@ function EmailOrigin({ need: n }: { need: Need }) {
           <div className="stack" style={{ gap: 4 }}><p className="eyebrow">Originalet · {m.subject}</p><pre className="mail-reply" tabIndex={0} aria-label="Originalmejlet">{m.body}</pre></div>
           <div className="stack" style={{ gap: 4 }}><p className="eyebrow">Svaret som skickades</p><pre className="mail-reply" tabIndex={0} aria-label="Svaret som skickades">{m.reply}</pre></div>
         </div>
+        {(n.additions ?? []).map((a) => <p key={a.at} className="small card card-tight"><b>Komplettering {a.via === 'epost' ? 'via e-post' : ''} {formatDate(a.at)}:</b> {a.text}</p>)}
         {me?.isCoordinator && !m.reviewedBy && <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => reviewEmail(n.id)}>Tolkningen stämmer</button>}
         {m.reviewedBy && <p className="xs muted">Granskad av {person(m.reviewedBy)?.name}.</p>}
+      </div>
+    </details>
+  );
+}
+
+/** Demonstration: så ser aviseringen ut i e-post, och ett svar på den registreras som ett besked på frågan. */
+function EmailNotice({ need: n, h }: { need: Need; h: Handover }) {
+  const { me, person, emailReplyIn } = useStore();
+  const [reply, setReply] = useState('');
+  const mail = handoverEmail({ question: h.question, wantedAnswer: h.wantedAnswer, affects: h.affects, due: formatDate(h.due, true), fromName: person(h.fromId)?.name ?? 'Innovationsenheten', link: `${location.origin}${location.pathname}#/behov/${n.id}?till=mottagare&mal=ov-${h.id}`, needId: n.id, handoverId: h.id });
+  return (
+    <details className="fold card">
+      <summary><span className="row" style={{ gap: 8 }}><Icon name="mail" size={18} /> Aviseringen i e-post, och svara direkt från den</span></summary>
+      <div className="fold-body stack">
+        <p className="xs muted">Simulerat. Så här ser mejlet ut. Ett svar på mejlet registreras som ditt besked, utan att du behöver logga in.</p>
+        <p className="small"><b>Ämne:</b> {mail.subject}</p>
+        <pre className="mail-reply" tabIndex={0} aria-label="Aviseringen">{mail.text}</pre>
+        <div className="field"><label htmlFor={`epsvar-${h.id}`}>Ditt svar på mejlet</label><textarea id={`epsvar-${h.id}`} rows={3} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Till exempel: Ja, det går med befintligt system. Eller: Inte nu, tidigast i mars." /></div>
+        <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} disabled={!reply.trim()} onClick={() => { if (emailReplyIn({ from: demoEmailOf(me!.name), subject: `Sv: ${mail.subject}`, body: reply })) setReply(''); }}>Skicka svaret (simulerat)</button>
       </div>
     </details>
   );

@@ -62,7 +62,7 @@ export const RICH: Record<string, RichFields> = {
     related: ['test', 'trygghet'],
   },
   nytta: {
-    duration: '1–2 timmar', people: 'Helhetsägaren, en controller och den lokala ledaren', level: 'Fördjupning',
+    duration: '1–2 timmar', people: 'Den ansvariga chefen, en controller och den lokala ledaren', level: 'Fördjupning',
     materials: ['Resultatet från testet', 'Kostnader för tid och material', 'Verktyget Nyttokalkyl'],
     steps: [
       { title: 'Beskriv nyttan för dem som berörs', text: 'Vad blir bättre, för vem och hur ofta? Utgå från testet, inte från förhoppningar.' },
@@ -75,7 +75,7 @@ export const RICH: Record<string, RichFields> = {
     related: ['oversikt', 'prioritering'],
   },
   oversikt: {
-    duration: 'Ett möte på 1 timme, förberett', people: 'Helhetsägaren och den som beslutar om införande', level: 'Fördjupning',
+    duration: 'Ett möte på 1 timme, förberett', people: 'Den ansvariga chefen och den som beslutar om införande', level: 'Fördjupning',
     materials: ['Vägvalet för införande i behovet', 'Resultat från testerna', 'Nyttobedömningen'],
     steps: [
       { title: 'Samla underlaget', text: 'Vad testerna visade, vad nyttan är och vad det kostar.' },
@@ -189,7 +189,7 @@ export const NEW_METHODS: (Method & RichFields)[] = [
     evidence: [{ text: 'Mendelows matris för påverkan och intresse (1991).' }],
     follows: 'Om någon viktig grupp kom med tidigare än den annars skulle ha gjort.',
     quiz: { q: 'Vilka intressenter behöver ni involvera nära?', options: ['De med låg påverkan och lågt intresse', 'De med hög påverkan och högt intresse', 'Bara chefer'], correct: 1, explain: 'De med både påverkan och intresse är viktigast att ha med i arbetet.' },
-    duration: '45 minuter', people: 'Teamet och gärna stödsamordnaren', level: 'Grund', materials: ['Verktyget Intressentkarta'],
+    duration: '45 minuter', people: 'Teamet och gärna samordnaren', level: 'Grund', materials: ['Verktyget Intressentkarta'],
     steps: [
       { title: 'Lista intressenterna', text: 'Invånare, patienter, medarbetare, andra enheter, stödfunktioner, fackliga parter, ledning och externa aktörer.' },
       { title: 'Placera dem i rutorna', text: 'Påverkan och intresse, låg eller hög.' },
@@ -299,7 +299,7 @@ export const NEW_METHODS: (Method & RichFields)[] = [
     evidence: [{ text: 'Förändringsteori (theory of change) och drivkraftsdiagram (driver diagram) från Institute for Healthcare Improvement.' }],
     follows: 'Om teamet prövade det antagande de var minst säkra på.',
     quiz: { q: 'Vad är mest användbart att markera i en förändringsteori?', options: ['De antaganden ni är minst säkra på', 'Alla aktiviteter', 'Budgeten'], correct: 0, explain: 'De osäkraste antagandena är de som bör prövas först.' },
-    duration: '1–2 timmar', people: 'Helhetsägaren, den lokala ledaren och stödsamordnaren', level: 'Fördjupning', materials: ['Stort papper eller ett delat dokument'],
+    duration: '1–2 timmar', people: 'Den ansvariga chefen, den lokala ledaren och samordnaren', level: 'Fördjupning', materials: ['Stort papper eller ett delat dokument'],
     steps: [
       { title: 'Skriv målet', text: 'Vad ska bli bättre, för vem, hur mycket och till när?' },
       { title: 'Vad driver målet?', text: 'Tre till fem saker som måste hända för att målet ska nås.' },
@@ -318,7 +318,7 @@ export const NEW_METHODS: (Method & RichFields)[] = [
     evidence: [{ text: 'Greenhalgh m.fl. (2004), spridning av innovationer i serviceorganisationer. NASSS-ramverket (Greenhalgh m.fl., 2017).' }],
     follows: 'Om nästa enhet gjorde ett eget test innan de införde.',
     quiz: { q: 'Vad ska spridas först?', options: ['Den färdiga lösningen', 'Frågan, hur ni prövade och vad som gjorde att det fungerade', 'En instruktion'], correct: 1, explain: 'Nästa enhet behöver förstå och anpassa, inte bara kopiera.' },
-    duration: '1 timme att planera, några veckor per ny enhet', people: 'Helhetsägaren, den lokala ledaren och kontakten på nästa enhet', level: 'Fördjupning', materials: ['Fallet i verktyget', 'Mallen'],
+    duration: '1 timme att planera, några veckor per ny enhet', people: 'Den ansvariga chefen, den lokala ledaren och kontakten på nästa enhet', level: 'Fördjupning', materials: ['Fallet i verktyget', 'Mallen'],
     steps: [
       { title: 'Beskriv kärnan', text: 'Vad måste vara likadant för att det ska fungera? Vad får anpassas?' },
       { title: 'Hitta nästa enhet', text: 'En enhet som har samma problem och vill pröva.' },

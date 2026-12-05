@@ -10,7 +10,7 @@ import { Avatar } from '../components/ui';
 import { RepToggle, useRepresentation } from '../components/viz';
 
 type Item = { text: string; kind: 'ager' | 'foreslaget' | 'svarar' | 'samordnar' | 'beslut' | 'test'; late?: boolean };
-const ROLE: Record<string, string> = { helhetsagare: 'Helhetsägare', lokal: 'Lokal arbetsledare', samordnare: 'Stödsamordnare', bidrag: 'Bidragsgivare' };
+const ROLE: Record<string, string> = { helhetsagare: 'Ansvarig chef', lokal: 'Arbetsledare', samordnare: 'Samordnare', bidrag: 'Medhjälpare' };
 const KIND: Record<Item['kind'], string> = { ager: 'Äger', foreslaget: 'Föreslaget, inte bekräftat', svarar: 'Svarar på', samordnar: 'Äger överlämningen', beslut: 'Beslutar', test: 'Leder test' };
 
 export function mapFor(n: Need) {

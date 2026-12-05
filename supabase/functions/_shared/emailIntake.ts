@@ -4,7 +4,7 @@
 // och en inbjudan att logga in och arbeta direkt i verktyget.
 // Modulen har inga beroenden utöver typerna, så att servern kan använda samma regler (npm run sync:functions).
 
-import type { Answer } from './types.ts';
+import type { Answer, Handover } from './types.ts';
 
 export type QuestionId = 'vem' | 'idag' | 'sett' | 'provat' | 'battre' | 'hjalp';
 export const EMAIL_QUESTIONS: { id: QuestionId; label: string }[] = [
@@ -32,7 +32,7 @@ const RULES: [QuestionId, RegExp][] = [
   ['provat', /\b(provat|prövat|testat|försökt|försök|har vi gjort|gjorde vi|vi har (satt|lagt|infört|börjat|skrivit|bytt)|har satt upp)\b/i],
   ['hjalp', /\b(hjälp|stöd|råd|vet inte vem|vem ska vi|vem kan|behöver någon|kontakta)\b/i],
   ['battre', /\b(skulle vilja|vill att|vill kunna|önskar|skulle vara bra|bättre|målet|om vi kunde|kunde vi)\b/i],
-  ['sett', /(\b\d+\b|\b(sett|märkt|klagomål|avvikelse|per dag|per vecka|i veckan|förra veckan|varje dag|flera gånger)\b)/i],
+  ['sett', /(\b\d+\b|\b(sett|märkt|räknat|mätt|klagomål|avvikelse|per dag|per vecka|per kväll|per månad|i veckan|förra veckan|varje dag|varje kväll|flera gånger)\b)/i],
   ['vem', /\b(patienter|patienten|invånare|besökare|resenärer|medarbetare|personalen|kollegor|kunder|föreningar|unga|äldre|anhöriga|nyanställda|chefer|elever)\b/i],
 ];
 
@@ -88,6 +88,8 @@ export function emailReply(o: { title: string; dnr?: string; due: string; answer
     '',
     'Stämmer något inte? Svara på det här mejlet, så rättar vi.',
     '',
+    'Vill du lägga till något? Svara på det här mejlet, så hamnar ditt svar i behovet.',
+    '',
     o.hasAccount
       ? `Du kan följa behovet, svara på frågor och se beskedet direkt i verktyget: ${o.siteUrl}`
       : `Vill du följa behovet, ändra det eller arbeta direkt i verktyget? Logga in med den här e-postadressen på ${o.siteUrl}. Du får en inloggningslänk, inget lösenord behövs. Ditt behov finns redan där.`,
@@ -102,4 +104,66 @@ export function emailReply(o: { title: string; dnr?: string; due: string; answer
 /** E-postadressen för en person i demonstrationen, till exempel lina.holm@regionuppsala.se. */
 export function demoEmailOf(name: string): string {
   return `${name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, '').trim().replace(/\s+/g, '.')}@regionuppsala.se`;
+}
+
+/* ---------------- Svar via e-post ---------------- */
+
+/** Märkningen i ämnesraden som kopplar ett svar till rätt behov eller fråga. */
+export const needToken = (needId: string) => `[behov:${needId}]`;
+export const handoverToken = (needId: string, handoverId: string) => `[fråga:${needId}/${handoverId}]`;
+
+export type ReplyTarget = { kind: 'behov'; needId: string } | { kind: 'fraga'; needId: string; handoverId: string };
+
+export function replyTarget(subject: string): ReplyTarget | undefined {
+  const h = subject.match(/\[fråga:([\w-]+)\/([\w-]+)\]/);
+  if (h) return { kind: 'fraga', needId: h[1], handoverId: h[2] };
+  const n = subject.match(/\[behov:([\w-]+)\]/);
+  return n ? { kind: 'behov', needId: n[1] } : undefined;
+}
+
+/** Aviseringen till en specialist: frågan, vilket vägval den påverkar och tre sätt att svara direkt. */
+export function handoverEmail(o: { question: string; wantedAnswer: string; affects?: string; due: string; fromName: string; link: string; needId: string; handoverId: string }): { subject: string; text: string } {
+  return {
+    subject: `Fråga till dig: ${o.question.slice(0, 60)} ${handoverToken(o.needId, o.handoverId)}`,
+    text: [
+      'Hej',
+      '',
+      `${o.fromName} på innovationsenheten har en fråga till dig.`,
+      '',
+      `Fråga: ${o.question}`,
+      `Önskat besked: ${o.wantedAnswer}`,
+      ...(o.affects ? [`Beskedet påverkar: ${o.affects}`] : []),
+      `Svar önskas senast: ${o.due}`,
+      '',
+      'Du kan svara direkt på det här mejlet:',
+      '- Skriv ditt besked, så registreras det som ditt svar.',
+      '- Börja med ”Inte nu” om du inte hinner, gärna med när du kan.',
+      '- Börja med ”Inte vi” och föreslå vem som äger frågan om det inte är du.',
+      '',
+      `Eller öppna frågan: ${o.link}`,
+      '',
+      'Hälsningar',
+      'Innovationsplattformen',
+    ].join('\n'),
+  };
+}
+
+/** Ett svar på aviseringen blir en handling på frågan: besked, inte nu eller inte vi. */
+export function applyEmailReply(h: Handover, by: string, body: string, now = new Date()): Handover {
+  const text = cleanBody(body);
+  const at = now.toISOString();
+  if (!text) throw new Error('Svaret är tomt.');
+  if (h.toId !== by) throw new Error('Bara mottagaren kan svara på frågan.');
+  if (!['skickad', 'bekraftad'].includes(h.status)) throw new Error('Frågan är redan besvarad.');
+  const history = [...h.history];
+  if (/^inte nu\b/i.test(text)) {
+    const until = new Date(now.getTime() + 60 * 86400000).toISOString().slice(0, 10);
+    return { ...h, status: 'inte_nu', notNowUntil: until, history: [...history, { at, by, action: 'inte_nu', text: `Via e-post: ${text}` }] };
+  }
+  if (/^inte vi\b/i.test(text)) {
+    const suggestion = text.replace(/^inte vi[\s.,:!-]*/i, '').trim() || 'Föreslår ingen annan väg.';
+    return { ...h, status: 'inte_vi', suggestion, history: [...history, { at, by, action: 'inte_vi', text: suggestion }] };
+  }
+  if (h.status === 'skickad') history.push({ at, by, action: 'bekrafta', text: 'Bekräftad via e-post' });
+  return { ...h, status: 'klar', answer: text, history: [...history, { at, by, action: 'besvara', text: `Via e-post: ${text}` }] };
 }

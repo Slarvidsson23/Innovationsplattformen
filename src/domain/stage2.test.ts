@@ -50,7 +50,7 @@ describe('förmågor och avslut', () => {
     expect(() => setCapability(n, 'david', 'Avdelningen följer data över tid', 'sjalva', '')).toThrow(/visar/);
     expect(setCapability(n, 'david', 'Avdelningen följer data över tid', 'sjalva', 'David ritade styrdiagrammet själv').assignment!.capabilityStatus!['Avdelningen följer data över tid'].state).toBe('sjalva');
   });
-  test('avslut ger avslutsbevis och en återkoppling till stödsamordnaren om tre månader', () => {
+  test('avslut ger avslutsbevis och en återkoppling till samordnaren om tre månader', () => {
     const n = get(fresh(), 'behov-kallelser');
     const closed = afterClosure({ ...n, assignment: { ...n.assignment!, closure: 'avslutat' } }, now);
     expect(closed.assignment!.certificateAt).toBeDefined();
@@ -67,7 +67,7 @@ describe('nästa handling', () => {
     expect(actionsFor(db, acked, 'omar').map((a) => a.title)).toContain('Följ tio besökare från entrén.');
     expect(actionsFor(db, acked, 'omar').some((a) => a.anchor === 'besked')).toBe(false);
   });
-  test('stödsamordnaren ser att ett obesvarat besked ska lämnas vidare', () => {
+  test('samordnaren ser att ett obesvarat besked ska lämnas vidare', () => {
     const db = fresh();
     expect(allActions(db, 'erik', now).some((a) => a.kind === 'Lämna beskedet vidare' && a.needId === 'behov-unga')).toBe(true);
   });

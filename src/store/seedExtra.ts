@@ -134,7 +134,7 @@ export function extraNeeds(d: D, iso: D): Need[] {
           strategi: { verdict: 'starkt', note: 'Tillgänglighet är ett av förvaltningens mål.' },
           nytta: { verdict: 'starkt', note: 'De som har svårast att komma fram på telefon gynnas mest.' },
           osakerhet: { verdict: 'svagt', note: 'Vi vet redan att tidboken saknar funktionen. Det är ett systemhinder, inte en okänd fråga.' },
-          agarskap: { verdict: 'klarlaggas', note: 'Fatima äger frågan men har ingen lokal arbetsledare utsedd.' },
+          agarskap: { verdict: 'klarlaggas', note: 'Fatima äger frågan men har ingen arbetsledare utsedd.' },
           larande: { verdict: 'starkt', note: 'Liknar hjärtmottagningens behov och ett avslutat fall om telefonköer.' },
           insats: { verdict: 'klarlaggas', note: 'Coachning hjälper lite om hindret ligger i systemet.' },
         },
@@ -198,7 +198,7 @@ export function extraNeeds(d: D, iso: D): Need[] {
         observations: ['Enheten genomförde ett andra test med ombokning helt själv.'],
       },
       milestones: [{ at: iso(-165), text: 'Första intervjun gjord' }, { at: iso(-120), text: 'Verksamheten har lett ett eget test', observation: 'Enheten genomförde ett andra test med ombokning helt själv.' }],
-      caseInfo: { origin: 'demo', behaviourChange: 'Personalen ringer upp om provsvar på eftermiddagen i stället för att svara på morgonen.', followUp: 'Samtal per ärende räknas två veckor varje kvartal.', investigate: 'Vad era samtal faktiskt gäller. Fördelningen kan se helt annorlunda ut hos er.' },
+      caseInfo: { origin: 'demo', evidence: { baseline: 'Cirka 40 samtal per förmiddag om provsvar, mätt i två veckor.', period: 'Fyra veckor i september', result: 'Samtalen om provsvar minskade till cirka 15 per förmiddag.', decision: 'Uppringning på eftermiddagen blir ordinarie arbetssätt.', outcome: 'infort', followUpBy: 'fatima', followUpAt: d(60) }, behaviourChange: 'Personalen ringer upp om provsvar på eftermiddagen i stället för att svara på morgonen.', followUp: 'Samtal per ärende räknas två veckor varje kvartal.', investigate: 'Vad era samtal faktiskt gäller. Fördelningen kan se helt annorlunda ut hos er.' },
     }),
     base({
       id: 'behov-skift', title: 'Information tappas vid skiftbyte', status: 'avslutad', authorId: 'helena',
@@ -231,7 +231,7 @@ export function extraNeeds(d: D, iso: D): Need[] {
         predictionHeld: 'ja', confidenceAfter: 80, decision: 'fortsatt', decisionText: 'Strukturen blir arbetssätt på avdelningen.', decidedBy: 'helena', decidedAt: iso(-88),
       }],
       milestones: [{ at: iso(-90), text: 'Verksamheten har lett ett eget test', observation: 'Avdelningen justerade strukturen själv efter testet.' }],
-      caseInfo: { origin: 'demo', behaviourChange: 'Sjuksköterskorna följer en fast struktur vid varje skiftbyte, med en plats för det som brukade tappas.', followUp: 'Uppgifter som fick efterfrågas efter rapporten räknas en vecka per månad.', investigate: 'Vad som tappas hos er. Observera några rapporter innan ni väljer struktur.' },
+      caseInfo: { origin: 'demo', evidence: { baseline: 'Sju uppgifter per vecka behövde efterfrågas efter skiftbyte.', period: 'Sex veckor', result: 'Två uppgifter per vecka behövde efterfrågas.', decision: 'Strukturen används på hela avdelningen.', outcome: 'infort', followUpBy: 'helena', followUpAt: d(45) }, behaviourChange: 'Sjuksköterskorna följer en fast struktur vid varje skiftbyte, med en plats för det som brukade tappas.', followUp: 'Uppgifter som fick efterfrågas efter rapporten räknas en vecka per månad.', investigate: 'Vad som tappas hos er. Observera några rapporter innan ni väljer struktur.' },
     }),
     base({
       id: 'behov-introduktion', title: 'Nyanställda saknar behörigheter första veckan', status: 'avslutad', authorId: 'tove',
@@ -270,7 +270,7 @@ export function extraNeeds(d: D, iso: D): Need[] {
         closureAnswers: { selfLead: 'Vi följer ett flöde hela vägen själva innan vi ändrar något.', nextStepBy: 'tove', returnWhen: 'Om fler förvaltningar vill pröva checklistan.' },
       },
       milestones: [{ at: iso(-90), text: 'Verksamheten har lett ett eget test', observation: 'Tove följde flödet för fysiska kort själv efter testet.' }],
-      caseInfo: { origin: 'demo', behaviourChange: 'Chefen beställer allt samma dag med checklistan, i stället för att beställa när något saknas.', followUp: 'Dagar till full behörighet följs för varje nyanställd.', investigate: 'I vilken ordning era beställningar görs, och vem som väntar på vem.' },
+      caseInfo: { origin: 'demo', evidence: { baseline: 'I snitt nio dagar till full behörighet.', period: 'Tre månader, tolv nyanställda', result: 'I snitt två dagar till full behörighet.', decision: 'Checklistan blir standard för alla chefer på ledningskontoret.', outcome: 'infort', followUpBy: 'ingrid', followUpAt: d(30) }, behaviourChange: 'Chefen beställer allt samma dag med checklistan, i stället för att beställa när något saknas.', followUp: 'Dagar till full behörighet följs för varje nyanställd.', investigate: 'I vilken ordning era beställningar görs, och vem som väntar på vem.' },
     }),
     base({
       id: 'behov-bibliotek', title: 'Reserverade böcker hämtas inte ut', status: 'avslutad', authorId: 'sofia',
@@ -335,7 +335,7 @@ export function extraNeeds(d: D, iso: D): Need[] {
         },
         closureAnswers: { selfLead: 'Vi testar förändringar i låneflödet själva, med förutsägelse och mätning varje vecka.', nextStepBy: 'sofia', returnWhen: 'När vi vill införa något som berör fler bibliotek i regionen.' },
       },
-      caseInfo: { origin: 'demo', behaviourChange: 'Personalen skickar sms med hyllnummer i stället för att bara lita på appen, och låntagarna går direkt till rätt hylla.', followUp: 'Andelen ej hämtade reservationer följs varje vecka i ett kördiagram.', investigate: 'Var era låntagare faktiskt tittar. Har de inte appen fungerar sms, men det kan finnas andra kanaler hos er.' },
+      caseInfo: { origin: 'demo', evidence: { baseline: 'Fyra av tio reserverade böcker hämtades inte ut.', period: 'Åtta veckor', result: 'Två av tio hämtades inte ut. Sms hjälpte, appen ensam gjorde det inte.', decision: 'Sms med hyllnummer blir rutin.', outcome: 'justerat', followUpBy: 'sofia', followUpAt: d(30) }, behaviourChange: 'Personalen skickar sms med hyllnummer i stället för att bara lita på appen, och låntagarna går direkt till rätt hylla.', followUp: 'Andelen ej hämtade reservationer följs varje vecka i ett kördiagram.', investigate: 'Var era låntagare faktiskt tittar. Har de inte appen fungerar sms, men det kan finnas andra kanaler hos er.' },
       milestones: [
         { at: iso(-155), text: 'Första intervjun gjord' }, { at: iso(-103), text: 'Första testet genomfört och beslutat' },
         { at: iso(-82), text: 'Verksamheten har lett ett eget test', observation: 'Sofia planerade och genomförde ett andra test av påminnelser om lånetid utan stöd.' },

@@ -24,7 +24,7 @@ export default function Coordination() {
   const { tab = 'tur' } = useParams();
   const nav = useNavigate();
   if (!me?.isCoordinator) {
-    return <div className="page page-narrow"><h1 className="h1">Samordning</h1><p className="lead">Den här sidan är för mottagning och stödsamordnare. Logga in som Erik Nord, Nora Lind eller Samir Aziz för att se den.</p></div>;
+    return <div className="page page-narrow"><h1 className="h1">Samordning</h1><p className="lead">Den här sidan är för mottagning och samordnare. Logga in som Erik Nord, Nora Lind eller Samir Aziz för att se den.</p></div>;
   }
   const t = (['tur', 'paminn', 'kapacitet', 'mina', 'genomgang', 'uppfoljning'].includes(tab) ? tab : 'tur') as Tab;
   const inflow = inflowQueue(db);
@@ -65,7 +65,7 @@ export default function Coordination() {
 const dueText = (d: number) => (d < 0 ? `${-d} ${-d === 1 ? 'dag' : 'dagar'} efter fristen` : d === 0 ? 'Besked i dag' : `${d} ${d === 1 ? 'dag' : 'dagar'} kvar`);
 
 function Inflow({ items }: { items: InflowItem[] }) {
-  const { db, me, person, claimNeed } = useStore();
+  const { db, me, person, claimNeed, claimMany } = useStore();
   const coords = db.people.filter((p) => p.isCoordinator);
   const [state, set] = useViewState('samordning-tur', { q: '', sel: {}, sort: 'frist', group: '', view: '' });
   const defs = useMemo(() => [
@@ -78,21 +78,23 @@ function Inflow({ items }: { items: InflowItem[] }) {
   const { shown, facets } = useFacets(items, state, defs, text);
   const sorted = [...shown].sort((a, b) => state.sort === 'nyast' ? ((b.need.submittedAt ?? '') < (a.need.submittedAt ?? '') ? -1 : 1) : a.daysLeft - b.daysLeft);
   const [pick, setPick] = useState<string[]>([]);
-  const toggle = (id: string) => setPick((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= 4 ? p : [...p, id]));
-  const compare = items.filter((x) => pick.includes(x.need.id)).map((x) => x.need);
+  const toggle = (id: string) => setPick((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const compare = items.filter((x) => pick.includes(x.need.id)).map((x) => x.need).slice(0, 4);
+  const [bulkTo, setBulkTo] = useState('');
   return (
     <section className="stack" aria-labelledby="tur-h">
       <div>
         <h2 id="tur-h" className="h2">Står på tur</h2>
         <p className="small muted">Nya behov i den ordning beskedet ska lämnas, sju dagar efter inskick. Ta ett behov eller fördela det, så vet alla vem som håller i beskedet. Markera upp till fyra för att bedöma dem bredvid varandra.</p>
       </div>
-      <FilterBar state={state} set={set} facets={facets} total={items.length} shown={shown.length} placeholder="Sök i inflödet" label="Filtrera inflödet" sorts={[['frist', 'Närmast fristen först'], ['nyast', 'Senast inskickade först']]} />
+      {(() => { const t = new Date().toISOString().slice(0, 10); const away = coords.filter((c) => { const a = db.preferences[c.id]?.away; return a && a.from <= t && a.to >= t; }); return away.length ? <p className="small card card-tight card-tint">{away.map((c) => `${c.name} är borta till ${db.preferences[c.id]!.away!.to}, ${db.people.find((p) => p.id === db.preferences[c.id]!.away!.backupId)?.name} är reserv`).join('. ')}.</p> : null; })()}
+      <FilterBar state={state} set={set} facets={facets} total={items.length} shown={shown.length} saveKey="samordning-tur" placeholder="Sök i inflödet" label="Filtrera inflödet" sorts={[['frist', 'Närmast fristen först'], ['nyast', 'Senast inskickade först']]} />
       {sorted.length === 0 ? <Empty>Inga nya behov här.</Empty> : (
         <ol className="queue">
           {sorted.map((x, i) => (
             <li key={x.need.id} className={`queue-row ${x.daysLeft < 0 ? 'late' : x.daysLeft <= 2 ? 'soon' : ''}`}>
               <span className="queue-n" aria-hidden="true">{i + 1}</span>
-              <input type="checkbox" checked={pick.includes(x.need.id)} onChange={() => toggle(x.need.id)} aria-label={`Jämför ${x.need.title}`} />
+              <input type="checkbox" checked={pick.includes(x.need.id)} onChange={() => toggle(x.need.id)} aria-label={`Markera ${x.need.title}`} />
               <div className="queue-main">
                 <Link to={`/behov/${x.need.id}`} style={{ fontWeight: 600 }}>{x.need.title}</Link>{x.need.reopenings?.length ? <span className="chip chip-wait" style={{ marginLeft: 6 }}>Väckt igen</span> : null}{x.need.viaEmail ? <span className="chip" style={{ marginLeft: 6 }}>Via e-post</span> : null}
                 <div className="row" style={{ gap: 6, marginTop: 4 }}><Tag value={x.need.unit} /><span className="xs muted">skickat {formatDate(x.need.submittedAt)} · {x.assessments ? `${x.assessments} bedömning${x.assessments > 1 ? 'ar' : ''}` : 'ingen bedömning ännu'}</span></div>
@@ -109,6 +111,19 @@ function Inflow({ items }: { items: InflowItem[] }) {
             </li>
           ))}
         </ol>
+      )}
+      {pick.length > 0 && (
+        <div className="card card-tight row bulk-bar" role="region" aria-label="Markerade behov">
+          <b className="small">{pick.length} markerade</b>
+          <label className="sr-only" htmlFor="bulk-till">Fördela till</label>
+          <select id="bulk-till" className="input input-small" value={bulkTo} onChange={(e) => setBulkTo(e.target.value)}>
+            <option value="">Fördela till …</option>
+            {coords.map((c) => <option key={c.id} value={c.id}>{c.id === me?.id ? `Jag (${c.name})` : c.name}</option>)}
+          </select>
+          <button className="btn btn-small btn-primary" disabled={!bulkTo} onClick={() => { claimMany(pick, bulkTo); setPick([]); setBulkTo(''); }}>Fördela</button>
+          <button className="btn btn-small btn-ghost" onClick={() => setPick([])}>Avmarkera</button>
+          {pick.length > 4 && <span className="xs muted">Jämförelsen visar de fyra första.</span>}
+        </div>
       )}
       {compare.length > 0 && <Compare needs={compare} person={person} onClear={() => setPick([])} />}
     </section>
@@ -165,7 +180,7 @@ function FollowUp({ items }: { items: FollowItem[] }) {
         </div>
         {notYet.length > 0 && <button className="btn btn-primary" onClick={() => remindMany(notYet)}><Icon name="bell" size={16} /> Påminn {notYet.length} som inte påmints de senaste tre dagarna</button>}
       </div>
-      <FilterBar state={state} set={set} facets={facets} total={items.length} shown={shown.length} placeholder="Sök på fråga, behov eller person" label="Filtrera påminnelserna" groups={[['person', 'Per person'], ['', 'Ingen gruppering']]} />
+      <FilterBar state={state} set={set} facets={facets} total={items.length} shown={shown.length} saveKey="samordning-paminn" placeholder="Sök på fråga, behov eller person" label="Filtrera påminnelserna" groups={[['person', 'Per person'], ['', 'Ingen gruppering']]} />
       {shown.length === 0 && <Empty>Inget har passerat sitt datum.</Empty>}
       {groups.map((g) => (
         <div key={g.key} className="stack" style={{ gap: 8 }}>

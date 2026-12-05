@@ -16,7 +16,7 @@ describe('översikt', () => {
     expect(stageOf(need('behov-anslag'))).toBe('pausat');
     expect(stageOf(need('behov-telefon'))).toBe('avslutat');
   });
-  test('den som inte deltar ser inte behovets namn, stödsamordnaren ser alla', () => {
+  test('den som inte deltar ser inte behovets namn, samordnaren ser alla', () => {
     const lina = db.people.find((p) => p.id === 'lina')!;
     const erik = db.people.find((p) => p.id === 'erik')!;
     expect(visibleInOverview(need('behov-kallelser'), lina)).toBe(false);

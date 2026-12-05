@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { demoEmailOf, emailReply, type ConvertedEmail } from '../domain/emailIntake';
+import { applyEmailReply, cleanBody, demoEmailOf, emailReply, replyTarget, type ConvertedEmail } from '../domain/emailIntake';
 import { REOPEN_LABEL, addFeedback, closeNeed, reopenNeed } from '../domain/followup';
 import type { ReopenReason, AppEvent, BeskedType, Commitment, Database, DecisionNote, Gallring, Need, OwnerChoice, Person, Preferences } from '../domain/types';
 import { applyHandoverAction, createHandover, type HandoverAction } from '../domain/handover';
@@ -11,13 +11,13 @@ import { beskedDue } from '../domain/actions';
 import { LocalRepository, type Repository } from './repository';
 import { chooseChallenge, completeChallenge, milestonesOf, thank } from '../domain/engagement';
 import { ackBesked, addPoint, afterClosure, createTest, decideTest, finishTest, implementationBlockers, setCapability, startImplementation, startTest } from '../domain/stage2';
-import type { Assessment, CapabilityState, Obstacle, TestDecision, TestPoint } from '../domain/types';
+import type { Assessment, CapabilityState, CaseEvidence, Obstacle, TestDecision, TestPoint } from '../domain/types';
 import { addAssessment, canDecideObstacle, createObstacle, obstacleDecider, obstacleForvaltning } from '../domain/coordination';
 import { DEFAULT_PREFS } from './seed';
 import { isLedning, withOrg, type OrgChoice } from '../domain/org';
 import { suggestTheme } from '../domain/ai';
 import { diaryHooks } from '../domain/diarium';
-import { approveCase, requestReview, returnCase } from '../domain/verification';
+import { approveCase, requestReview, returnCase, setEvidence } from '../domain/verification';
 import { dueReminders, toEvents } from '../domain/reminders';
 import { deleteAccount, disclosureEntry, exportMyData, gallra, setRolesLocal, withAudit } from '../domain/audit';
 import type { ContentEdit, ExplorationSummary, PrepQuestionId } from '../domain/types';
@@ -57,6 +57,10 @@ interface Store {
   remindMany: (items: FollowItem[]) => void;
   /** Ta ett behov i inflödet, eller fördela det till en kollega i stödteamet. */
   claimNeed: (needId: string, coordId: string) => void;
+  /** Frånvaro: reserven tar över det personen håller i under perioden. Null tar bort frånvaron. */
+  setAway: (away: { from: string; to: string; backupId: string } | null) => void;
+  /** Fördela flera nya behov på en gång. */
+  claimMany: (needIds: string[], coordId: string) => void;
   challengeQuestion: (a: { type: 'skapa'; question: string; why: string; horizon: string } | { type: 'stang'; id: string; outcome: string }) => boolean;
   scenario: (a: { type: 'skapa'; title: string; premise: string; variants: { name: string; text: string }[]; affected: string; consequence: string; challengeId?: string; signalIds?: string[] } | { type: 'kommentar'; id: string; text: string } | { type: 'nasta'; id: string; next: 'bevaka' | 'testa' | 'lyft'; text: string }) => boolean;
   editContent: (a: { type: 'spara'; kind: ContentEdit['kind']; targetId: string; values: Record<string, string | string[] | number>; isNew?: boolean } | { type: 'dolj'; kind: ContentEdit['kind']; targetId: string; hidden: boolean } | { type: 'aterstall'; id: string }) => boolean;
@@ -85,6 +89,8 @@ interface Store {
   closure: (needId: string, action: 'foresla' | 'bekrafta' | 'mer_stod' | 'bevilja' | 'avsla', text?: string, date?: string, answers?: { selfLead: string; nextStepBy: string; returnWhen: string }) => void;
   /** Ett behov som kom in med e-post, redan omgjort till behovets form. Returnerar behovet och svaret till avsändaren. */
   receiveEmail: (mail: { from: string; subject: string; body: string }, conv: ConvertedEmail, convertedBy: 'server' | 'regler') => { need: Need; reply: string } | null;
+  /** Ett svar på ett mejl från plattformen: ett besked på en fråga, eller en komplettering av ett behov. */
+  emailReplyIn: (mail: { from: string; subject: string; body: string }) => string | null;
   /** Mottagningen har granskat hur mejlet tolkades. */
   reviewEmail: (needId: string) => void;
   /** Efter stödet: avsluta, följa upp och väcka igen. */
@@ -102,7 +108,7 @@ interface Store {
   runGallring: () => Promise<void>;
   exportMyData: () => Promise<unknown>;
   deleteMyAccount: () => Promise<void>;
-  caseReview: (needId: string, a: { type: 'begar' } | { type: 'godkann'; facts: boolean; noPersonalData: boolean; openData: boolean; note?: string } | { type: 'atervisa'; note: string }) => void;
+  caseReview: (needId: string, a: { type: 'underlag'; evidence: CaseEvidence } | { type: 'begar' } | { type: 'godkann'; facts: boolean; noPersonalData: boolean; openData: boolean; note?: string } | { type: 'atervisa'; note: string }) => void;
   /** Ändrar förvaltning, enhet, nivå och stödroll i den egna profilen. */
   setOrg: (c: OrgChoice) => void;
   resetDemo: () => void;
@@ -298,7 +304,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
       sendHandover: (needId, toId, question, wantedAnswer, due, withSummary, extra) =>
         mutateNeed(needId, (n) => {
           const m = require();
-          if (coordinatorId(n) !== m.id) throw new DomainError('Bara stödsamordnaren kan lämna över en fråga.');
+          if (coordinatorId(n) !== m.id) throw new DomainError('Bara samordnaren kan lämna över en fråga.');
           const h0 = createHandover({ fromId: m.id, toId, question, wantedAnswer, due });
           const ctx = withSummary ? latestSummary(n) : undefined;
           const h = { ...h0, ...(ctx ? { context: ctx } : {}), ...(extra?.affects?.trim() ? { affects: extra.affects.trim() } : {}), ...(extra?.basis?.trim() ? { basis: extra.basis.trim() } : {}) };
@@ -321,7 +327,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
             lamna_till_kollega: { to: [next.toId, h.fromId], text: `”${h.question}” har lämnats till ${name(next.toId)}, som behöver bekräfta.`, ok: `Lämnad till ${name(next.toId)}.` },
             inte_nu: { to: [h.fromId], text: `${m.name} svarar inte nu på ”${h.question}”. Frågan kan prövas igen tidigast ${next.notNowUntil}.`, ok: `Ditt besked är lämnat. ${name(h.fromId)} lämnar det vidare.` },
             inte_vi: { to: [h.fromId], text: `${m.name} svarar inte vi på ”${h.question}” och föreslår: ${next.suggestion}`, ok: `Ditt besked är lämnat. ${name(h.fromId)} lämnar det vidare.` },
-            lamna_tillbaka: { to: [owner, h.toId], text: `Besked om ”${h.question}”: ${next.returnText} Välj hur ni går vidare.`, ok: 'Frågan är tillbakalämnad med besked. Din del är klar när helhetsägaren valt väg.' },
+            lamna_tillbaka: { to: [owner, h.toId], text: `Besked om ”${h.question}”: ${next.returnText} Välj hur ni går vidare.`, ok: 'Frågan är tillbakalämnad med besked. Din del är klar när den ansvariga chefen valt väg.' },
             besvara: { to: [owner, h.fromId], text: `${m.name} har besvarat ”${h.question}”.`, ok: `Ditt besked är skickat till ${name(owner)}.` },
             komplettera: { to: [owner], text: `${m.name} har skickat en komplettering om ”${h.question}”.`, ok: `Kompletteringen är skickad till ${name(owner)}.` },
           };
@@ -332,7 +338,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
       ownerChoose: (needId, handoverId, choice) =>
         mutateNeed(needId, (n) => {
           const m = require();
-          if (roleOf(n, m.id) !== 'helhetsagare') throw new DomainError('Bara helhetsägaren väljer väg.');
+          if (roleOf(n, m.id) !== 'helhetsagare') throw new DomainError('Bara den ansvariga chefen väljer väg.');
           const h = n.handovers.find((x) => x.id === handoverId);
           if (!h || h.status !== 'tillbakalamnad') throw new DomainError('Det finns inget besked att välja väg för.');
           if (!choice.wait && !choice.otherWay && !choice.escalate) throw new DomainError('Välj minst en väg.');
@@ -380,7 +386,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
             next = { ...c, proposedOwnerId: value, status: 'foreslaget' };
           } else if (action === 'datum') {
             const r = roleOf(n, m.id);
-            if (c.ownerId !== m.id && r !== 'helhetsagare') throw new DomainError('Bara ägaren eller helhetsägaren kan ändra datum.');
+            if (c.ownerId !== m.id && r !== 'helhetsagare') throw new DomainError('Bara ägaren eller den ansvariga chefen kan ändra datum.');
             next = { ...c, due: value };
           } else {
             if (c.ownerId !== m.id) throw new DomainError('Bara ägaren av åtagandet kan ändra dess status.');
@@ -446,6 +452,37 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         return { need, reply };
       },
 
+      emailReplyIn: (mail) => {
+        const t = replyTarget(mail.subject);
+        const from = mail.from.trim().toLowerCase();
+        const sender = db.people.find((p) => demoEmailOf(p.name) === from || (p.id.startsWith('epost-') && p.name === from));
+        const n = t && db.needs.find((x) => x.id === t.needId);
+        if (!t || !n) { toast('Svaret kunde inte kopplas till ett behov. Ämnesraden saknar märkningen.', 'fel'); return null; }
+        if (!sender) { toast('Avsändaren är okänd.', 'fel'); return null; }
+        const at = new Date().toISOString();
+        const coord = coordinatorId(n);
+        try {
+          if (t.kind === 'fraga') {
+            const h = n.handovers.find((x) => x.id === t.handoverId);
+            if (!h) throw new DomainError('Frågan finns inte.');
+            const next = applyEmailReply(h, sender.id, mail.body);
+            const need = { ...n, handovers: n.handovers.map((x) => (x.id === h.id ? next : x)) };
+            const label = next.status === 'inte_nu' ? 'svarat inte nu på' : next.status === 'inte_vi' ? 'svarat inte vi på' : 'svarat på';
+            const ev: AppEvent = { id: uid('h'), at, actorId: sender.id, needId: n.id, read: [], notify: [h.fromId, ownerId(n)].filter((x): x is string => !!x && x !== sender.id), text: `${sender.name} har ${label} frågan ”${h.question}” via e-post.` };
+            commit({ ...db, needs: db.needs.map((x) => (x.id === n.id ? need : x)), events: [...db.events, ev] });
+            const msg = `Svaret registrerades på frågan: ${next.status === 'inte_nu' ? 'inte nu' : next.status === 'inte_vi' ? 'inte vi' : 'besked lämnat'}.`;
+            toast(msg); return msg;
+          }
+          if ((ownerId(n) ?? n.authorId) !== sender.id && n.authorId !== sender.id) throw new DomainError('Bara den som äger behovet kan komplettera det via e-post.');
+          const text = cleanBody(mail.body);
+          if (!text) throw new DomainError('Svaret är tomt.');
+          const need = { ...n, additions: [...(n.additions ?? []), { at, by: sender.id, text, via: 'epost' as const }] };
+          const ev: AppEvent = { id: uid('h'), at, actorId: sender.id, needId: n.id, read: [], notify: coord ? [coord] : db.people.filter((p) => p.isCoordinator).map((p) => p.id), text: `${sender.name} har kompletterat ”${n.title}” via e-post.` };
+          commit({ ...db, needs: db.needs.map((x) => (x.id === n.id ? need : x)), events: [...db.events, ev] });
+          toast('Kompletteringen har lagts till i behovet.'); return 'Kompletteringen har lagts till i behovet.';
+        } catch (e) { toast(e instanceof Error ? e.message : 'Något gick fel.', 'fel'); return null; }
+      },
+
       reviewEmail: (needId) =>
         mutateNeed(needId, (n) => {
           const m = require();
@@ -507,7 +544,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         mutateNeed(needId, (n) => {
           const m = require();
           if (a.type === 'starta') return { need: startImplementation(n, m.id, undefined, new Date(), a.scope), event: { text: `Vägvalet för införande har startat i ”${n.title}”.`, notify: n.participants.map((p) => p.personId).filter((x) => x !== m.id) }, ok: 'Fem frågor är föreslagna som steg med ägare och datum.' };
-          if (roleOf(n, m.id) !== 'helhetsagare') throw new DomainError('Införandebeslutet fattas av helhetsägaren, eller av ledningen om det går utöver eget mandat.');
+          if (roleOf(n, m.id) !== 'helhetsagare') throw new DomainError('Införandebeslutet fattas av den ansvariga chefen, eller av ledningen om det går utöver eget mandat.');
           const open = implementationBlockers(n);
           if (open.length) throw new DomainError(`${open.length} frågor i vägvalet saknar svar. Besvara dem eller avbryt dem med en motivering först.`);
           if (a.text.trim().length < 5) throw new DomainError('Skriv vad som beslutades.');
@@ -590,7 +627,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
           if (!m.isCoordinator) throw new DomainError('Stödteamet påminner och lyfter frågor.');
           const at = new Date().toISOString();
           const target = escalate ? escalationTarget(db, item) : undefined;
-          if (escalate && !target) throw new DomainError('Det finns ingen chef eller helhetsägare att lyfta frågan till.');
+          if (escalate && !target) throw new DomainError('Det finns ingen chef eller ansvarig chef att lyfta frågan till.');
           const next = addReminder(n, item, m.id, at, target?.id);
           const who = name(item.personId);
           return escalate
@@ -618,6 +655,35 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
         const people = new Set(items.map((x) => x.personId)).size;
         commit({ ...db, needs, events: [...db.events, ...events] });
         toast(`${events.length} påminnelser skickade till ${people} personer.`);
+      },
+
+      setAway: (away) => {
+        const m = me;
+        if (!m) return;
+        const cur = db.preferences[m.id] ?? DEFAULT_PREFS;
+        if (!away) { commit({ ...db, preferences: { ...db.preferences, [m.id]: { ...cur, away: undefined } } }); toast('Frånvaron är borttagen.'); return; }
+        if (!away.from || !away.to || away.to < away.from) { toast('Ange från och till, i rätt ordning.', 'fel'); return; }
+        const b = db.people.find((p) => p.id === away.backupId);
+        if (!b?.isCoordinator || b.id === m.id) { toast('Välj en reserv i stödteamet.', 'fel'); return; }
+        // Reserven blir medhjälpare i de behov personen samordnar, så att reserven kan öppna dem och agera.
+        const mine = db.needs.filter((n) => coordinatorId(n) === m.id && n.status !== 'avslutad');
+        const needs = db.needs.map((n) => (coordinatorId(n) === m.id && n.status !== 'avslutad' && !n.participants.some((p) => p.personId === b.id) ? { ...n, participants: [...n.participants, { personId: b.id, role: 'bidrag' as const }] } : n));
+        const ev: AppEvent = { id: uid('h'), at: new Date().toISOString(), actorId: m.id, needId: '', href: '/idag', read: [], notify: [b.id], text: `${m.name} är borta ${away.from} till ${away.to}. Du är reserv för ${mine.length} behov.` };
+        commit({ ...db, needs, events: [...db.events, ev], preferences: { ...db.preferences, [m.id]: { ...cur, away } } });
+        toast(`${b.name} är reserv ${away.from} till ${away.to} och har fått veta det.`);
+      },
+
+      claimMany: (needIds, coordId) => {
+        const m = me;
+        if (!m?.isCoordinator) { toast('Stödteamet fördelar inflödet.', 'fel'); return; }
+        const c = db.people.find((p) => p.id === coordId);
+        if (!c?.isCoordinator) { toast('Välj någon i stödteamet.', 'fel'); return; }
+        const ids = new Set(needIds);
+        const moved = db.needs.filter((n) => ids.has(n.id) && n.status === 'inskickat');
+        const needs = db.needs.map((n) => (ids.has(n.id) && n.status === 'inskickat' ? claimNeed(n, coordId) : n));
+        const ev: AppEvent[] = coordId !== m.id && moved.length ? [{ id: uid('h'), at: new Date().toISOString(), actorId: m.id, needId: '', href: '/samordning/tur', read: [], notify: [coordId], text: `${m.name} har fördelat ${moved.length} nya behov till dig: ${moved.map((n) => `”${n.title}”`).join(', ')}.` }] : [];
+        commit({ ...db, needs, events: [...db.events, ...ev] });
+        toast(`${moved.length} behov fördelade till ${coordId === m.id ? 'dig' : c.name}.`);
       },
 
       claimNeed: (needId, coordId) =>
@@ -828,6 +894,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
       caseReview: (needId, a) =>
         mutateNeed(needId, (n) => {
           const m = require();
+          if (a.type === 'underlag') return { need: setEvidence(n, m.id, a.evidence), ok: 'Underlaget är sparat.' };
           if (a.type === 'begar') {
             const next = requestReview(n, m.id);
             return { need: next, event: { text: `${m.name} ber dig granska fallet ”${n.title}” innan det märks som dokumenterat och publiceras som öppna data.`, notify: next.caseInfo!.review!.reviewers.filter((x) => x !== m.id), href: `/fall/${n.id}` }, ok: 'Granskningen är begärd.' };

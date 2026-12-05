@@ -6,7 +6,7 @@
 //
 // Hemligheter: INTAKE_SECRET (delas med e-posttjänsten), ALLOWED_EMAIL_DOMAIN (till exempel regionuppsala.se).
 import { admin, SITE_URL, sendEmail } from '../_shared/server.ts';
-import { EMAIL_AI_PROMPT, convertEmail, emailReply, parseAiConversion, type ConvertedEmail } from '../_shared/emailIntake.ts';
+import { EMAIL_AI_PROMPT, applyEmailReply, cleanBody, convertEmail, emailReply, needToken, parseAiConversion, replyTarget, type ConvertedEmail } from '../_shared/emailIntake.ts';
 
 const PNR = /(^|[^0-9])(19|20)?[0-9]{2}(0[1-9]|1[0-2])([06][1-9]|[1278][0-9]|[39][01])[-+ ]?[0-9]{4}([^0-9]|$)/;
 const DOMAIN = (Deno.env.get('ALLOWED_EMAIL_DOMAIN') ?? 'regionuppsala.se').toLowerCase();
@@ -40,6 +40,10 @@ Deno.serve(async (req) => {
   const email = String(from).trim().toLowerCase().replace(/^.*<([^>]+)>.*$/, '$1');
   if (!/^[^@\s]+@[^@\s]+$/.test(email) || !text.trim()) return Response.json({ fel: 'Avsändare eller text saknas' }, { status: 400 });
 
+  // Svar på ett mejl från plattformen: ett besked på en fråga, eller en komplettering av ett behov.
+  const target = replyTarget(String(subject));
+  if (target) return await handleReply(email, target, String(text));
+
   // Bara regionens egna adresser. Andra får ett svar om var de kan vända sig.
   if (!email.endsWith(`@${DOMAIN}`)) {
     await sendEmail(email, 'Ditt mejl till Region Uppsala Innovation', `Hej\n\nTack för ditt mejl. Den här adressen tar emot behov från medarbetare i Region Uppsala. Är du invånare, företag eller forskare hittar du rätt kontaktväg på regionuppsala.se.\n\nHälsningar\nRegion Uppsala Innovation`);
@@ -70,10 +74,40 @@ Deno.serve(async (req) => {
   const due = new Date(Date.now() + 7 * 86400000).toLocaleDateString('sv-SE', { weekday: 'short', day: 'numeric', month: 'short' });
   const reply = emailReply({ title: conv.title, dnr, due, answers: conv.answers, siteUrl: SITE_URL, hasAccount: author.existed });
   await admin.from('needs').update({ data: { ...row!.data, viaEmail: { ...data.viaEmail, reply } } }).eq('id', id);
-  await sendEmail(email, `Ditt behov har kommit in${dnr ? ` (${dnr})` : ''}`, reply);
+  await sendEmail(email, `Ditt behov har kommit in${dnr ? ` (${dnr})` : ''} ${needToken(id)}`, reply);
 
   // Mottagningen får en notis om att granska tolkningen.
   const { data: coords } = await admin.from('profiles').select('id').eq('is_coordinator', true);
   if (coords?.length) await admin.from('events').insert({ id: `h-${crypto.randomUUID()}`, at: now, actor: author.id, need_id: id, kind: 'handelse', text: `Nytt behov via e-post från ${email}: ”${conv.title}”. Granska tolkningen.`, notify: coords.map((c) => c.id) });
   return Response.json({ status: 'mottaget', id, dnr });
 });
+
+async function handleReply(email: string, target: NonNullable<ReturnType<typeof replyTarget>>, text: string): Promise<Response> {
+  const { data: sender } = await admin.from('profiles').select('id, name').eq('email', email).maybeSingle();
+  const { data: row } = await admin.from('needs').select('data').eq('id', target.needId).maybeSingle();
+  if (!sender || !row) return Response.json({ status: 'okänd avsändare eller behov' }, { status: 404 });
+  const need = row.data;
+  const now = new Date().toISOString();
+  if (target.kind === 'fraga') {
+    const h = (need.handovers ?? []).find((x: { id: string }) => x.id === target.handoverId);
+    if (!h) return Response.json({ status: 'frågan finns inte' }, { status: 404 });
+    let next;
+    try { next = applyEmailReply(h, sender.id, text); } catch (e) {
+      await sendEmail(email, 'Ditt svar kunde inte registreras', `Hej\n\n${(e as Error).message} Öppna frågan i verktyget i stället.\n\nHälsningar\nInnovationsplattformen`);
+      return Response.json({ status: (e as Error).message }, { status: 409 });
+    }
+    await admin.from('needs').update({ data: { ...need, handovers: need.handovers.map((x: { id: string }) => (x.id === h.id ? next : x)) } }).eq('id', need.id);
+    const owner = (need.participants ?? []).find((p: { role: string }) => p.role === 'helhetsagare')?.personId;
+    await admin.from('events').insert({ id: `h-${crypto.randomUUID()}`, at: now, actor: sender.id, need_id: need.id, kind: 'handelse', text: `${sender.name} har svarat på frågan ”${h.question}” via e-post.`, notify: [h.fromId, owner].filter((x: string | undefined) => x && x !== sender.id) });
+    return Response.json({ status: 'svar registrerat', handover: next.status });
+  }
+  const owner = (need.participants ?? []).find((p: { role: string }) => p.role === 'helhetsagare')?.personId ?? need.authorId;
+  if (owner !== sender.id && need.authorId !== sender.id) return Response.json({ status: 'bara behovsägaren kan komplettera' }, { status: 403 });
+  const body = cleanBody(text);
+  if (!body) return Response.json({ status: 'tomt' }, { status: 400 });
+  await admin.from('needs').update({ data: { ...need, additions: [...(need.additions ?? []), { at: now, by: sender.id, text: body, via: 'epost' }] } }).eq('id', need.id);
+  const coord = (need.participants ?? []).find((p: { role: string }) => p.role === 'samordnare')?.personId;
+  const { data: coords } = coord ? { data: [{ id: coord }] } : await admin.from('profiles').select('id').eq('is_coordinator', true);
+  if (coords?.length) await admin.from('events').insert({ id: `h-${crypto.randomUUID()}`, at: now, actor: sender.id, need_id: need.id, kind: 'handelse', text: `${sender.name} har kompletterat ”${need.title}” via e-post.`, notify: coords.map((c: { id: string }) => c.id) });
+  return Response.json({ status: 'komplettering registrerad' });
+}

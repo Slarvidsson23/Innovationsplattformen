@@ -23,7 +23,7 @@ export interface Person {
   stodrollId?: string;
   /** Satt om personen tar emot frågor för en stödfunktion. */
   supportActorId?: string;
-  /** Satt om personen kan vara mottagning och stödsamordnare. Ges av en administratör. */
+  /** Satt om personen kan vara mottagning och samordnare. Ges av en administratör. */
   isCoordinator?: boolean;
   /** Administratör: ger roller, ser loggen och styr gallringen. */
   isAdmin?: boolean;
@@ -287,6 +287,8 @@ export interface Need {
   reopenings?: Reopening[];
   /** Behovsägarens uppföljning av stödet: hur nöjd och varför. */
   supportFeedback?: SupportFeedback[];
+  /** Kompletteringar från behovsägaren, till exempel svar på mejlet från mottagningen. */
+  additions?: { at: ISODate; by: string; text: string; via: 'epost' | 'plattform' }[];
   /** Behovet kom in med e-post. Avsändaren har ännu inget konto, eller har inte loggat in. */
   viaEmail?: EmailIntake;
   commitments: Commitment[];
@@ -316,7 +318,7 @@ export interface Need {
   /** Omfattning för införandet. Styr vilka frågor som behöver besvaras. */
   implementationScope?: 'enhet' | 'forvaltning' | 'region';
   /** Uppgifter för publicerade fall. */
-  caseInfo?: { origin: 'demo' | 'dokumenterat'; behaviourChange: string; followUp: string; investigate: string; review?: CaseReview };
+  caseInfo?: { origin: 'demo' | 'dokumenterat'; behaviourChange: string; followUp: string; investigate: string; review?: CaseReview; evidence?: CaseEvidence };
   /** Med server: vad personen får se av behovet enligt åtkomstmatrisen, och vilken version som lästes. */
   _access?: 'full' | 'recipient' | 'summary';
   _version?: number;
@@ -350,7 +352,7 @@ export interface CaseReview {
   status: 'granskas' | 'verifierat' | 'atervisat';
   requestedBy: string;
   requestedAt: ISODate;
-  /** Personer som måste godkänna: helhetsägaren och den lokala ledaren. */
+  /** Personer som måste godkänna: den ansvariga chefen och den lokala ledaren. */
   reviewers: string[];
   approvals: { by: string; at: ISODate; facts: boolean; noPersonalData: boolean; openData: boolean; note?: string }[];
   returned?: { by: string; at: ISODate; note: string };
@@ -412,6 +414,10 @@ export interface Preferences {
   tour?: { step: number; done?: boolean; dismissed?: boolean };
   /** Sidor där personen har stängt tipsrutan Nästa steg. */
   coachSeen?: string[];
+  /** Sparade vyer per lista: namn och filter, sortering och gruppering. */
+  savedViews?: Record<string, { name: string; state: { q: string; sel: Record<string, string[]>; sort: string; group: string; view: string } }[]>;
+  /** Frånvaro: under perioden tar reserven över det personen håller i. */
+  away?: { from: ISODate; to: ISODate; backupId: string };
 }
 
 export type RoleLens = 'samordnare' | 'specialist' | 'chef' | 'ledare' | 'medarbetare';
@@ -569,4 +575,17 @@ export interface EmailIntake {
   reply: string;
   /** Mottagningen har läst och godkänt tolkningen. */
   reviewedBy?: string;
+}
+
+/** Det ett verifierat fall måste visa: utgångsläge, mätperiod, resultat, beslut och vem som följer upp. Också försök som avslutades. */
+export interface CaseEvidence {
+  baseline: string;
+  period: string;
+  result: string;
+  decision: string;
+  outcome: 'infort' | 'justerat' | 'avslutat_forsok';
+  followUpBy: string;
+  followUpAt: ISODate;
+  /** Höll förändringen vid uppföljningen? Fylls i efteråt. */
+  held?: 'ja' | 'delvis' | 'nej';
 }

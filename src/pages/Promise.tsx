@@ -24,7 +24,7 @@ export function PromiseBar({ need: n }: { need: Need }) {
   const proposed = n.commitments.find((c) => !c.ownerId && c.proposedOwnerId && c.status !== 'avbrutet' && c.status !== 'klart');
   const a = n.assignment;
   const promised = !n.besked ? 'Inget ännu. Behovet väntar på besked.'
-    : a && a.closure !== 'avslutat' ? `${beskedDef(n.besked.type).label} till ${formatDate(a.endDate)}${a.timeFromSupport ? `, ${a.timeFromSupport}` : ''}. ${person(coordinatorId(n))?.name ?? 'Stödsamordnaren'} håller ihop stödet.`
+    : a && a.closure !== 'avslutat' ? `${beskedDef(n.besked.type).label} till ${formatDate(a.endDate)}${a.timeFromSupport ? `, ${a.timeFromSupport}` : ''}. ${person(coordinatorId(n))?.name ?? 'Samordnaren'} håller ihop stödet.`
     : a?.closure === 'avslutat' ? 'Stödet är avslutat. Verksamheten leder arbetet.'
     : `${beskedDef(n.besked.type).label}${coordinatorId(n) ? `. ${person(coordinatorId(n))?.name} håller ihop stödet.` : '. Ingen fortsatt samordning.'}`;
   const after = a ? (a.proofWork || a.capabilities.join('. ') || a.goal) : n.besked ? 'Ta nästa steg själva enligt beskedet.' : 'Bestäms i beskedet.';

@@ -24,7 +24,7 @@ export const RISK_LABEL: Record<RiskKind, string> = {
   utan_nasta_steg: 'Inget nästa steg',
   mer_stod: 'Begäran om mer stöd',
   slutdatum: 'Nära slutdatum',
-  val_vantar: 'Helhetsägaren behöver välja väg',
+  val_vantar: 'Den ansvariga chefen behöver välja väg',
 };
 
 export function risksFor(need: Need, now: Date = new Date()): Risk[] {

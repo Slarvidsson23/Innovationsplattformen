@@ -15,7 +15,7 @@ export const CRITERIA: { id: string; label: string; question: string; steering: 
   { id: 'strategi', label: 'Strategisk relevans', question: 'Hur kopplar behovet till regionplanen och förvaltningens mål?', steering: 'Regionplanen och förvaltningens verksamhetsplan. I praktiken: finns ett mål som blir lättare att nå om det här löses?' },
   { id: 'nytta', label: 'Nytta och jämlikhet', question: 'Vem får nytta, och vilka grupper riskerar att missgynnas?', steering: 'Regionens arbete för jämlik hälsa och tillgänglighet. I praktiken: hjälper det de som har svårast i dag, eller bara de som redan hittar rätt?' },
   { id: 'osakerhet', label: 'Osäkerhet att undersöka', question: 'Finns det något som verkligen behöver tas reda på?', steering: 'Innovationsstödets uppdrag. I praktiken: om svaret redan är känt behövs vägledning, inte coachning.' },
-  { id: 'agarskap', label: 'Lokalt ägarskap', question: 'Finns en helhetsägare och en lokal arbetsledare med avsatt tid?', steering: 'Delegationsordningen och chefens ansvar för verksamheten. I praktiken: utan avsatt tid hos verksamheten blir stödet ett utförande i stället för en förmåga.' },
+  { id: 'agarskap', label: 'Lokalt ägarskap', question: 'Finns en ansvarig chef och en arbetsledare med avsatt tid?', steering: 'Delegationsordningen och chefens ansvar för verksamheten. I praktiken: utan avsatt tid hos verksamheten blir stödet ett utförande i stället för en förmåga.' },
   { id: 'larande', label: 'Lärande för fler', question: 'Kan andra verksamheter återanvända det som undersöks?', steering: 'Regionens mål om en lärande organisation. I praktiken: kan det bli ett fall eller en metod som andra använder?' },
   { id: 'insats', label: 'Insats och risk', question: 'Vad krävs av stödet, och vad händer om det inte blir av?', steering: 'Stödteamets kapacitet och tak. I praktiken: vad måste vi säga nej till om vi säger ja?' },
 ];
@@ -110,7 +110,7 @@ export function obstacleDecider(db: Database, o: Obstacle): { personIds: string[
   return { personIds: ids, label: ids.length ? `${ids.map(name).join(', ')}, direktör ${fname ? `för ${fname}` : ''}`.trim() : `Förvaltningsdirektören${fname ? ` för ${fname}` : ''}` };
 }
 
-/** Den förvaltning där flest av hindrets behov hör hemma, räknat på helhetsägarna. */
+/** Den förvaltning där flest av hindrets behov hör hemma, räknat på de ansvariga cheferna. */
 export function obstacleForvaltning(db: Database, o: Obstacle): string | undefined {
   const count = new Map<string, number>();
   for (const id of o.needIds) {

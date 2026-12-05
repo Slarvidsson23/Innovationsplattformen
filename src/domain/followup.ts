@@ -11,7 +11,7 @@ export const REOPEN_LABEL: Record<ReopenReason, string> = {
   problemet_kom_tillbaka: 'Problemet kom tillbaka',
 };
 
-/** Behovsägaren: helhetsägaren, eller den som skrev behovet om ingen helhetsägare finns. */
+/** Behovsägaren: den ansvariga chefen, eller den som skrev behovet om ingen ansvarig chef finns. */
 export function isNeedOwner(n: Need, personId?: string | null): boolean {
   return !!personId && (ownerId(n) ?? n.authorId) === personId;
 }

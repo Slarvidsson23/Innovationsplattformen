@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon, type IconName } from './ui';
+import { useStore } from '../store/StoreContext';
 import { tagStyle } from '../content/tags';
 import { STEPS, type ProcessStep } from '../content/process';
 
@@ -82,9 +83,11 @@ export function FacetMenu({ facet, selected, onToggle }: { facet: Facet; selecte
   );
 }
 
-export function FilterBar({ state, set, facets, sorts, groups, views, total, shown, placeholder, label }: {
+export function FilterBar({ state, set, facets, sorts, groups, views, total, shown, placeholder, label, saveKey }: {
   state: ViewState; set: (v: Partial<ViewState>) => void; facets: Facet[]; sorts?: [string, string][]; groups?: [string, string][];
   views?: [string, string, IconName][]; total: number; shown: number; placeholder: string; label: string;
+  /** Med en nyckel kan personen spara vyn med ett namn och hoppa tillbaka till den. */
+  saveKey?: string;
 }) {
   const active = facets.flatMap((f) => (state.sel[f.id] ?? []).map((v) => ({ f, v, label: f.options.find((o) => o.value === v)?.label ?? v })));
   const toggle = (fid: string, v: string) => {
@@ -118,6 +121,7 @@ export function FilterBar({ state, set, facets, sorts, groups, views, total, sho
           </label>
         )}
       </div>
+      {saveKey && <SavedViews saveKey={saveKey} state={state} set={set} />}
       <div className="fbar-row" aria-live="polite">
         <span className="result-count"><b>{shown}</b> av {total}</span>
         {active.length > 0 && (
@@ -213,5 +217,38 @@ export function MedalSvg({ tier, icon, size = 88, i = 0 }: { tier: Tier; icon: I
       <circle cx="40" cy="62" r="24" fill="none" stroke="rgba(255,255,255,.55)" strokeWidth="2" strokeDasharray="3 4" />
       <g transform="translate(28 50)"><Icon name={icon} size={24} color={tier === 'silver' || tier === 'ingen' ? '#3d3d3d' : '#3b2400'} /></g>
     </svg>
+  );
+}
+
+/** Sparade vyer: ett namn på ett filter man använder ofta, till exempel ”Mina som väntar” eller ”Trafik efter fristen”. */
+function SavedViews({ saveKey, state, set }: { saveKey: string; state: ViewState; set: (v: Partial<ViewState>) => void }) {
+  const { prefs, setPrefs, me } = useStore();
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState('');
+  if (!me) return null;
+  const list = prefs.savedViews?.[saveKey] ?? [];
+  const save = () => {
+    if (!name.trim()) return;
+    const next = [...list.filter((v) => v.name !== name.trim()), { name: name.trim(), state: { q: state.q, sel: state.sel, sort: state.sort, group: state.group, view: state.view } }];
+    setPrefs({ savedViews: { ...(prefs.savedViews ?? {}), [saveKey]: next } }); setName(''); setNaming(false);
+  };
+  const remove = (n: string) => setPrefs({ savedViews: { ...(prefs.savedViews ?? {}), [saveKey]: list.filter((v) => v.name !== n) } });
+  return (
+    <div className="fbar-row saved-views" aria-label="Sparade vyer">
+      <span className="xs muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="save" size={14} /> Sparade vyer</span>
+      {list.map((v) => (
+        <span key={v.name} className="saved-view">
+          <button type="button" className="btn btn-small" onClick={() => set(v.state)}>{v.name}</button>
+          <button type="button" className="btn btn-small btn-ghost" aria-label={`Ta bort vyn ${v.name}`} onClick={() => remove(v.name)}>✕</button>
+        </span>
+      ))}
+      {naming ? (
+        <span className="row" style={{ gap: 6 }}>
+          <label className="sr-only" htmlFor={`vy-${saveKey}`}>Namn på vyn</label>
+          <input id={`vy-${saveKey}`} className="input input-small" value={name} onChange={(e) => setName(e.target.value)} placeholder="Namn, till exempel Trafik efter fristen" onKeyDown={(e) => e.key === 'Enter' && save()} />
+          <button type="button" className="btn btn-small btn-primary" disabled={!name.trim()} onClick={save}>Spara</button>
+        </span>
+      ) : <button type="button" className="btn btn-small btn-ghost" onClick={() => setNaming(true)}>+ Spara den här vyn</button>}
+    </div>
   );
 }

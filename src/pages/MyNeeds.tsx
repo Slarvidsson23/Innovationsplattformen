@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState, type CSSProperties } from 'react';
+import { statusLine } from '../domain/statusLine';
 import { LoginHint } from '../components/hint';
 import { Link } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
@@ -96,7 +97,7 @@ export default function MyNeeds() {
         {(state.sel.steg ?? [])[0] && <p className="small card card-tight card-tint row between"><span>Visar bara behov i steget <b>{STEPS.find((x) => x.id === state.sel.steg[0])?.label}</b>.</span><button className="btn btn-small" onClick={() => set({ sel: { ...state.sel, steg: [] } })}>Visa alla steg</button></p>}
       </section>}
 
- {(rows.length > 5 || !!state.q || Object.values(state.sel).some((v) => v?.length)) && <FilterBar label="Sök och filtrera behov" state={state} set={set} facets={facets} total={rows.length} shown={shown.length}
+ {(rows.length > 5 || !!state.q || Object.values(state.sel).some((v) => v?.length)) && <FilterBar label="Sök och filtrera behov" saveKey="behov" state={state} set={set} facets={facets} total={rows.length} shown={shown.length}
         placeholder="Sök på titel, förvaltning, tema eller innehåll"
         sorts={[['senast', 'Senast ändrad'], ['datum', 'Närmaste datum för mig'], ['steg', 'Steg i processen'], ['titel', 'Titel A–Ö'], ['forv', 'Förvaltning']]}
         groups={[['ingen', 'Ingen gruppering'], ['steg', 'Steg'], ['forv', 'Förvaltning'], ['tema', 'Tema'], ['roll', 'Min roll']]}
@@ -150,6 +151,7 @@ export default function MyNeeds() {
                 <Link key={r.n.id} to={href(r.n)} className="card card-tight card-link ncard" style={{ ...(tagStyle(r.step) as CSSProperties), ...(r.n.status === 'utkast' ? { borderStyle: 'dashed' } : {}) }}>
                   <span className="row between" style={{ gap: 6 }}><span className="eyebrow" style={{ color: 'var(--tag-ink)' }}><Icon name={step(r.step).icon} size={14} />{step(r.step).label}</span>{r.mine && <span className="chip chip-action"><Icon name="bell" size={12} /> Din tur</span>}</span>
                   <span className="ntitle">{title(r)}</span>
+                  {r.a.kind !== 'mottagare' && r.n.status !== 'utkast' && <span className="xs status-mini">{statusLine(db, r.n, me.id).text}</span>}
                   <span className="small muted">{r.a.kind === 'mottagare' ? `I behovet ${r.n.title}` : situation(r.n)}</span>
                   <span className="row" style={{ gap: 4 }}><Tag value={r.n.unit} /><Tag value={r.n.theme} /></span>
                   <span className="nfoot xs muted"><span>{ROLE[r.role] ?? r.role}</span><span>{r.n.status === 'utkast' ? (r.n.authorId === me.id ? 'Bara du ser det' : `Delat av ${person(r.n.authorId)?.name}`) : `Ändrat ${formatDate(r.last)}`}</span></span>

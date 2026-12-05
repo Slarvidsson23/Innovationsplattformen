@@ -89,7 +89,7 @@ export default function Colleagues() {
         <input id="sok" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Till exempel: test, ombokning, införande, dataskydd" />
       </div>
 
-      {list.length === 0 ? <Empty>Ingen träff. Pröva ett bredare ord, eller fråga stödsamordnaren.</Empty> : (
+      {list.length === 0 ? <Empty>Ingen träff. Pröva ett bredare ord, eller fråga samordnaren.</Empty> : (
         <div className="grid">
           {list.map((c) => (
             <article key={c.person.id} className="card stack">

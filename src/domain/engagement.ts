@@ -50,7 +50,7 @@ export const CHALLENGE_IDEAS = [
 
 export function chooseChallenge(n: Need, personId: string, text: string, days = 30, now = new Date()): Need {
   const r = roleOf(n, personId);
-  if (r !== 'helhetsagare' && r !== 'lokal') throw new DomainError('Teamet väljer sina egna utmaningar: helhetsägaren eller den lokala arbetsledaren.');
+  if (r !== 'helhetsagare' && r !== 'lokal') throw new DomainError('Teamet väljer sina egna utmaningar: den ansvariga chefen eller den arbetsledaren.');
   if ((n.challenges ?? []).filter((c) => !c.doneAt && c.until >= todayISO(now)).length >= 2) throw new DomainError('Ni har redan två pågående utmaningar. Avsluta en först.');
   return { ...n, challenges: [...(n.challenges ?? []), { id: uid('utm'), text: text.trim(), until: addDays(todayISO(now), days), chosenBy: personId }] };
 }

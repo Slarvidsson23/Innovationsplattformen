@@ -39,7 +39,7 @@ describe('verifierade fall', () => {
     const asked = requestReview(need(db, caseId), 'erik', now);
     const reviewers = asked.caseInfo!.review!.reviewers;
     expect(reviewers.length).toBeGreaterThan(0);
-    expect(() => approveCase(asked, 'david', { facts: true, noPersonalData: true, openData: true })).toThrow(/Bara helhetsägaren/);
+    expect(() => approveCase(asked, 'david', { facts: true, noPersonalData: true, openData: true })).toThrow(/Bara den ansvariga chefen/);
     expect(() => approveCase(asked, reviewers[0], { facts: true, noPersonalData: false, openData: true })).toThrow(/tre punkterna/);
     let cur = asked;
     for (const r of reviewers) cur = approveCase(cur, r, { facts: true, noPersonalData: true, openData: true }, now);

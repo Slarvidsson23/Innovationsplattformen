@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
 import { PageHeader } from '../components/kit';
 import { Icon } from '../components/ui';
-import { EMAIL_QUESTIONS, convertEmail, parseAiConversion, demoEmailOf, type ConvertedEmail } from '../domain/emailIntake';
+import { EMAIL_QUESTIONS, convertEmail, parseAiConversion, demoEmailOf, needToken, type ConvertedEmail } from '../domain/emailIntake';
 import { aiAvailable, askAI } from '../domain/aiService';
 import { formatDate } from '../domain/util';
 
@@ -17,7 +17,8 @@ const EXAMPLE = {
 };
 
 export default function EmailIntakePage() {
-  const { db, me, mode, receiveEmail } = useStore();
+  const { db, me, mode, receiveEmail, emailReplyIn } = useStore();
+  const [answer, setAnswer] = useState('');
   const [from, setFrom] = useState(me ? demoEmailOf(me.name) : 'petra.lund@regionuppsala.se');
   const [subject, setSubject] = useState(EXAMPLE.subject);
   const [body, setBody] = useState(EXAMPLE.body);
@@ -77,7 +78,11 @@ export default function EmailIntakePage() {
             </article>
             <article className="card stack" aria-label="Svaret till avsändaren">
               <p className="eyebrow">Svaret till {from}</p>
+              <p className="small"><b>Ämne:</b> Ditt behov har kommit in {needToken(result.id)}</p>
               <pre className="mail-reply" tabIndex={0} aria-label="Svaret till avsändaren">{result.reply}</pre>
+              <div className="field"><label htmlFor="ep-svar">Svara på svaret (simulerat)</label><textarea id="ep-svar" rows={3} value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Till exempel: Det gäller också provtagningen i Enköping." /></div>
+              <button className="btn btn-small" style={{ alignSelf: 'flex-start' }} disabled={!answer.trim()} onClick={() => { if (emailReplyIn({ from, subject: `Sv: Ditt behov har kommit in ${needToken(result.id)}`, body: answer })) setAnswer(''); }}>Skicka svaret</button>
+              <p className="xs muted">Svaret blir en komplettering i behovet, och mottagningen får veta det.</p>
             </article>
           </div>
         </section>

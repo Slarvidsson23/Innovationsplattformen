@@ -52,7 +52,7 @@ export function isChef(p: Person | null | undefined): boolean {
   return !!p && CHEFSNIVAER.includes(levelOf(p));
 }
 
-/** Sammanställningar över många behov: bara stödsamordnare och ledning (spec 5, åtkomstmatrisen). */
+/** Sammanställningar över många behov: bara samordnare och ledning (spec 5, åtkomstmatrisen). */
 export function canSeeOverview(p: Person | null | undefined): boolean {
   return !!p && (!!p.isCoordinator || isLedning(p));
 }

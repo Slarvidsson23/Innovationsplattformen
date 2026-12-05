@@ -25,7 +25,7 @@ export function RiskPanel({ need: n }: { need: Need }) {
           <span className="small">{r.responsibleId ? <PersonLine id={r.responsibleId} suffix=" behöver agera" /> : 'Ingen ansvarig ännu'}</span>
         </div>
       ))}
-      <p className="xs muted">Risklinsen är förvald för stödsamordnaren. Alla som deltar kan byta lins.</p>
+      <p className="xs muted">Risklinsen är förvald för samordnaren. Alla som deltar kan byta lins.</p>
     </section>
   );
 }
@@ -79,7 +79,7 @@ export function TeamProgress({ need: n }: { need: Need }) {
               <button className="btn" disabled={!own} onClick={() => { challenge(n.id, { type: 'valj', text: own }); setOwn(''); }}>Anta utmaningen</button>
             </div>
           )}
-          {!open.length && !canChoose && <p className="xs muted">Helhetsägaren eller den lokala arbetsledaren kan välja en utmaning.</p>}
+          {!open.length && !canChoose && <p className="xs muted">Den ansvariga chefen eller den arbetsledaren kan välja en utmaning.</p>}
           <p className="xs muted">En utmaning som inte hinns med försvinner bara. Ingen räknar svitar.</p>
         </div>
 

@@ -7,7 +7,7 @@ export interface DemoRole { personId: string; role: string; sees: string }
 export const DEMO_ROLES: { group: string; roles: DemoRole[] }[] = [
   { group: 'Verksamheten', roles: [
     { personId: 'lina', role: 'Medarbetare', sees: 'Sina egna behov, besked och åtaganden.' },
-    { personId: 'jonas', role: 'Lokal arbetsledare', sees: 'Behov hen leder lokalt, tester och åtaganden.' },
+    { personId: 'jonas', role: 'Arbetsledare', sees: 'Behov hen leder lokalt, tester och åtaganden.' },
     { personId: 'sara', role: 'Verksamhetschef', sees: 'Beslut och vägval i behov hen äger, och läget i teamet.' },
   ] },
   { group: 'Innovationsenheten', roles: [

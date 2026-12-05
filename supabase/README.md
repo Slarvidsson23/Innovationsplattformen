@@ -131,5 +131,8 @@ E-posttjänsten skickar hemligheten i rubriken `x-intake-secret`. Funktionen:
 - gör om mejlet med AI-funktionens modell om `AI_URL`, `AI_KEY` och `AI_MODEL` finns, annars med samma regler som i webbläsaren.
 - skapar ett konto för avsändaren om det saknas, så att behovet finns där när hen loggar in med samma adress.
 - svarar avsändaren med diarienummer, datum för besked, tolkningen och hur man loggar in.
+- känner igen svar på plattformens egna mejl på märkningen i ämnesraden: `[fråga:…]` blir ett besked på frågan, `[behov:…]` en komplettering av behovet.
+
+Funktionen `notify` skickar frågor till specialister med e-post även om de inte valt e-post för andra notiser, om de inte uttryckligen valt bara verktyget. Mejlet har snabblänkar och går att svara på direkt.
 
 Migreringen `20261207000000_beslutsmandat.sql` begränsar också diariet till registrator, stödteamet och den som skrev behovet.

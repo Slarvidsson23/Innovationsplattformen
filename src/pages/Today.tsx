@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { StepLearning } from '../components/StepLearning';
 import type { ReactNode } from 'react';
 import { useStore } from '../store/StoreContext';
 import { accessTo, roleOf } from '../domain/access';
@@ -85,6 +86,7 @@ export default function Today() {
                 {first.unlocks && <span className="small first-why"><b>Därför först:</b> {first.unlocks}</span>}
                 <span className="btn" style={{ alignSelf: 'flex-start', marginTop: 6 }}>Gå dit och gör det <Icon name="arrow" size={18} /></span>
               </Link>
+              {first.needId && (() => { const fn = db.needs.find((x) => x.id === first.needId); return fn ? <StepLearning need={fn} compact /> : null; })()}
             </section>
           ) : !leadership && <Empty>Inget väntar på dig. <Link to="/larande">Se din lärresa</Link></Empty>}
 

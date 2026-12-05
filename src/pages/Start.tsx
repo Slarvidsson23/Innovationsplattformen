@@ -81,10 +81,10 @@ export default function Start() {
         {mode !== 'server' && <p style={{ marginTop: 10 }}><button className="btn btn-primary btn-small" onClick={() => tour.start()}>Låt en guidad tur visa dig, fem minuter</button> <span className="xs muted">Turen byter roll åt dig och kan göra varje steg.</span></p>}
         <ol className="stack small" style={{ marginTop: 14, paddingLeft: 18 }}>
           <li><button className="btn btn-small" onClick={() => as('lina', '/guide')}>Lina, medarbetare</button> beskriver ett problem med egna ord och ber om besked.</li>
-          <li><button className="btn btn-small" onClick={() => as('erik', '/samordning')}>Erik, stödsamordnare</button> ger besked och lämnar över frågor.</li>
+          <li><button className="btn btn-small" onClick={() => as('erik', '/samordning')}>Erik, samordnare</button> ger besked och lämnar över frågor.</li>
           <li><button className="btn btn-small" onClick={() => as('anna', '/idag')}>Anna, IT-centrum</button> svarar ”inte nu” på en överlämning.</li>
           <li><button className="btn btn-small" onClick={() => as('sara', '/behov/behov-trafik')}>Sara, chef</button> väljer en annan väg efter beskedet.</li>
-          <li><button className="btn btn-small" onClick={() => as('jonas', '/idag')}>Jonas, lokal arbetsledare</button> tar över och bekräftar avslutet.</li>
+          <li><button className="btn btn-small" onClick={() => as('jonas', '/idag')}>Jonas, arbetsledare</button> tar över och bekräftar avslutet.</li>
           <li><button className="btn btn-small" onClick={() => as('malin', '/matt')}>Malin, förvaltningsdirektör</button> följer mål och mått och beslutar om hinder.</li>
           <li><button className="btn btn-small" onClick={() => as('bengt', '/oversikt/paverkan')}>Bengt, politiker i regionstyrelsen</button> ser ledningsunderlaget, aldrig enskilda personer.</li>
         </ol>

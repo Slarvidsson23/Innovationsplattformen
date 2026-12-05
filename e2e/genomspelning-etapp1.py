@@ -100,7 +100,7 @@ with sync_playwright() as p:
     expect(page.locator('text=Föreslaget till dig').first).to_be_visible()
     shot(page, '08-jonas-idag')
     page.goto(BASE + '/behov/behov-trafik')
-    page.click('role=tab[name="Mitt nästa steg"]')
+    page.click('role=tab[name="Nästa steg"]')
     while page.locator('button:has-text("Jag tar det")').count():
         page.locator('button:has-text("Jag tar det")').first.click()
         page.wait_for_timeout(150)

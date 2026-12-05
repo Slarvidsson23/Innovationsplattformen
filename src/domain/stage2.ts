@@ -65,10 +65,10 @@ export function finishTest(n: Need, testId: string, personId: string, r: { resul
   });
 }
 
-/** Beslutet fattas av helhetsägaren eller den lokala arbetsledaren, aldrig av stödet. */
+/** Beslutet fattas av den ansvariga chefen eller den arbetsledaren, aldrig av stödet. */
 export function decideTest(n: Need, testId: string, personId: string, decision: TestDecision, text: string, now = new Date()): Need {
   const r = roleOf(n, personId);
-  if (r !== 'helhetsagare' && r !== 'lokal') throw new DomainError('Beslutet om testet fattas av verksamheten: helhetsägaren eller den lokala arbetsledaren.');
+  if (r !== 'helhetsagare' && r !== 'lokal') throw new DomainError('Beslutet om testet fattas av verksamheten: den ansvariga chefen eller den arbetsledaren.');
   if (text.trim().length < 10) throw new DomainError(DECISION_FOLLOWUP[decision] + ' Skriv några ord.');
   let next = mapTest(n, testId, (t) => {
     if (t.status !== 'klart') throw new DomainError('Avsluta testet med ett resultat innan ni beslutar.');
@@ -91,10 +91,10 @@ export const DECISION_FOLLOWUP: Record<TestDecision, string> = {
 // ---------- Vägvalet för införandebeslut ----------
 
 export const IMPLEMENTATION_QUESTIONS: { q: string; who: string; to: 'agare' | 'samordnare' }[] = [
-  { q: 'Vem äger nyttan, och vem bär kostnaden?', who: 'Helhetsägaren med ekonomi', to: 'agare' },
+  { q: 'Vem äger nyttan, och vem bär kostnaden?', who: 'Den ansvariga chefen med ekonomi', to: 'agare' },
   { q: 'Vad vet vi om användning, effekt, kostnad och oönskade följder, och på vilken nivå gäller resultaten?', who: 'Verksamheten med stöd i utvärdering', to: 'agare' },
-  { q: 'Vilken finansiering och förvaltning krävs efter införandet?', who: 'Helhetsägaren med berörd förvaltningsorganisation', to: 'agare' },
-  { q: 'Vilka specialistbesked behövs, till exempel juridik, dataskydd, informationssäkerhet eller upphandling?', who: 'Specialistfunktionerna, efter överlämning via stödsamordnaren', to: 'samordnare' },
+  { q: 'Vilken finansiering och förvaltning krävs efter införandet?', who: 'Den ansvariga chefen med berörd förvaltningsorganisation', to: 'agare' },
+  { q: 'Vilka specialistbesked behövs, till exempel juridik, dataskydd, informationssäkerhet eller upphandling?', who: 'Specialistfunktionerna, efter överlämning via samordnaren', to: 'samordnare' },
   { q: 'Vem fattar beslutet, och på vilken nivå?', who: 'Verksamheten inom eget mandat, annars ledningen', to: 'agare' },
 ];
 
@@ -158,7 +158,7 @@ export function needsBeskedAction(n: Need): boolean {
 }
 
 export function ackBesked(n: Need, personId: string, asCommitment: boolean, now = new Date()): Need {
-  if (n.authorId !== personId && ownerId(n) !== personId) throw new DomainError('Beskedet tas emot av den som skickade in behovet eller helhetsägaren.');
+  if (n.authorId !== personId && ownerId(n) !== personId) throw new DomainError('Beskedet tas emot av den som skickade in behovet eller den ansvariga chefen.');
   if (!n.besked) throw new DomainError('Det finns inget besked att ta emot.');
   if (asCommitment && n.besked.nextStepOwnerId && n.besked.nextStepOwnerId !== personId) throw new DomainError('Nästa steg ägs redan av någon annan. Du behöver bara läsa beskedet.');
   const commitments = asCommitment

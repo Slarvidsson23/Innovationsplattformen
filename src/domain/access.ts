@@ -46,7 +46,7 @@ export function isOwnerOrLead(need: Need, personId: string | null): boolean {
   return r === 'helhetsagare' || r === 'lokal';
 }
 
-/** Bara helhetsägaren kan avsluta behovet. */
+/** Bara den ansvariga chefen kan avsluta behovet. */
 export function canCloseNeed(need: Need, personId: string | null): boolean {
   return roleOf(need, personId) === 'helhetsagare';
 }

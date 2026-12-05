@@ -149,7 +149,7 @@ describe('behovsguidens råd', () => {
 });
 
 describe('frågor som behöver besked', () => {
-  it('visar steg utan ägare och val som väntar hos helhetsägaren', () => {
+  it('visar steg utan ägare och val som väntar hos den ansvariga chefen', () => {
     const back = { ...applyHandoverAction(base(), { type: 'lamna_tillbaka', text: 'Tidigast mars' }, 'erik') };
     const n = need({ handovers: [back], commitments: [{ id: 'c', what: 'Test 1', proposedOwnerId: 'jonas', status: 'foreslaget' }] });
     const kinds = risksFor(n).map((r) => r.kind);

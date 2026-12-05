@@ -53,7 +53,7 @@ function Roles() {
       <FilterBar label="Sök personer" state={state} set={set} facets={facets} total={people.length} shown={shown.length} placeholder="Sök på namn, titel eller förvaltning" />
       <div className="table-wrap">
         <table className="ntable table-cards">
-          <thead><tr><th>Person</th><th>Förvaltning</th><th>Mottagning och stödsamordnare</th><th>Redaktör</th><th>Administratör</th></tr></thead>
+          <thead><tr><th>Person</th><th>Förvaltning</th><th>Mottagning och samordnare</th><th>Redaktör</th><th>Administratör</th></tr></thead>
           <tbody>
             {sorted.map((p) => (
               <tr key={p.id}>

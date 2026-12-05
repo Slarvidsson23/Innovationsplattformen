@@ -96,7 +96,7 @@ with sync_playwright() as pw:
     shot(p,'06-signaler'); print('8 signaler utifrån')
 
     # 6 Fall och öppna data
-    login(p,'lina'); p.goto(B+'/fall'); p.wait_for_timeout(300); expect(p.locator('text=Demoexempel').first).to_be_visible()
+    login(p,'lina'); p.goto(B+'/fall'); p.wait_for_timeout(300); expect(p.locator('.case-card >> text=Demoexempel').first).to_be_visible()
     p.goto(B+'/fall/behov-introduktion'); p.wait_for_timeout(300); expect(p.locator('text=Vad som ändrades i vardagen')).to_be_visible()
     p.goto(B+'/oppna-data'); p.wait_for_timeout(300); r=p.request.get('http://localhost:4174/api/fall.json'); assert r.ok and len(r.json())==4
     shot(p,'07-oppna-data'); print('9 fall och öppna data')

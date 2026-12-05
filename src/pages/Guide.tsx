@@ -1,4 +1,6 @@
 import { beskedDue } from '../domain/actions';
+import { convertEmail, parseAiConversion, type QuestionId } from '../domain/emailIntake';
+import { aiAvailable, askAI } from '../domain/aiService';
 import { LoginHint } from '../components/hint';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -112,6 +114,16 @@ export default function Guide() {
   });
   const setStep = (n: number) => { setStep0(n); writeStep(draft.id, n); window.scrollTo(0, 0); };
   const [confirming, setConfirming] = useState(false);
+  // Skriv fritt: allt på en gång, som sedan fördelas på frågorna med samma tolkning som för mejl.
+  const [free, setFree] = useState<string | null>(null);
+  const [fromFree, setFromFree] = useState(false);
+  const distribute = async () => {
+    if (!free?.trim()) return;
+    let c = convertEmail('', free);
+    if ((await aiAvailable()) === 'server') { const r = await askAI('epost', `Ämne: \n${free}`); if (r.source === 'server') c = parseAiConversion(r.text, c); }
+    setDraft((d) => ({ ...d, title: d.title || c.title, answers: Object.fromEntries(QUESTIONS.map((q) => [q.id, d.answers[q.id]?.text.trim() || d.answers[q.id]?.unknown ? d.answers[q.id] : c.answers[q.id as QuestionId] ?? { text: '', unknown: true }])) }));
+    setFree(null); setFromFree(true); setStep(QUESTIONS.length);
+  };
   const [showResumed, setShowResumed] = useState(!!resumed || (!!existing && existing.status === 'utkast' && readStep(existing.id) !== undefined));
   const [submitted, setSubmitted] = useState<Need | null>(null);
   const [shareWith, setShareWith] = useState('');
@@ -173,6 +185,15 @@ export default function Guide() {
             <span className="row" style={{ gap: 6 }}><button className="btn btn-small btn-ghost" onClick={() => setShowResumed(false)}>Okej</button><button className="btn btn-small" onClick={() => { nav('/guide?ny=1'); window.location.reload(); }}>Börja ett nytt behov</button></span>
           </div>
         )}
+        {free !== null ? (
+          <section className="stack" aria-labelledby="fritt-h">
+            <h1 id="fritt-h" className="h1" style={{ fontSize: 28 }}>Skriv med egna ord</h1>
+            <p className="muted">Berätta som du skulle berätta för en kollega: vem som har problemet, vad som händer, vad ni har sett och prövat, och vad du vill ha hjälp med. Vi fördelar texten på frågorna, sedan kontrollerar du.</p>
+            <div className="field"><label htmlFor="fritt">Din beskrivning</label><textarea id="fritt" rows={9} value={free} onChange={(e) => setFree(e.target.value)} /></div>
+            {looksLikePersonalId(free) && <p className="small card card-tight card-wait" role="alert"><strong>Det ser ut som ett personnummer.</strong> Ta bort det innan du går vidare.</p>}
+            <div className="row"><button className="btn btn-primary" disabled={free.trim().length < 20 || looksLikePersonalId(free)} onClick={() => void distribute()}>Fördela på frågorna</button><button className="btn" onClick={() => setFree(null)}>En fråga i taget i stället</button></div>
+          </section>
+        ) : <>
         <div className="dots" aria-hidden="true">{QUESTIONS.map((x, i) => <span key={x.id} className={i <= step ? 'on' : ''} />)}</div>
         <div className="stack">
           <p className="small" style={{ fontWeight: 600, color: 'var(--action)' }}>Fråga {step + 1} av {QUESTIONS.length}</p>
@@ -195,6 +216,8 @@ export default function Guide() {
         </button>
         <p className="xs muted">Skriv inte patient- eller personuppgifter.</p>
         <button className="btn btn-primary btn-block" onClick={() => setStep(step + 1)}>{step === QUESTIONS.length - 1 ? 'Visa mitt utkast' : 'Nästa fråga'}</button>
+        {step === 0 && !Object.values(draft.answers).some((a) => a.text.trim()) && <p className="small" style={{ textAlign: 'center' }}>Hellre berätta allt på en gång? <button className="btn btn-small btn-ghost" onClick={() => setFree('')}>Skriv fritt</button></p>}
+        </>}
       </div>
     );
   }
@@ -207,6 +230,7 @@ export default function Guide() {
             <span className="row" style={{ gap: 6 }}><button className="btn btn-small btn-ghost" onClick={() => setShowResumed(false)}>Okej</button><button className="btn btn-small" onClick={() => { nav('/guide?ny=1'); window.location.reload(); }}>Börja ett nytt behov</button></span>
           </div>
         )}
+      {fromFree && <p className="card card-tight card-tint small" role="status"><b>Vi har fördelat din text på frågorna.</b> Läs igenom och ändra det som hamnat fel. Det som inte stod i texten är markerat ”Det vet vi inte ännu”.</p>}
       <div>
         <h1 className="h1" style={{ fontSize: 28 }}>Det här är ditt utkast. Du har ännu inte skickat det till någon.</h1>
         <p className="small muted" style={{ marginTop: 6 }}>{savedWhere}</p>

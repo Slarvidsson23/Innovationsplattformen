@@ -44,6 +44,7 @@ export default function Profile() {
       </div>
 
       <OrgForm key={me.id} />
+      {me.isCoordinator && <AwayForm />}
 
       <section className="card stack" aria-labelledby="startvy">
         <h2 id="startvy" className="h2">Din startsida</h2>
@@ -171,5 +172,28 @@ export default function Profile() {
       </section>
       <MyDataPanel />
     </div>
+  );
+}
+
+/** Frånvaro för stödteamet: under perioden tar reserven över besked och frågor som behöver lämnas vidare. */
+function AwayForm() {
+  const { me, prefs, db, setAway } = useStore();
+  const today = new Date().toISOString().slice(0, 10);
+  const [f, setF] = useState({ from: prefs.away?.from ?? today, to: prefs.away?.to ?? today, backupId: prefs.away?.backupId ?? '' });
+  const coords = db.people.filter((p) => p.isCoordinator && p.id !== me?.id);
+  const backupOf = Object.entries(db.preferences).filter(([, p]) => p?.away?.backupId === me?.id && (p.away?.to ?? '') >= today).map(([pid, p]) => ({ who: db.people.find((x) => x.id === pid)?.name ?? pid, to: p!.away!.to }));
+  return (
+    <section className="card stack" aria-labelledby="franvaro">
+      <h2 id="franvaro" className="h2">Frånvaro och reserv</h2>
+      <p className="small muted">När du är borta får reserven det du håller i: nya behov som väntar på besked, frågor som ska lämnas vidare och begäran om mer stöd. Reserven blir medhjälpare i dina behov och får veta det direkt.</p>
+      {prefs.away && <p className="small card card-tight card-tint">Du är borta {prefs.away.from} till {prefs.away.to}. Reserv: {db.people.find((p) => p.id === prefs.away!.backupId)?.name}. <button className="btn btn-small btn-ghost" onClick={() => setAway(null)}>Ta bort</button></p>}
+      {backupOf.map((b) => <p key={b.who} className="small">Du är reserv för {b.who} till {b.to}.</p>)}
+      <div className="row">
+        <div className="field" style={{ flex: '1 1 150px' }}><label htmlFor="bort-fran">Från</label><input id="bort-fran" type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></div>
+        <div className="field" style={{ flex: '1 1 150px' }}><label htmlFor="bort-till">Till</label><input id="bort-till" type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></div>
+        <div className="field" style={{ flex: '1 1 200px' }}><label htmlFor="bort-reserv">Reserv</label><select id="bort-reserv" className="input" value={f.backupId} onChange={(e) => setF({ ...f, backupId: e.target.value })}><option value="">Välj …</option>{coords.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+      </div>
+      <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} disabled={!f.backupId} onClick={() => setAway(f)}>Spara frånvaron</button>
+    </section>
   );
 }

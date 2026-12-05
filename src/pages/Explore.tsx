@@ -86,7 +86,7 @@ export function SummaryPanel({ need: n }: { need: Need }) {
       <div>
         <p className="eyebrow"><Icon name="arrow" size={16} /> När behovet lämnas över</p>
         <h2 id="sum-h" className="h2" style={{ marginTop: 4 }}>Vad vi vet och inte vet</h2>
-        <p className="small muted" style={{ marginTop: 4 }}>Fyra fält som nästa del behöver. Skickas med när stödsamordnaren lämnar över en fråga, om ni vill.</p>
+        <p className="small muted" style={{ marginTop: 4 }}>Fyra fält som nästa del behöver. Skickas med när samordnaren lämnar över en fråga, om ni vill.</p>
       </div>
       {latest && !open && (
         <div className="summary-grid">

@@ -15,6 +15,16 @@ Det här är en **fungerande demonstrationsversion**. Den bygger på design- och
 | Lokal arbetsledare | Ta på sig föreslagna steg, registrera ett eget test med observation, bekräfta avslut eller be om mer stöd |
 | Alla | Idag-vy med det som väntar på ens svar, notiser, beslutsanteckningar, hur bilden av problemet ändrats, metodkort med tipstrappa och en profil med egna inställningar |
 
+### Förslagen från granskningen av användarupplevelse och lärande
+
+- **Vardagsord:** *ansvarig chef*, *arbetsledare*, *samordnare* och *medhjälpare* i gränssnittet. Styrdokumentens begrepp finns kvar i ordlistan.
+- **Läget i en mening** överst i varje behov och på korten i Mina behov (`src/domain/statusLine.ts`). Behovet har flikarna *Nästa steg*, *Allt i behovet*, *Utforska och testa* (när det finns test) och *Lärdomar*.
+- **Skriv fritt** i behovsguiden: texten fördelas på de sex frågorna med samma tolkning som för mejl.
+- **Ett lärsteg per arbetssteg** (`LEARN_BY_STEP` i `src/content/process.ts`): lektion, verktyg och metodkort visas vid uppgiften och under Gör först. Huvudmenyn heter *Stöd och lärande*.
+- **Svara från mejlet:** aviseringen om en fråga har snabblänkar för Bekräfta, Inte nu och Svara, och ett svar på mejlet registreras som besked (”Inte nu …”, ”Inte vi …” eller själva svaret). Ett svar på mottagningens svarsmejl blir en komplettering i behovet.
+- **Arbetsläge för mottagningen:** sparade vyer i listorna, fördela flera markerade behov på en gång och reserv vid frånvaro (Min profil). Reserven blir medhjälpare och ser kollegans besked och frågor i Idag.
+- **Verifierade fall** kräver utgångsläge, mätperiod, resultat, beslut, utfall och vem som följer upp. Också försök som avslutades kan bli fall.
+
 ### En roll per funktion, efter stödet och e-post
 
 - **Prova en roll:** 20 roller, en per roll, enhet och kompetens (`src/content/demoRoles.ts`): medarbetare, lokal arbetsledare, verksamhetschef, mottagningen, innovationsledaren, en person per stödfunktion, förvaltningsdirektör och politiker. Övriga personer finns kvar i exemplen men går inte att välja.
@@ -227,7 +237,7 @@ Kräver [Node.js](https://nodejs.org) 20 eller senare.
 ```bash
 npm install
 npm run dev      # startar på http://localhost:5173
-npm test         # kör domäntesterna (152 tester)
+npm test         # kör domäntesterna (159 tester)
 npm run build    # bygger till mappen dist/
 ```
 

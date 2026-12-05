@@ -65,7 +65,7 @@ function Header() {
               {me.isCoordinator ? <NavLink to="/samordning" className={({ isActive }) => (isActive || pathname.startsWith('/oversikt') || pathname.startsWith('/matt') ? 'active' : '')}><Icon name="hub" size={18} />Samordning</NavLink>
                 : canSeeOverview(me) ? <NavLink to="/oversikt" className={({ isActive }) => (isActive || pathname.startsWith('/matt') ? 'active' : '')}><Icon name="chart" size={18} />Översikt</NavLink>
                 : me.stodrollId === 'arkivarie' ? <NavLink to="/diarium"><Icon name="save" size={18} />Diarium</NavLink> : null}
-              <NavLink to="/larande" className={() => (LEARN.some((x) => pathname.startsWith(x)) ? 'active' : '')}><Icon name="book" size={18} />Lära</NavLink>
+              <NavLink to="/stod" className={() => (LEARN.some((x) => pathname.startsWith(x)) ? 'active' : '')}><Icon name="book" size={18} /><span className="nav-long">Stöd och lärande</span><span className="nav-short">Stöd</span></NavLink>
               <NavLink to="/profil"><Icon name="user" size={18} />Min profil</NavLink>
             </>
           ) : (

@@ -140,6 +140,18 @@ export function allActions(db: Database, me: string, now: Date = new Date()): Ac
     return acc.kind !== 'ingen' && (a.anchor === 'mottagare' || acc.kind !== 'mottagare');
   };
   const out = [...questions, ...db.needs.flatMap((n) => actionsFor(db, n, me, now))].filter(ok);
+  // Reserv vid frånvaro: det kollegan håller i som samordnare visas för reserven under perioden.
+  const today = todayISO(now);
+  for (const [pid, pr] of Object.entries(db.preferences ?? {})) {
+    if (pid === me || pr?.away?.backupId !== me || pr.away.from > today || pr.away.to < today) continue;
+    const first = name(pid).split(' ')[0];
+    for (const n of db.needs.filter((x) => coordinatorId(x) === pid && x.status !== 'avslutad')) {
+      for (const a of actionsFor(db, n, pid, now).filter((x) => ['Lämna besked', 'Lämna beskedet vidare', 'Begäran om mer stöd'].includes(x.kind))) {
+        const r = { ...a, key: `reserv-${a.key}`, kind: `Som reserv för ${first}: ${a.kind.toLowerCase()}`, meta: `${first} är borta till ${formatDate(pr.away.to)} · ${a.meta}` };
+        if (ok(r)) out.push(r);
+      }
+    }
+  }
   // Nya behov som ingen i mottagningen tagit: ett gemensamt kort, inte samma uppgift hos alla.
   if (meP?.isCoordinator) {
     const open = db.needs.filter((n) => n.status === 'inskickat' && !coordinatorId(n) && n.authorId !== me);

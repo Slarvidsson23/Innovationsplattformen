@@ -116,7 +116,7 @@ export function applyHandoverAction(h: Handover, action: HandoverAction, actorId
 
 export function explainRefusal(h: Handover, type: HandoverAction['type'], actorId: string): string {
   if (h.status === 'tillbakalamnad' && type !== 'komplettera') {
-    return 'Frågan har redan lämnats tillbaka. Du kan skicka en komplettering till helhetsägaren.';
+    return 'Frågan har redan lämnats tillbaka. Du kan skicka en komplettering till den ansvariga chefen.';
   }
   if (h.status !== 'skickad' && ['bekrafta', 'inte_nu', 'inte_vi', 'lamna_till_kollega'].includes(type)) {
     return 'Frågan har redan fått ett svar.';

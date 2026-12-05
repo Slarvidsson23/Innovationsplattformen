@@ -341,7 +341,7 @@ export function Certificate({ need: n }: { need: Need }) {
           <div><p className="xs muted">När behöver ni återkomma?</p><p>{a.closureAnswers.returnWhen}</p></div>
         </div>
       )}
-      <p className="xs muted">Bekräftat av {person(a.closureConfirmedBy)?.name ?? 'verksamheten'}. Stödsamordnaren hör av sig om ungefär tre månader: vad har ni gjort sedan dess, och vem gjorde det?</p>
+      <p className="xs muted">Bekräftat av {person(a.closureConfirmedBy)?.name ?? 'verksamheten'}. Samordnaren hör av sig om ungefär tre månader: vad har ni gjort sedan dess, och vem gjorde det?</p>
     </section>
   );
 }

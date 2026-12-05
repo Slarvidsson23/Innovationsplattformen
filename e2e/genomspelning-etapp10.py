@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     expect(p.locator('h2:has-text("Vägvisning")').first).to_be_visible()
     expect(p.locator('table')).to_have_count(1)
     p.fill('input[type=search]', 'helhet'); p.wait_for_timeout(200)
-    expect(p.locator('dt:has-text("Helhetsägare")').first).to_be_visible(); print('1 stödformer och ordlista')
+    expect(p.locator('dt:has-text("Ansvarig chef")').first).to_be_visible(); print('1 stödformer och ordlista')
 
     # 2 Tooltip på begrepp i behovssidan
     login(p,'erik'); p.goto(B+'/behov/behov-trafik'); p.wait_for_timeout(400)

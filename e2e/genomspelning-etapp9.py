@@ -48,7 +48,7 @@ with sync_playwright() as pw:
     p.click('#sammanfattning button:has-text("Spara")'); p.wait_for_timeout(300)
     p.click('#sammanfattning button:has-text("Revidera")'); p.fill('#sum-interpret', 'Patienter vet att de har en tid men inte vem de ska ringa.'); p.click('#sammanfattning button:has-text("Spara")'); p.wait_for_timeout(300)
     p.click('#sammanfattning summary:has-text("Vad utforskningen tillförde")'); expect(p.locator('#sammanfattning .diff-new')).to_contain_text('vem de ska ringa'); shot(p,'03-utforska')
-    p.click('role=tab[name="Helheten"]'); p.wait_for_timeout(300)
+    p.click('role=tab[name="Allt i behovet"]'); p.wait_for_timeout(300)
     if not p.locator('#overlamningar[open]').count(): p.click('#overlamningar > summary')
     p.click('button:has-text("+ Lämna över en fråga")'); p.select_option('#ov-till', 'maria'); p.fill('#ov-q', 'Får vi skicka ombokningslänken med sms?'); p.fill('#ov-w', 'Ja eller nej'); p.fill('#ov-a', 'Om vi testar sms med länk eller ringer upp')
     expect(p.locator('label.check:has-text("Skicka med de fyra fälten") input')).to_be_checked(); p.click('button:text-is("Lämna över")'); p.wait_for_timeout(300)

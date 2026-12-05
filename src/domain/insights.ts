@@ -65,7 +65,7 @@ export function waitingBySupport(db: Database, now: Date = new Date()): WaitRow[
     }
     for (const h of n.handovers) {
       if (h.status === 'tillbakalamnad' && !h.ownerChoice) {
-        const r = row('val', 'Helhetsägarnas val');
+        const r = row('val', 'De ansvariga chefernas val');
         r.open += 1;
       }
     }
@@ -157,7 +157,7 @@ export function signals(db: Database, now: Date = new Date()): Signal[] {
       title: `${list.length} behov från ${units.size} verksamheter liknar varandra`,
       seen: `Gemensamma ord: ${g.shared.slice(0, 4).map((w) => wordFor(w, list.map(needText))).join(', ')}.${list.some((n) => n.status === 'avslutad') ? ' Minst ett av dem är redan avslutat med en lärdom.' : ''}`,
       why: 'Den som redan har prövat något kan spara veckor åt nästa. Två verksamheter som löser samma problem var för sig kostar dubbelt.',
-      suggestion: 'Stödsamordnaren föreslår ett gemensamt samtal och frågar helhetsägarna om de vill kopplas ihop.',
+      suggestion: 'Samordnaren föreslår ett gemensamt samtal och frågar de ansvariga cheferna om de vill kopplas ihop.',
       needIds: g.ids,
     });
   }

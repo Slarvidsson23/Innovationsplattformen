@@ -56,7 +56,7 @@ export function needCard(db: Database, n: Need, now = new Date()): PrintDoc {
       { key: 'meta:verksamhet', label: 'Verksamhet', value: n.unit || '–' },
       { key: 'meta:tema', label: 'Tema', value: n.theme || '–' },
       { key: 'meta:status', label: 'Status', value: STATUS[n.status] },
-      { key: 'meta:agare', label: 'Helhetsägare', value: nameOf(db, ownerId(n)) },
+      { key: 'meta:agare', label: 'Ansvarig chef', value: nameOf(db, ownerId(n)) },
       ...(n.registry ? [{ key: 'meta:dnr', label: 'Diarienummer', value: n.registry.dnr }] : []),
     ],
     sections: [...needSections(db, n), ...workSections(db, n)],
@@ -74,7 +74,7 @@ export function assignmentCard(db: Database, n: Need, now = new Date()): PrintDo
     meta: [
       { key: 'meta:verksamhet', label: 'Verksamhet', value: n.unit || '–' },
       { key: 'meta:lokal', label: 'Lokal ledare', value: nameOf(db, a.localLeadId) },
-      { key: 'meta:stod', label: 'Stödsamordnare', value: nameOf(db, n.participants.find((p) => p.role === 'samordnare')?.personId) },
+      { key: 'meta:stod', label: 'Samordnare', value: nameOf(db, n.participants.find((p) => p.role === 'samordnare')?.personId) },
       { key: 'meta:slut', label: 'Stödet lämnas tillbaka', value: formatDate(a.endDate) },
       ...(n.registry ? [{ key: 'meta:dnr', label: 'Diarienummer', value: n.registry.dnr }] : []),
     ],

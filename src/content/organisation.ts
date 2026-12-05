@@ -98,7 +98,7 @@ export function stodroll(id?: string): Stodroll | undefined {
   return STODROLLER.find((r) => r.id === id);
 }
 
-/** Roller som gör personen till stödsamordnare och mottagning för nya behov. */
+/** Roller som gör personen till samordnare och mottagning för nya behov. */
 export const SAMORDNARROLLER = ['innovationsradgivare', 'innovationsledare'];
 
 export const ALL_ORGS_FOR_FORM = ALLA_ORGANISATIONER;

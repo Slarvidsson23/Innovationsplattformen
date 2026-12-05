@@ -115,3 +115,15 @@ export function processStepOf(n: Need): ProcessStep {
   if (t.some((x) => x.status === 'klart' || x.status === 'beslutat')) return 'besluta';
   return 'forsta';
 }
+
+/** Ett lärsteg per arbetssteg: en kort lektion, ett verktyg och ett metodkort som hjälper i just det steget.
+ *  Visas vid uppgiften i behovet, så att lärandet kommer när det behövs. */
+export const LEARN_BY_STEP: Record<ProcessStep, { lesson: [string, string]; lessonTitle: string; tool?: string; toolName?: string; method: string; methodName: string; why: string }> = {
+  beskriv: { lesson: ['grunderna', 'g1'], lessonTitle: 'Börja med problemet, inte lösningen', tool: 'problem', toolName: 'Från lösning till behov', method: 'intervju', methodName: 'Intervjua dem som berörs', why: 'Ett problem som är beskrivet utan lösning ger fler vägar framåt.' },
+  besked: { lesson: ['grunderna', 'g2'], lessonTitle: 'Besked inom sju dagar', method: 'intervju', methodName: 'Intervjua dem som berörs', why: 'Vet du vad de olika beskeden betyder vet du vad du kan förvänta dig.' },
+  forsta: { lesson: ['forsta', 'f1'], lessonTitle: 'Fråga om senaste gången', tool: 'intervjuguide', toolName: 'Intervjuguide', method: 'intervju', methodName: 'Intervjua dem som berörs', why: 'Tre samtal om en konkret händelse ger mer än en enkät.' },
+  testa: { lesson: ['testa', 't2'], lessonTitle: 'Skriv förutsägelsen innan', tool: 'forhandsobduktion', toolName: 'Förhandsobduktion', method: 'test', methodName: 'Gör ett litet test', why: 'En förutsägelse som skrivs före testet gör att ni lär er av resultatet.' },
+  besluta: { lesson: ['testa', 't4'], lessonTitle: 'Besluta och lära', tool: 'prioritering', toolName: 'Prioritering', method: 'beslutsanteckning', methodName: 'Gör en beslutsanteckning', why: 'Skriv ned vad ni trodde, såg och ändrade, så kan nästa team börja där ni slutade.' },
+  infora: { lesson: ['chef', 'c2'], lessonTitle: 'Vägvalet för införande', tool: 'nyttokalkyl', toolName: 'Nyttokalkyl', method: 'oversikt', methodName: 'Följ data över tid', why: 'Ett införande håller om nyttan, kostnaden och ägarskapet är klara.' },
+  sprida: { lesson: ['chef', 'c4'], lessonTitle: 'Sprid frågan, inte bara lösningen', tool: 'forandringsteori', toolName: 'Förändringsteori', method: 'spridning', methodName: 'Sprid det som fungerar', why: 'Nästa team har sällan samma problem. Dela frågan ni ställde och vad ni lärde er.' },
+};

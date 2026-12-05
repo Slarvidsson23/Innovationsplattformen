@@ -57,7 +57,7 @@ export default function SupportFormsPage() {
             <thead><tr><th>Fråga</th><th>Vägledning</th><th>Vägvisning</th><th>Överlämning</th></tr></thead>
             <tbody>
               <tr><th scope="row">Vem äger frågan?</th><td>Ni själva</td><td>En annan funktion</td><td>En annan funktion</td></tr>
-              <tr><th scope="row">Vem tar kontakten?</th><td>Ingen behövs</td><td>Ni själva</td><td>Stödsamordnaren introducerar</td></tr>
+              <tr><th scope="row">Vem tar kontakten?</th><td>Ingen behövs</td><td>Ni själva</td><td>Samordnaren introducerar</td></tr>
               <tr><th scope="row">Bevakar någon att ni får svar?</th><td>Nej</td><td>Nej</td><td>Ja, tills mottagaren bekräftat</td></tr>
               <tr><th scope="row">Vad får ni?</th><td>Ett samtal och en metod</td><td>En kontaktväg</td><td>En namngiven mottagare och ett svarsdatum</td></tr>
             </tbody>
