@@ -307,3 +307,8 @@ button.tag:hover { border-color: var(--tag-dot); }
   :root:not(.light) .lens-tab[aria-selected='true'] { color: #1a0a12; }
 }
 input[type=number] { font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--line-2); background: var(--surface); color: var(--ink); }
+
+/* Knapp i demonstrationsbandet för att gå till den riktiga inloggningen */
+.demo-login { margin-left: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.7); background: transparent; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.demo-login:hover, .demo-login:focus-visible { background: rgba(255,255,255,.15); }

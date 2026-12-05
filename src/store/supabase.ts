@@ -10,7 +10,12 @@ const key = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || SE
 const DEMO_KEY = 'innovationsplattformen.demolage';
 
 function forcedDemo(): boolean {
-  try { return window.localStorage.getItem(DEMO_KEY) === '1'; } catch { return false; }
+  try {
+    // Adressen #/logga-in, eller en inloggningslänk från e-posten, lämnar alltid demonstrationen.
+    const { hash, search } = window.location;
+    if (hash.startsWith('#/logga-in') || /[?&]code=/.test(search)) window.localStorage.removeItem(DEMO_KEY);
+    return window.localStorage.getItem(DEMO_KEY) === '1';
+  } catch { return false; }
 }
 
 /** VITE_DEMO=1 bygger bara demonstrationen, till exempel för genomspelningar. */

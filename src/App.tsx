@@ -2,6 +2,7 @@ import { NavLink, Route, Routes, Link, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import { useStore } from './store/StoreContext';
 import { Icon } from './components/ui';
+import { serverConfigured, supabase, useDemo } from './store/supabase';
 import Start from './pages/Start';
 import Guide from './pages/Guide';
 import Today from './pages/Today';
@@ -40,7 +41,7 @@ function Header() {
       <div className="topbar-in">
         <Link to={me ? '/idag' : '/'} className="brand">
           <span className="brand-mark"><Icon name="hub" size={20} color="#fff" /></span>
-          <span><b>Innovationsplattformen</b><small>Region Uppsala · demonstration</small></span>
+          <span><b>Innovationsplattformen</b><small>Region Uppsala{supabase ? '' : ' · demonstration'}</small></span>
         </Link>
         <nav className="nav" aria-label="Huvudmeny">
           {me ? (
@@ -118,12 +119,14 @@ export default function App() {
     <>
       {mode === 'server'
         ? <div className="demo-band"><strong>Prototyp.</strong> Data delas med kollegor och sparas hos regionens leverantör inom EU. Skriv inga patient- eller personuppgifter. <Link to="/om" style={{ color: '#f3c6dc' }}>Läs mer</Link></div>
-        : <div className="demo-band"><strong>Demonstration.</strong> Allt sparas bara i den här webbläsaren. Skriv inga patient- eller personuppgifter. <Link to="/om" style={{ color: '#f3c6dc' }}>Läs mer</Link></div>}
+        : <div className="demo-band"><strong>Demonstration.</strong> Allt sparas bara i den här webbläsaren. Skriv inga patient- eller personuppgifter. <Link to="/om" style={{ color: '#f3c6dc' }}>Läs mer</Link>
+            {serverConfigured && <button className="demo-login" onClick={() => useDemo(false)}><Icon name="user" size={14} color="#fff" /> Logga in på riktigt</button>}</div>}
       <Header />
       <ScrollTop />
       <main>
         <Routes>
           <Route path="/" element={<Start />} />
+          <Route path="/logga-in" element={<Start />} />
           <Route path="/guide" element={<Guide />} />
           <Route path="/guide/:id" element={<Guide />} />
           <Route path="/idag" element={<Today />} />
