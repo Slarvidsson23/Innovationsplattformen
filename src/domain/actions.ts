@@ -1,0 +1,85 @@
+// Nästa handling. En enda regel avgör vad en person behöver göra i ett behov,
+// så att Idag, behovets överblick och platsen där handlingen utförs alltid visar samma sak.
+
+import type { Database, Need } from './types';
+import { coordinatorId, ownerId, roleOf } from './access';
+import { isUnanswered } from './handover';
+import { needsBeskedAction, tests } from './stage2';
+import { formatDate, isPast } from './util';
+
+/** Var på behovets sida handlingen görs. */
+export type Anchor = 'besked' | 'val' | 'atagande' | 'overlamningar' | 'tester' | 'aterblick' | 'uppdrag' | 'mottagare' | 'inforande';
+
+export interface Action {
+  key: string;
+  needId: string;
+  needTitle: string;
+  kind: string;
+  title: string;
+  meta: string;
+  tone: 'action' | 'progress' | 'wait';
+  group: 'svar' | 'atagande';
+  anchor: Anchor;
+  /** Vilket arbetsmoment handlingen gäller, för att välja tips och övning. */
+  topic?: 'test' | 'aterblick' | 'intervju' | 'beslut' | 'overlamning' | 'infor';
+  /** Ett datum eller en frist har passerat. */
+  urgent?: boolean;
+}
+
+export function actionsFor(db: Database, n: Need, me: string, now: Date = new Date()): Action[] {
+  const name = (id?: string) => db.people.find((p) => p.id === id)?.name ?? 'någon';
+  const role = roleOf(n, me);
+  const base = { needId: n.id, needTitle: n.title };
+  const out: Action[] = [];
+  if (n.status === 'utkast') return out;
+
+  // Besked som verksamheten själv ska agera på.
+  if (needsBeskedAction(n) && (n.authorId === me || ownerId(n) === me)) {
+    out.push({ ...base, key: `${n.id}-besked`, kind: 'Ditt nästa steg efter beskedet', title: n.besked!.nextStep, meta: `${n.title} · besked från ${name(n.besked!.givenBy)}`, tone: 'action', group: 'svar', anchor: 'besked' });
+  }
+
+  for (const h of n.handovers) {
+    if (h.toId === me && h.status === 'skickad') out.push({ ...base, key: h.id, kind: 'Överlämning till dig', title: h.question, meta: `Från ${name(h.fromId)} · svar önskas senast ${formatDate(h.due, true)}${isUnanswered(h, now) ? ' · fristen har passerat' : ''}`, tone: 'action', group: 'svar', anchor: 'mottagare', topic: 'overlamning' });
+    if (h.toId === me && h.status === 'bekraftad') out.push({ ...base, key: `${h.id}-b`, kind: 'Ditt besked', title: h.question, meta: `Du har lovat att svara senast ${formatDate(h.confirmedDue, true)} · svaret går till ${name(ownerId(n))}`, tone: 'action', group: 'svar', anchor: 'mottagare', topic: 'overlamning' });
+    if (coordinatorId(n) === me && (h.status === 'inte_nu' || h.status === 'inte_vi' || isUnanswered(h, now))) {
+      out.push({ ...base, key: `${h.id}-r`, kind: 'Lämna beskedet vidare', title: `Lämna beskedet om ”${h.question}” till ${name(ownerId(n))}`, meta: `${name(h.toId)}: ${h.status === 'inte_nu' ? `inte nu${h.notNowUntil ? `, tidigast ${formatDate(h.notNowUntil)}` : ''}` : h.status === 'inte_vi' ? 'inte vi' : 'inget svar, fristen har passerat'}`, tone: 'wait', group: 'svar', anchor: 'overlamningar', urgent: isUnanswered(h, now) });
+    }
+    if (h.status === 'tillbakalamnad' && !h.ownerChoice && ownerId(n) === me) out.push({ ...base, key: `${h.id}-v`, kind: 'Välj hur ni går vidare', title: h.question, meta: h.returnText ?? '', tone: 'progress', group: 'svar', anchor: 'val', topic: 'beslut' });
+  }
+
+  for (const c of n.commitments) {
+    if (c.status === 'klart' || c.status === 'avbrutet') continue;
+    const infor = c.kind === 'infor';
+    if (c.proposedOwnerId === me && !c.ownerId) out.push({ ...base, key: c.id, kind: infor ? 'Steg i införandebeslutet, föreslaget till dig' : 'Föreslaget till dig', title: c.what, meta: `${n.title}${c.due ? ` · senast ${formatDate(c.due, true)}` : ''} · bekräfta eller tacka nej`, tone: 'action', group: 'svar', anchor: infor ? 'inforande' : 'atagande', topic: infor ? 'infor' : undefined });
+    if (c.ownerId === me) out.push({ ...base, key: c.id, kind: infor ? 'Steg i införandebeslutet' : c.kind === 'uppfoljning' ? 'Uppföljning' : 'Ditt åtagande', title: c.what, meta: `${n.title}${c.due ? ` · senast ${formatDate(c.due, true)}${isPast(c.due, now) ? ', datumet har passerat' : ''}` : ''}`, tone: isPast(c.due, now) ? 'wait' : 'action', urgent: isPast(c.due, now), group: 'atagande', anchor: infor ? 'inforande' : 'atagande', topic: infor ? 'infor' : /intervju|samtal|prata/i.test(c.what) ? 'intervju' : /test/i.test(c.what) ? 'test' : undefined });
+  }
+
+  if (n.nextDecision?.byId === me) out.push({ ...base, key: `${n.id}-d`, kind: 'Beslut att fatta', title: n.nextDecision.what, meta: `${n.title} · senast ${formatDate(n.nextDecision.due, true)}`, tone: 'progress', group: 'svar', anchor: 'tester', topic: 'beslut' });
+
+  // Tester
+  const iWork = role === 'lokal' || role === 'helhetsagare';
+  for (const t of tests(n)) {
+    const mine = t.ownerId === me || (iWork && role === 'helhetsagare');
+    if (t.status === 'planerat' && t.ownerId === me) out.push({ ...base, key: `${t.id}-s`, kind: 'Starta testet', title: t.change, meta: `${n.title} · förutsägelsen låses när ni startar`, tone: 'action', group: 'atagande', anchor: 'tester', topic: 'test' });
+    if (t.status === 'pagar' && t.ownerId === me) {
+      const late = isPast(t.plannedEnd, now);
+      out.push({ ...base, key: `${t.id}-p`, kind: late ? 'Dokumentera vad ni såg i testet' : 'Mata in en mätpunkt', title: t.change, meta: `${n.title} · ${t.points.length} mätpunkter · planerat slut ${formatDate(t.plannedEnd)}`, tone: late ? 'progress' : 'action', urgent: late, group: 'atagande', anchor: 'tester', topic: 'test' });
+    }
+    if (t.status === 'klart' && iWork && mine) out.push({ ...base, key: `${t.id}-d`, kind: 'Besluta om testet', title: `Fortsätta, justera, avsluta eller gå mot införande: ${t.change}`, meta: `${n.title} · resultatet är dokumenterat`, tone: 'progress', group: 'svar', anchor: 'tester', topic: 'beslut' });
+    if (t.status === 'beslutat' && t.ownerId === me && !n.decisions.some((d) => d.testId === t.id)) out.push({ ...base, key: `${t.id}-a`, kind: 'Gör en återblick', title: `Vad trodde ni, vad såg ni och vad ändrar ni? ${t.change}`, meta: `${n.title} · tar några minuter`, tone: 'progress', group: 'atagande', anchor: 'aterblick', topic: 'aterblick' });
+  }
+
+  // Införandebeslut
+  if (n.implementation && !n.implementation.decisionId && ownerId(n) === me && n.commitments.filter((c) => c.kind === 'infor').every((c) => c.status === 'klart' || c.status === 'avbrutet')) {
+    out.push({ ...base, key: `${n.id}-inf`, kind: 'Fatta införandebeslutet', title: 'Alla frågor i vägvalet är besvarade', meta: n.title, tone: 'progress', group: 'svar', anchor: 'inforande', topic: 'infor' });
+  }
+
+  const a = n.assignment;
+  if (a?.closure === 'foreslaget' && (role === 'lokal' || role === 'helhetsagare') && a.moreSupport?.status !== 'vantar') out.push({ ...base, key: `${n.id}-a`, kind: 'Avslut föreslaget', title: 'Är ni redo att fortsätta själva?', meta: n.title, tone: 'progress', group: 'svar', anchor: 'uppdrag' });
+  if (a?.moreSupport?.status === 'vantar' && coordinatorId(n) === me) out.push({ ...base, key: `${n.id}-m`, kind: 'Begäran om mer stöd', title: a.moreSupport.text, meta: n.title, tone: 'wait', group: 'svar', anchor: 'uppdrag' });
+  return out;
+}
+
+export function allActions(db: Database, me: string, now: Date = new Date()): Action[] {
+  return db.needs.flatMap((n) => actionsFor(db, n, me, now));
+}

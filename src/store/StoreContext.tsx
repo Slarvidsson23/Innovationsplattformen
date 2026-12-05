@@ -6,6 +6,8 @@ import { beskedDef } from '../domain/besked';
 import { coordinatorId, ownerId, roleOf } from '../domain/access';
 import { DomainError, todayISO, uid } from '../domain/util';
 import { LocalRepository, type Repository } from './repository';
+import { ackBesked, addPoint, afterClosure, createTest, decideTest, finishTest, implementationBlockers, setCapability, startImplementation, startTest } from '../domain/stage2';
+import type { CapabilityState, TestDecision, TestPoint } from '../domain/types';
 import { DEFAULT_PREFS } from './seed';
 
 interface Toast { id: number; text: string; kind: 'ok' | 'fel' }
@@ -33,10 +35,22 @@ interface Store {
   registerOwnTest: (needId: string, observation: string) => void;
   closure: (needId: string, action: 'foresla' | 'bekrafta' | 'mer_stod' | 'bevilja' | 'avsla', text?: string, date?: string) => void;
   markRead: () => void;
+  testAction: (needId: string, a: TestAct) => void;
+  implementation: (needId: string, a: { type: 'starta' } | { type: 'besluta'; text: string; level: 'verksamheten' | 'ledningen'; basis: string }) => void;
+  capability: (needId: string, cap: string, state: CapabilityState, evidence: string) => void;
+  ackBesked: (needId: string, asCommitment: boolean) => void;
+  watchSignal: (signalId: string, w: { trigger: string; decision: string } | null) => void;
   setPrefs: (p: Partial<Preferences>) => void;
   resetDemo: () => void;
   toast: (text: string, kind?: 'ok' | 'fel') => void;
 }
+
+export type TestAct =
+  | { type: 'skapa'; change: string; prediction: string; measure: string; confidenceBefore: number; plannedEnd: string; baseline?: TestPoint[] }
+  | { type: 'starta'; testId: string }
+  | { type: 'punkt'; testId: string; point: TestPoint; phase: 'baseline' | 'test' }
+  | { type: 'avsluta'; testId: string; result: string; predictionHeld: 'ja' | 'delvis' | 'nej'; confidenceAfter: number }
+  | { type: 'besluta'; testId: string; decision: TestDecision; text: string };
 
 const Ctx = createContext<Store | null>(null);
 
@@ -242,7 +256,8 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
           } else {
             if (c.ownerId !== m.id) throw new DomainError('Bara ägaren av åtagandet kan ändra dess status.');
             if (action === 'avbrutet' && !value?.trim()) throw new DomainError('Ett avbrott behöver en motivering.');
-            next = { ...c, status: action, reason: action === 'avbrutet' ? value : c.reason };
+            if (action === 'klart' && c.kind === 'infor' && (value ?? '').trim().length < 5) throw new DomainError('Skriv svaret eller underlaget innan steget markeras som klart.');
+            next = { ...c, status: action, reason: action === 'avbrutet' ? value : c.reason, answer: action === 'klart' && value ? value.trim() : c.answer };
           }
           const notifyTo = [ownerId(n), coordinatorId(n)].filter((x): x is string => !!x && x !== m.id);
           return {
@@ -260,7 +275,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
           const formulations = newFormulation?.trim() && newFormulation.trim() !== n.formulations.at(-1)?.text
             ? [...n.formulations, { text: newFormulation.trim(), at: d.at, by: m.id, reason: note.saw }]
             : n.formulations;
-          return { need: { ...n, decisions: [...n.decisions, d], formulations, nextDecision: undefined }, event: { text: `Nytt beslut i ”${n.title}”: ${d.decision}`, notify: n.participants.map((p) => p.personId).filter((x) => x !== m.id) }, ok: 'Beslutsanteckningen är sparad.' };
+          return { need: { ...n, decisions: [...n.decisions, d], formulations, nextDecision: n.nextDecision?.byId === m.id ? undefined : n.nextDecision }, event: { text: `Nytt beslut i ”${n.title}”: ${d.decision}`, notify: n.participants.map((p) => p.personId).filter((x) => x !== m.id) }, ok: note.kind === 'aterblick' ? 'Återblicken är sparad. Den följer med till avslut och case.' : 'Beslutsanteckningen är sparad.' };
         }),
 
       registerOwnTest: (needId, observation) =>
@@ -287,15 +302,57 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
           }
           if (action === 'bekrafta') {
             const a = confirmClosure(n, m.id, text);
-            return { need: { ...n, assignment: a }, event: { text: `${m.name} har bekräftat att verksamheten tar över ”${n.title}”.`, notify: [coord, owner].filter((x): x is string => !!x && x !== m.id) }, ok: 'Ni leder nu arbetet. Överenskommelsen och lärdomarna finns kvar i behovet.' };
+            return { need: afterClosure({ ...n, assignment: a }), event: { text: `${m.name} har bekräftat att verksamheten tar över ”${n.title}”.`, notify: [coord, owner].filter((x): x is string => !!x && x !== m.id) }, ok: 'Ni leder nu arbetet. Överenskommelsen och lärdomarna finns kvar i behovet.' };
           }
           if (action === 'mer_stod') {
             const a = requestMoreSupport(n, m.id, text);
             return { need: { ...n, assignment: a }, event: { text: `${m.name} ber om mer stöd i ”${n.title}”: ${text}`, notify: [coord].filter((x): x is string => !!x) }, ok: `Din begäran är skickad till ${name(coord)}, som beslutar och lämnar besked.` };
           }
           const a = decideMoreSupport(n, m.id, action === 'bevilja', text, date);
-          return { need: { ...n, assignment: a }, event: { text: `Besked om mer stöd i ”${n.title}”: ${text}`, notify: [owner, lead].filter((x): x is string => !!x) }, ok: 'Beskedet är lämnat.' };
+          return { need: afterClosure({ ...n, assignment: a }), event: { text: `Besked om mer stöd i ”${n.title}”: ${text}`, notify: [owner, lead].filter((x): x is string => !!x) }, ok: 'Beskedet är lämnat.' };
         }),
+
+      testAction: (needId, a) =>
+        mutateNeed(needId, (n) => {
+          const m = require();
+          const notify = n.participants.map((p) => p.personId).filter((x) => x !== m.id);
+          if (a.type === 'skapa') return { need: createTest(n, m.id, a), event: { text: `${m.name} planerar ett test i ”${n.title}”: ${a.change}`, notify }, ok: 'Testet är planerat. Förutsägelsen kan ändras tills ni startar.' };
+          if (a.type === 'starta') return { need: startTest(n, a.testId, m.id), ok: 'Testet har startat. Förutsägelsen är nu låst.' };
+          if (a.type === 'punkt') return { need: addPoint(n, a.testId, m.id, a.point, a.phase), ok: 'Mätpunkten är sparad.' };
+          if (a.type === 'avsluta') return { need: finishTest(n, a.testId, m.id, a), event: { text: `Resultatet från testet i ”${n.title}” är dokumenterat. Nu behövs ett beslut.`, notify: [ownerId(n)].filter((x): x is string => !!x && x !== m.id) }, ok: 'Resultatet är sparat. Nästa steg är ett beslut.' };
+          const next = decideTest(n, a.testId, m.id, a.decision, a.text);
+          return { need: next, event: { text: `Beslut om testet i ”${n.title}”: ${({ fortsatt: 'fortsätta', justera: 'justera och testa igen', avsluta: 'avsluta', infor: 'gå vidare mot införande' } as const)[a.decision]}.`, notify }, ok: a.decision === 'infor' ? 'Beslutet är sparat. Vägvalet för införande har startat med fem frågor.' : 'Beslutet är sparat. Gör gärna en kort återblick.' };
+        }),
+
+      implementation: (needId, a) =>
+        mutateNeed(needId, (n) => {
+          const m = require();
+          if (a.type === 'starta') return { need: startImplementation(n, m.id), event: { text: `Vägvalet för införande har startat i ”${n.title}”.`, notify: n.participants.map((p) => p.personId).filter((x) => x !== m.id) }, ok: 'Fem frågor är föreslagna som steg med ägare och datum.' };
+          if (roleOf(n, m.id) !== 'helhetsagare') throw new DomainError('Införandebeslutet fattas av helhetsägaren, eller av ledningen om det går utöver eget mandat.');
+          const open = implementationBlockers(n);
+          if (open.length) throw new DomainError(`${open.length} frågor i vägvalet saknar svar. Besvara dem eller avbryt dem med en motivering först.`);
+          if (a.text.trim().length < 5) throw new DomainError('Skriv vad som beslutades.');
+          const d: DecisionNote = { id: uid('b'), at: new Date().toISOString(), by: m.id, kind: 'infor', decision: a.text.trim(), level: a.level, basis: a.basis.trim(), believed: '', saw: '', changed: '', next: a.level === 'ledningen' ? 'Underlaget lämnas till ledningen.' : '' };
+          return { need: { ...n, decisions: [...n.decisions, d], implementation: { ...n.implementation!, decisionId: d.id } }, event: { text: `Införandebeslut i ”${n.title}”: ${d.decision}`, notify: n.participants.map((p) => p.personId).filter((x) => x !== m.id) }, ok: 'Införandebeslutet är sparat med underlaget.' };
+        }),
+
+      capability: (needId, cap, state, evidence) =>
+        mutateNeed(needId, (n) => ({ need: setCapability(n, require().id, cap, state, evidence), ok: 'Förmågan är uppdaterad.' })),
+
+      ackBesked: (needId, asCommitment) =>
+        mutateNeed(needId, (n) => ({ need: ackBesked(n, require().id, asCommitment), event: { text: `${me?.name} har tagit emot beskedet i ”${n.title}”.`, notify: [n.besked?.givenBy].filter((x): x is string => !!x) }, ok: asCommitment ? 'Nästa steg är ditt åtagande, med ett datum om två veckor. Du kan ändra datumet.' : 'Beskedet är mottaget.' })),
+
+      watchSignal: (signalId, w) => {
+        const m = me;
+        if (!m) return;
+        const cur = { ...(db.signalWatches ?? {}) };
+        if (w) {
+          if (!w.trigger.trim() || !w.decision.trim()) { toast('Skriv vad som skulle få er att agera och vilket beslut signalen kan påverka.', 'fel'); return; }
+          cur[signalId] = { ownerId: m.id, trigger: w.trigger.trim(), decision: w.decision.trim(), at: new Date().toISOString() };
+        } else delete cur[signalId];
+        commit({ ...db, signalWatches: cur });
+        toast(w ? 'Du bevakar signalen.' : 'Bevakningen är borttagen.');
+      },
 
       markRead: () => {
         if (!me) return;

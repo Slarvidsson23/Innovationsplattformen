@@ -27,7 +27,7 @@ export function stageOf(n: Need): Stage {
   if (n.status === 'avslutad') return 'avslutat';
   if (n.milestones.some((m) => m.observation) || n.assignment?.closure === 'foreslaget' ||
       n.milestones.some((m) => /tar över/i.test(m.text))) return 'sjalva';
-  if (n.commitments.some((c) => /test/i.test(c.what) && c.status !== 'avbrutet' && c.ownerId)) return 'testa';
+  if ((n.tests ?? []).length || n.commitments.some((c) => /test/i.test(c.what) && c.status !== 'avbrutet' && c.ownerId)) return 'testa';
   return 'forsta';
 }
 

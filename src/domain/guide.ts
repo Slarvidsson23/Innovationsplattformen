@@ -35,6 +35,28 @@ export function adviseNextStep(answers: Record<string, Answer>): { title: string
   const firstUnknown = QUESTIONS.find((q) => answers[q.id]?.unknown);
   const subject = who ? `${who.charAt(0).toLowerCase()}${who.slice(1)}` : 'de som berörs';
 
+  // Vad vill personen ta reda på? Det avgör om rådet blir observation, intervju eller mätning.
+  const asked = ['hjalp', 'idag', 'battre'].map((k) => answers[k]?.text ?? '').join(' ').toLowerCase();
+  const intent: 'observera' | 'intervju' | 'mata' | undefined =
+    /(^|\s)var(\s|$)|var någonstans|hittar|tar fel|vägen|tvekar|vilse|ingång|skylt|letar/.test(asked) ? 'observera'
+    : /varför|förstå|anledning|orsak|vad de tycker/.test(asked) ? 'intervju'
+    : /hur ofta|hur många|antal|andel|mäta|räkna/.test(asked) ? 'mata' : undefined;
+
+  if (intent === 'observera' && (firstUnknown?.id === 'sett' || firstUnknown?.id === 'battre' || firstUnknown?.id === 'hjalp' || firstUnknown?.id === 'idag')) {
+    return {
+      title: 'Föreslagen första observation',
+      text: `Följ några ${subject} på plats, från det att de kommer, och se var de tvekar eller tar fel väg. Skriv ner platsen, vad de letade efter och vad de gjorde i stället.`,
+      why: 'När frågan är var något går fel ger en observation på plats mer än en räkning. Ni ser det som ingen tänker på att berätta.',
+    };
+  }
+  if (intent === 'intervju' && (firstUnknown?.id === 'sett' || firstUnknown?.id === 'battre')) {
+    return {
+      title: 'Föreslaget första samtal',
+      text: `Prata med tre av ${subject} om den senaste gången det hände. Fråga vad de försökte göra, vad som var svårt och vad de gjorde i stället.`,
+      why: 'När frågan är varför något händer ger den senaste konkreta händelsen säkrare svar än frågor om vad man tycker i allmänhet.',
+    };
+  }
+
   if (firstUnknown?.id === 'vem') {
     return {
       title: 'Föreslagen första observation',

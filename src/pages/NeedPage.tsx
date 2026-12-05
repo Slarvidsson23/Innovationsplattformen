@@ -4,6 +4,11 @@ import { useStore } from '../store/StoreContext';
 import { preferredView, rememberChoice } from '../domain/adapt';
 import { needText, similarNeeds, visibleInOverview, wordFor } from '../domain/insights';
 import { NeedJourney } from '../components/viz';
+import { actionsFor, type Anchor } from '../domain/actions';
+import { needsBeskedAction } from '../domain/stage2';
+import { Capabilities, Certificate, Implementation, RetroForm, RetroView, TestLoop } from './Stage2';
+import { useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { BeskedType, Handover, Need } from '../domain/types';
 import { accessTo, coordinatorId, ownerId, roleOf } from '../domain/access';
 import { allowedActions, isUnanswered } from '../domain/handover';
@@ -141,11 +146,24 @@ function RecipientHandover({ need: n, h, meId }: { need: Need; h: Handover; meId
 
 type Lens = 'nasta' | 'helheten' | 'larande';
 
+const ANCHOR_ID: Record<Anchor, string> = { besked: 'besked-sek', val: 'val-sek', atagande: 'atagande', overlamningar: 'overlamningar', tester: 'tester', aterblick: 'larande-sek', uppdrag: 'uppdrag', mottagare: 'atagande', inforande: 'inforande' };
+
 function FullView({ need: n }: { need: Need }) {
-  const { me, person } = useStore();
+  const { me, person, db, ackBesked } = useStore();
   const role = roleOf(n, me?.id ?? null);
-  const [lens, setLens] = useState<Lens>(role === 'helhetsagare' || role === 'samordnare' ? 'helheten' : 'nasta');
-  const myOpen = n.commitments.filter((c) => (c.ownerId === me?.id || c.proposedOwnerId === me?.id) && c.status !== 'klart' && c.status !== 'avbrutet');
+  const [params, setParams] = useSearchParams();
+  const [lens, setLens] = useState<Lens>(params.get('till') ? 'helheten' : role === 'helhetsagare' || role === 'samordnare' ? 'helheten' : 'nasta');
+  const actions = me ? actionsFor(db, n, me.id) : [];
+  const [retroFor, setRetroFor] = useState<string | undefined>(params.get('till') === 'aterblick' ? (actions.find((a) => a.anchor === 'aterblick')?.key.replace(/-a$/, '') ?? '') : undefined);
+  const go = (a: Anchor, key?: string) => {
+    if (a === 'aterblick') setRetroFor(key?.replace(/-a$/, '') ?? '');
+    setLens('helheten');
+    window.setTimeout(() => document.getElementById(ANCHOR_ID[a])?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  };
+  useEffect(() => {
+    const t = params.get('till') as Anchor | null;
+    if (t && ANCHOR_ID[t]) { go(t, actions.find((x) => x.anchor === t)?.key); params.delete('till'); setParams(params, { replace: true }); }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const waitingOn = n.handovers.filter((h) => ['skickad', 'bekraftad', 'inte_nu', 'inte_vi'].includes(h.status));
   const choiceNeeded = n.handovers.find((h) => h.status === 'tillbakalamnad' && !h.ownerChoice);
   const iAmOwner = ownerId(n) === me?.id;
@@ -180,11 +198,16 @@ function FullView({ need: n }: { need: Need }) {
               <div key={h.id} className="stack" style={{ gap: 4 }}><HandoverChip h={h} /><span className="small">{h.question} · {person(h.toId)?.name}{h.confirmedDue ? `, senast ${formatDate(h.confirmedDue)}` : ''}</span></div>
             ))}
           </section>
-          <section className={`card stack ${myOpen.length || (choiceNeeded && iAmOwner) ? 'card-accent' : ''}`} aria-labelledby="q3">
+          <section className={`card stack ${actions.length ? 'card-accent' : ''}`} aria-labelledby="q3">
             <h2 id="q3" className="eyebrow" style={{ color: 'var(--action-ink)' }}>Vad behöver du göra?</h2>
-            {choiceNeeded && iAmOwner && <p style={{ fontWeight: 600 }}>Välj hur ni går vidare, se nedan.</p>}
-            {myOpen.length === 0 && !(choiceNeeded && iAmOwner) && <p className="small">Inget just nu.</p>}
-            {myOpen.map((c) => <p key={c.id} className="small"><strong>{c.what}</strong>{c.proposedOwnerId === me?.id ? ' · föreslaget till dig, bekräfta nedan' : c.due ? ` · senast ${formatDate(c.due)}` : ''}</p>)}
+            {actions.length === 0 && <p className="small">Inget just nu.</p>}
+            {actions.map((a) => (
+              <button key={a.key} className="next-action" onClick={() => go(a.anchor, a.key)}>
+                <span className="xs" style={{ fontWeight: 600, color: 'var(--action-ink)' }}>{a.kind}</span>
+                <span className="small" style={{ fontWeight: 600 }}>{a.title}</span>
+                <span className="xs muted">Gå dit →</span>
+              </button>
+            ))}
           </section>
         </div>
       )}
@@ -192,14 +215,25 @@ function FullView({ need: n }: { need: Need }) {
       {choiceNeeded && iAmOwner && <ChoicePanel need={n} h={choiceNeeded} />}
       {choiceNeeded && !iAmOwner && <div className="card card-wait"><p className="small">Beskedet om ”{choiceNeeded.question}” är lämnat till {person(ownerId(n))?.name}, som väljer hur ni går vidare.</p></div>}
 
-      {n.besked && lens !== 'larande' && (
-        <section className="card card-tight row between" aria-label="Besked">
-          <div><p className="eyebrow">Besked · {beskedDef(n.besked.type).label}</p><p className="small" style={{ marginTop: 4 }}>{n.besked.reason} <strong>Nästa steg:</strong> {n.besked.nextStep}</p></div>
-          <span className="xs muted">{person(n.besked.givenBy)?.name}, {formatDate(n.besked.at)}</span>
+      {n.besked && (lens !== 'larande' || needsBeskedAction(n)) && (
+        <section id="besked-sek" className={`card card-tight stack ${needsBeskedAction(n) && (n.authorId === me?.id || ownerId(n) === me?.id) ? 'card-accent' : ''}`} aria-label="Besked">
+          <div className="row between">
+            <div><p className="eyebrow">Besked · {beskedDef(n.besked.type).label}</p><p className="small" style={{ marginTop: 4 }}>{n.besked.reason} <strong>Nästa steg:</strong> {n.besked.nextStep}</p></div>
+            <span className="xs muted">{person(n.besked.givenBy)?.name}, {formatDate(n.besked.at)}</span>
+          </div>
+          {needsBeskedAction(n) && (n.authorId === me?.id || ownerId(n) === me?.id) && (
+            <div className="row">
+              <button className="btn btn-primary" onClick={() => ackBesked(n.id, true)}>Gör nästa steg till mitt åtagande</button>
+              <button className="btn" onClick={() => ackBesked(n.id, false)}>Jag har tagit emot beskedet</button>
+            </div>
+          )}
+          {n.beskedAck && <p className="xs muted">Mottaget av {person(n.beskedAck.by)?.name}, {formatDate(n.beskedAck.at)}{n.beskedAck.asCommitment ? '. Nästa steg är ett åtagande.' : '.'}</p>}
         </section>
       )}
 
       {lens !== 'larande' && n.status !== 'inskickat' && <Commitments need={n} />}
+      {lens !== 'larande' && (n.status === 'pagar' || (n.tests ?? []).length > 0) && <TestLoop need={n} />}
+      {lens !== 'larande' && <Implementation need={n} />}
       {lens === 'helheten' && <Handovers need={n} iAmCoord={iAmCoord} />}
       {lens === 'helheten' && <People need={n} />}
       {(lens === 'larande' || lens === 'helheten') && n.status !== 'inskickat' && (
@@ -208,7 +242,7 @@ function FullView({ need: n }: { need: Need }) {
           <div className="fold-body"><NeedJourney need={n} /></div>
         </details>
       )}
-      {(lens === 'larande' || lens === 'helheten') && <Learning need={n} />}
+      {(lens === 'larande' || lens === 'helheten') && <Learning need={n} retroFor={retroFor} onRetroDone={() => setRetroFor(undefined)} />}
       {lens !== 'nasta' && <Similar need={n} />}
       {n.assignment && lens !== 'larande' && <AssignmentPanel need={n} />}
       {n.assignment && lens === 'larande' && <AssignmentSummary need={n} />}
@@ -279,7 +313,7 @@ function ChoicePanel({ need: n, h }: { need: Need; h: Handover }) {
   const anyChosen = wait || other || esc;
 
   return (
-    <section className="card card-wait stack" aria-labelledby="val">
+    <section id="val-sek" className="card card-wait stack" aria-labelledby="val">
       <p className="eyebrow" style={{ color: 'var(--wait-ink)' }}>Besked från {person(h.fromId)?.name}</p>
       <h2 id="val" className="h2" style={{ fontSize: 22 }}>{h.status === 'tillbakalamnad' && h.notNowUntil ? `Frågan kan prövas igen tidigast ${formatDate(h.notNowUntil)}` : 'Frågan kommer inte vidare den vägen just nu'}</h2>
       <p>{h.returnText}</p>
@@ -332,14 +366,14 @@ function Commitments({ need: n }: { need: Need }) {
   const [reason, setReason] = useState('');
   const [cancelId, setCancelId] = useState('');
   const role = roleOf(n, me?.id ?? null);
-  const items = n.commitments;
+  const items = n.commitments.filter((c) => c.kind !== 'infor');
   const dated = items.filter((c) => c.due);
   const start = todayISO();
   const end = dated.length ? dated.map((c) => c.due!).sort().at(-1)! : addDays(start, 28);
   const span = Math.max(14, (new Date(end).getTime() - new Date(start).getTime()) / 86400000 + 3);
 
   return (
-    <details className="fold" open>
+    <details id="atagande" className="fold" open>
       <summary>Vem gör vad, och när <span className="row xs muted" style={{ fontWeight: 400 }}>{items.length} åtaganden <span className="chev" aria-hidden="true">›</span></span></summary>
       <div className="fold-body stack">
         <div className="row">
@@ -432,7 +466,7 @@ function Handovers({ need: n, iAmCoord }: { need: Need; iAmCoord: boolean }) {
         : `Vi har inte fått något svar från ${person(h.toId)?.name}. Alternativen är att vänta, pröva en annan väg eller lyfta frågan.`;
 
   return (
-    <details className="fold" open>
+    <details id="overlamningar" className="fold" open>
       <summary>Överlämningar <span className="row xs muted" style={{ fontWeight: 400 }}>{n.handovers.length} st <span className="chev" aria-hidden="true">›</span></span></summary>
       <div className="fold-body stack">
         {n.handovers.length === 0 && <Empty>Inga överlämningar.</Empty>}
@@ -486,16 +520,14 @@ function People({ need: n }: { need: Need }) {
   );
 }
 
-function Learning({ need: n }: { need: Need }) {
-  const { addDecision, me, person } = useStore();
+function Learning({ need: n, retroFor, onRetroDone }: { need: Need; retroFor?: string; onRetroDone: () => void }) {
+  const { me, person } = useStore();
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ decision: '', believed: '', saw: '', changed: '', next: '' });
-  const [formulation, setFormulation] = useState(n.formulations.at(-1)?.text ?? '');
   const role = roleOf(n, me?.id ?? null);
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const showForm = open || retroFor !== undefined;
 
   return (
-    <details className="fold" open>
+    <details id="larande-sek" className="fold" open>
       <summary>Hur vår bild av problemet har ändrats <span className="row xs muted" style={{ fontWeight: 400 }}>{n.formulations.length} versioner <span className="chev" aria-hidden="true">›</span></span></summary>
       <div className="fold-body stack">
         <div className="formulations">
@@ -507,32 +539,10 @@ function Learning({ need: n }: { need: Need }) {
             </div>
           ))}
         </div>
-        {n.decisions.length > 0 && <h3 className="small" style={{ fontWeight: 700 }}>Beslutsanteckningar</h3>}
-        {n.decisions.map((d) => (
-          <div key={d.id} className="card card-tight stack" style={{ gap: 6 }}>
-            <div className="row between"><strong>{d.decision}</strong><span className="xs muted">{person(d.by)?.name}, {formatDate(d.at)}</span></div>
-            <div className="grid small" style={{ gap: 10 }}>
-              <div><p className="xs muted">Vi trodde</p><p>{d.believed || '–'}</p></div>
-              <div><p className="xs muted">Vi såg</p><p>{d.saw || '–'}</p></div>
-              <div><p className="xs muted">Det här ändrades</p><p>{d.changed || '–'}</p></div>
-              <div><p className="xs muted">Härnäst</p><p>{d.next || '–'}</p></div>
-            </div>
-          </div>
-        ))}
-        {role && <button className="btn btn-small" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(!open)}>+ Gör en beslutsanteckning</button>}
-        {open && (
-          <div className="card card-tight stack">
-            <div className="field"><label htmlFor="d-1">Vilket beslut fattade ni?</label><input id="d-1" type="text" value={f.decision} onChange={set('decision')} /></div>
-            <div className="grid">
-              <div className="field"><label htmlFor="d-2">Vad trodde vi innan?</label><textarea id="d-2" rows={2} value={f.believed} onChange={set('believed')} /></div>
-              <div className="field"><label htmlFor="d-3">Vad såg vi?</label><textarea id="d-3" rows={2} value={f.saw} onChange={set('saw')} /></div>
-              <div className="field"><label htmlFor="d-4">Vad ändrades?</label><textarea id="d-4" rows={2} value={f.changed} onChange={set('changed')} /></div>
-              <div className="field"><label htmlFor="d-5">Vad gör vi härnäst?</label><textarea id="d-5" rows={2} value={f.next} onChange={set('next')} /></div>
-            </div>
-            <div className="field"><label htmlFor="d-6">Hur beskriver ni problemet nu?</label><textarea id="d-6" rows={2} value={formulation} onChange={(e) => setFormulation(e.target.value)} /><span className="hint">Ändrar ni formuleringen sparas den som en ny version.</span></div>
-            <button className="btn btn-primary" onClick={() => { addDecision(n.id, f, formulation); setOpen(false); setF({ decision: '', believed: '', saw: '', changed: '', next: '' }); }}>Spara anteckningen</button>
-          </div>
-        )}
+        {n.decisions.length > 0 && <h3 className="small" style={{ fontWeight: 700 }}>Beslut och återblickar</h3>}
+        {n.decisions.map((d) => <RetroView key={d.id} d={d} />)}
+        {role && !showForm && <button className="btn btn-small" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(true)}>+ Gör en återblick eller beslutsanteckning</button>}
+        {showForm && <RetroForm key={retroFor ?? 'ny'} need={n} testId={retroFor || undefined} onDone={() => { setOpen(false); onRetroDone(); }} />}
         <TipCard methodId="beslutsanteckning" context={n.id} />
       </div>
     </details>
@@ -562,9 +572,9 @@ function AssignmentPanel({ need: n }: { need: Need }) {
         <div><p className="xs muted">Mål</p><p>{a.goal}</p></div>
         <div><p className="xs muted">Lokal ledare</p><PersonLine id={a.localLeadId} /></div>
         <div><p className="xs muted">Tid</p><p>{a.timeFromBusiness || '–'} · {a.timeFromSupport || '–'}</p></div>
-        <div><p className="xs muted">Förmågor vi övar på</p><ul style={{ margin: 0, paddingLeft: 18 }}>{a.capabilities.map((c) => <li key={c}>{c}</li>)}</ul></div>
         <div><p className="xs muted">Det verksamheten redan kan</p><p>{a.alreadyCan || '–'}</p></div>
       </div>
+      <Capabilities need={n} />
       {n.milestones.length > 0 && (
         <div className="row">{n.milestones.map((m, i) => <span key={i} className="milestone" title={m.observation}><Icon name="flag" size={16} /> {m.text}</span>)}</div>
       )}
@@ -626,6 +636,7 @@ function AssignmentPanel({ need: n }: { need: Need }) {
       ) : <div className="card card-tight card-wait"><p className="small">Er begäran om mer stöd väntar på beslut från {person(coordinatorId(n))?.name}.</p></div>)}
 
       {a.moreSupport && a.moreSupport.status !== 'vantar' && <p className="small"><strong>Besked om mer stöd:</strong> {a.moreSupport.reply}</p>}
+      {a.closure === 'avslutat' && <Certificate need={n} />}
       {a.closure === 'avslutat' && <AssignmentSummary need={n} inline />}
     </section>
   );

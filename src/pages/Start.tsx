@@ -38,11 +38,11 @@ export default function Start() {
           <p className="muted" style={{ marginTop: 8 }}>Se vem som kan hjälpa till med vad, hur länge och vad det kräver av er.</p>
           <p style={{ marginTop: 18, fontWeight: 600, color: 'var(--action)' }}>Stöd och metoder →</p>
         </Link>
-        <Link to="/stod#metoder" className="card card-link">
+        <Link to="/fall" className="card card-link">
           <span className="icon-box" style={{ background: 'var(--progress-tint)' }}><Icon name="book" color="var(--progress)" /></span>
           <h2 style={{ fontSize: 22, marginTop: 18 }}>Se hur andra gjort</h2>
-          <p className="muted" style={{ marginTop: 8 }}>Metoder och exempel från hela regionen, och kollegor du kan fråga.</p>
-          <p style={{ marginTop: 18, fontWeight: 600, color: 'var(--progress)' }}>Metoder och exempel →</p>
+          <p className="muted" style={{ marginTop: 8 }}>Verkliga fall: vad som hände, vad verksamheten lärde sig och vad nästa team kan pröva.</p>
+          <p style={{ marginTop: 18, fontWeight: 600, color: 'var(--progress)' }}>Läs fallen →</p>
         </Link>
       </section>
 

@@ -15,6 +15,18 @@ Det här är en **fungerande demonstrationsversion**. Den bygger på design- och
 | Lokal arbetsledare | Ta på sig föreslagna steg, registrera ett eget test med observation, bekräfta avslut eller be om mer stöd |
 | Alla | Idag-vy med det som väntar på ens svar, notiser, beslutsanteckningar, hur bilden av problemet ändrats, metodkort med tipstrappa och en profil med egna inställningar |
 
+### Etapp 2: uppdrag och beslut
+
+- **Testslingan:** förändring och förutsägelse med säkerhet i procent. Förutsägelsen låses när testet startar. Därefter mätpunkter i ett kördiagram med mittlinje, där sex punkter i rad på samma sida markeras. Testet avslutas med ett resultat, säkerhet efter och verksamhetens beslut: fortsätta, justera, avsluta eller gå mot införande.
+- **Återblick:** beslutsanteckningen med de fem frågorna och dubbelloopsfrågan, alltså om man ska justera arbetssättet eller ompröva antagandet bakom det.
+- **Vägvalet för införandebeslut:** fem frågor blir steg med ägare och datum. Beslutet sparas med svaren som underlag, inom eget mandat eller lämnat till ledningen.
+- **Uppdragskort:**
+  - Förmågor följs som ”vi övar”, ”med stöd” och ”själva”. ”Själva” kräver något som visar det.
+  - Arbetet som ska visa att verksamheten kan mer själv anges i kortet.
+  - Vid avslut skapas ett avslutsbevis och en återkoppling efter tre månader.
+- **Nästa handling:** en gemensam regel (`src/domain/actions.ts`) gör att Idag, behovets överblick och platsen där handlingen utförs alltid visar samma sak.
+- **Fall** (`#/fall`): avslutade behov med första problembild, det som ändrade den, testet, det verksamheten sedan kunde själv, lärdomen och vad nästa team kan pröva.
+
 ### Översikt, lärande och anpassning
 
 - **Översikt** (`#/oversikt`):
@@ -43,7 +55,7 @@ Kräver [Node.js](https://nodejs.org) 20 eller senare.
 ```bash
 npm install
 npm run dev      # startar på http://localhost:5173
-npm test         # kör domäntesterna (27 tester)
+npm test         # kör domäntesterna (36 tester)
 npm run build    # bygger till mappen dist/
 ```
 

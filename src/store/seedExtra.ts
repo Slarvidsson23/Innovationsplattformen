@@ -1,15 +1,20 @@
 // Fler påhittade behov så att översikter, signaler och mätning har något att visa.
 // Alla personer och behov är påhittade. Inga patient- eller personuppgifter.
-import type { Need, Person } from '../domain/types';
+import type { Need, Person, TestPoint } from '../domain/types';
 
 export const extraPeople: Person[] = [
   { id: 'helena', name: 'Helena Vik', title: 'Avdelningschef, hjärtmottagningen', unit: 'Hälso- och sjukvård', initials: 'HV' },
   { id: 'david', name: 'David Ros', title: 'Sjuksköterska, hjärtmottagningen', unit: 'Hälso- och sjukvård', initials: 'DR' },
   { id: 'fatima', name: 'Fatima Nur', title: 'Enhetschef, vårdcentralen Norr', unit: 'Primärvård', initials: 'FN' },
+  { id: 'sofia', name: 'Sofia Berg', title: 'Bibliotekarie, kulturhuset', unit: 'Kultur och bildning', initials: 'SB' },
   { id: 'lars', name: 'Lars Öst', title: 'Enhetschef, kundservice', unit: 'Trafik och samhälle', initials: 'LÖ' },
 ];
 
 type D = (n: number) => string;
+
+/** Ett värde per vecka, där sista värdet ligger `endDaysAgo` dagar bakåt (negativt = i det förflutna). */
+const weekly = (d: D, values: number[], endOffset: number): TestPoint[] =>
+  values.map((value, i) => ({ at: d(endOffset - 7 * (values.length - 1 - i)), value }));
 
 const base = (over: Partial<Need> & Pick<Need, 'id' | 'title' | 'status' | 'authorId' | 'unit' | 'theme'>): Need => ({
   createdAt: '', answers: {}, formulations: [], participants: [], sharedWith: [], commitments: [], handovers: [], decisions: [], milestones: [],
@@ -55,7 +60,19 @@ export function extraNeeds(d: D, iso: D): Need[] {
         goal: 'Minska uteblivna återbesök och lära avdelningen att testa själv.', localLeadId: 'david',
         capabilities: ['Avdelningen planerar och tolkar ett test', 'Avdelningen följer data över tid'], alreadyCan: 'Avdelningen följer upp väntetider.',
         endDate: d(40), timeFromBusiness: 'David 3 timmar i veckan', timeFromSupport: 'Erik 2 timmar i veckan', closure: 'pagar', observations: [],
+        proofWork: 'Avdelningen planerar och tolkar test 2 utan stöd.',
+        capabilityStatus: {
+          'Avdelningen planerar och tolkar ett test': { state: 'med_stod', evidence: 'David skrev förutsägelsen själv. Erik hjälpte till med måttet.', at: iso(-28), by: 'david' },
+        },
       },
+      tests: [{
+        id: 'test-kallelse', change: 'Ny kallelse där ombokningen står först, med direktnummer',
+        prediction: 'Vi tror att uteblivna återbesök minskar från ungefär 20 till 12 per vecka inom fyra veckor.',
+        measure: 'Uteblivna återbesök per vecka', confidenceBefore: 55, ownerId: 'david', createdBy: 'david', createdAt: iso(-30),
+        plannedEnd: d(-1), startedAt: iso(-28), status: 'pagar',
+        baseline: weekly(d, [21, 18, 22, 19, 20, 23, 19, 21], -35),
+        points: weekly(d, [17, 15, 14, 13], -7),
+      }],
       milestones: [{ at: iso(-45), text: 'Första intervjun gjord' }, { at: iso(-30), text: 'Verksamheten tar över nästa moment' }],
     }),
     base({
@@ -162,8 +179,85 @@ export function extraNeeds(d: D, iso: D): Need[] {
         goal: 'Färre tappade uppgifter vid skiftbyte.', localLeadId: 'david', capabilities: ['Avdelningen observerar och testar själv'], alreadyCan: '',
         endDate: d(-60), timeFromBusiness: '', timeFromSupport: '', closure: 'avslutat', closureProposedBy: 'erik', closureConfirmedBy: 'helena',
         nextTimeAnswer: 'Observera innan ni bestämmer vad problemet är. Vår första formulering var fel.', observations: ['Avdelningen justerade strukturen själv efter testet.'],
+        certificateAt: iso(-60),
+        capabilityStatus: { 'Avdelningen observerar och testar själv': { state: 'sjalva', evidence: 'Avdelningen gjorde en andra observation och justerade strukturen utan stöd.', at: iso(-62), by: 'david' } },
       },
+      tests: [{
+        id: 'test-skift', change: 'Fast struktur för rapporten vid skiftbyte', prediction: 'Vi tror att tappade uppgifter halveras, från ungefär åtta till fyra per vecka.',
+        measure: 'Uppgifter som fick efterfrågas efter rapporten, per vecka', confidenceBefore: 40, ownerId: 'david', createdBy: 'david', createdAt: iso(-118),
+        plannedEnd: iso(-90).slice(0, 10), startedAt: iso(-116), status: 'beslutat',
+        baseline: weekly(d, [8, 9, 7, 8, 10, 8], -118), points: weekly(d, [5, 4, 4, 3, 4, 3, 4], -90),
+        result: 'Färre uppgifter fick efterfrågas varje vecka. Rapporten blev inte kortare, men det som tappades fick en fast plats.',
+        predictionHeld: 'ja', confidenceAfter: 80, decision: 'fortsatt', decisionText: 'Strukturen blir arbetssätt på avdelningen.', decidedBy: 'helena', decidedAt: iso(-88),
+      }],
       milestones: [{ at: iso(-90), text: 'Verksamheten har lett ett eget test', observation: 'Avdelningen justerade strukturen själv efter testet.' }],
+    }),
+    base({
+      id: 'behov-bibliotek', title: 'Reserverade böcker hämtas inte ut', status: 'avslutad', authorId: 'sofia',
+      unit: 'Kultur och bildning', theme: 'Tillgänglighet', createdAt: d(-180), submittedAt: d(-179),
+      answers: {
+        vem: { text: 'Låntagare som reserverat en bok på kulturhusets bibliotek.', unknown: false },
+        idag: { text: 'Var tredje reserverad bok hämtas aldrig ut och går tillbaka efter en vecka.', unknown: false },
+        sett: { text: 'Andelen ej hämtade reservationer har legat runt 30 procent i ett år.', unknown: false },
+      },
+      formulations: [
+        { text: 'Låntagare glömmer att hämta sina böcker.', at: iso(-180), by: 'sofia' },
+        { text: 'Låntagare vet inte att boken har kommit, eftersom besked bara syns i appen.', at: iso(-150), by: 'sofia', reason: 'Samtal med tio låntagare vid disken.' },
+      ],
+      participants: [{ personId: 'omar', role: 'helhetsagare' }, { personId: 'sofia', role: 'lokal' }, { personId: 'erik', role: 'samordnare' }],
+      besked: { type: 'coachning', reason: 'Tydligt mått och ett team som ville lära sig testa.', nextStep: 'Prata med låntagare och testa ett nytt besked.', givenBy: 'erik', at: d(-172) },
+      commitments: [
+        { id: 'bi-1', what: 'Prata med tio låntagare vid disken', ownerId: 'sofia', status: 'klart', due: d(-155) },
+        { id: 'bi-i1', kind: 'infor', what: 'Vem äger nyttan, och vem bär kostnaden?', ownerId: 'omar', status: 'klart', due: d(-100), answer: 'Biblioteket får nyttan. Sms-kostnaden är liten och ryms i budgeten.' },
+        { id: 'bi-i2', kind: 'infor', what: 'Vad vet vi om användning, effekt, kostnad och oönskade följder, och på vilken nivå gäller resultaten?', ownerId: 'omar', status: 'klart', due: d(-95), answer: 'Effekten syns på ett bibliotek under sju veckor. Inga klagomål. Resultatet gäller vårt bibliotek.' },
+        { id: 'bi-i3', kind: 'infor', what: 'Vilken finansiering och förvaltning krävs efter införandet?', ownerId: 'omar', status: 'klart', due: d(-90), answer: 'Funktionen finns redan i bibliotekssystemet. Systemförvaltningen slår på den.' },
+        { id: 'bi-i4', kind: 'infor', what: 'Vilka specialistbesked behövs, till exempel juridik, dataskydd, informationssäkerhet eller upphandling?', ownerId: 'erik', status: 'klart', due: d(-88), answer: 'Dataskyddsombudet: telefonnummer finns redan i låntagarregistret för det här ändamålet. Inget nytt behövs.' },
+        { id: 'bi-i5', kind: 'infor', what: 'Vem fattar beslutet, och på vilken nivå?', ownerId: 'omar', status: 'klart', due: d(-85), answer: 'Enhetschefen, inom eget mandat.' },
+      ],
+      handovers: [{
+        id: 'ov-bib', fromId: 'erik', toId: 'maria', status: 'klar', due: d(-92), confirmedDue: d(-94),
+        question: 'Får biblioteket skicka sms om reservationer till låntagarens telefonnummer?', wantedAnswer: 'Råd om ändamålet täcks. Beslutet fattas av verksamheten.',
+        answer: 'Ja, numret är insamlat för meddelanden om lån och reservationer.',
+        supplements: [], history: [{ at: iso(-98), by: 'erik', action: 'skickad' }, { at: iso(-97), by: 'maria', action: 'bekrafta' }, { at: iso(-93), by: 'maria', action: 'besvara' }],
+      }],
+      tests: [{
+        id: 'test-bib', change: 'Sms med hyllnummer när boken kommit, utöver beskedet i appen',
+        prediction: 'Vi tror att andelen ej hämtade reservationer går från 30 till 15 procent på fyra veckor.',
+        measure: 'Andel ej hämtade reservationer per vecka, procent', confidenceBefore: 50, ownerId: 'sofia', createdBy: 'sofia', createdAt: iso(-150),
+        plannedEnd: iso(-105).slice(0, 10), startedAt: iso(-148), status: 'beslutat',
+        baseline: weekly(d, [31, 28, 33, 30, 29, 32, 30, 31], -150), points: weekly(d, [22, 20, 19, 21, 18, 20, 19], -105),
+        result: 'Andelen sjönk till ungefär 20 procent och höll sig där i sju veckor. Inte så lågt som vi trodde, men sju veckor i rad under mittlinjen.',
+        predictionHeld: 'delvis', confidenceAfter: 75, decision: 'infor', decisionText: 'Effekten är tydlig och kostnaden liten. Vi vill göra det till ordinarie arbetssätt.', decidedBy: 'omar', decidedAt: iso(-103),
+      }],
+      decisions: [
+        {
+          id: 'bid-1', at: iso(-102), by: 'sofia', kind: 'aterblick', testId: 'test-bib', decision: 'Gå vidare mot införande: sms med hyllnummer',
+          believed: 'Att låntagarna glömde att hämta.', saw: 'De visste inte att boken hade kommit. Sms gav en tydlig minskning, men inte en halvering.',
+          otherExplanations: 'Sommaren kan ha påverkat. Vi jämförde därför med samma veckor året innan, och skillnaden höll.',
+          canChange: 'Om andelen går tillbaka över 25 procent i fyra veckor i rad.', whoNeedsToKnow: 'Systemförvaltningen och de andra biblioteken i regionen.',
+          changed: 'Beskedet går dit låntagaren redan tittar.', next: 'Vägvalet för införande.',
+          doubleLoop: 'ompröva', doubleLoopText: 'Regeln att besked bara skickas i appen. Den byggde på antagandet att alla använder appen.',
+        },
+        { id: 'bid-2', at: iso(-84), by: 'omar', kind: 'infor', decision: 'Sms med hyllnummer blir ordinarie arbetssätt från och med nästa månad.', level: 'verksamheten', basis: 'Test i sju veckor, specialistbesked från dataskyddsombudet och svar på vägvalets fem frågor.', believed: '', saw: '', changed: '', next: '' },
+      ],
+      implementation: { startedAt: iso(-103), startedBy: 'omar', testId: 'test-bib', decisionId: 'bid-2' },
+      assignment: {
+        goal: 'Fler hämtar ut sina reservationer, och biblioteket kan testa själv nästa gång.', localLeadId: 'sofia',
+        capabilities: ['Teamet skriver en förutsägelse och följer data över tid', 'Teamet förbereder ett införandebeslut'],
+        alreadyCan: 'Biblioteket följer utlåning varje månad.', proofWork: 'Biblioteket testar själv nästa förändring av låneflödet.',
+        endDate: d(-80), timeFromBusiness: 'Sofia 3 timmar i veckan', timeFromSupport: 'Erik 2 timmar i veckan',
+        closure: 'avslutat', closureProposedBy: 'erik', closureConfirmedBy: 'omar', certificateAt: iso(-80),
+        nextTimeAnswer: 'Fråga var låntagarna faktiskt tittar innan ni väljer kanal. Och skriv förutsägelsen med ett tal, då blir det tydligt när den bara delvis håller.',
+        observations: ['Sofia planerade och genomförde ett andra test av påminnelser om lånetid utan stöd.'],
+        capabilityStatus: {
+          'Teamet skriver en förutsägelse och följer data över tid': { state: 'sjalva', evidence: 'Sofia planerade och tolkade test 2 om lånetid utan stöd.', at: iso(-82), by: 'sofia' },
+          'Teamet förbereder ett införandebeslut': { state: 'med_stod', evidence: 'Omar besvarade vägvalets frågor. Erik hjälpte till med specialistfrågan.', at: iso(-82), by: 'omar' },
+        },
+      },
+      milestones: [
+        { at: iso(-155), text: 'Första intervjun gjord' }, { at: iso(-103), text: 'Första testet genomfört och beslutat' },
+        { at: iso(-82), text: 'Verksamheten har lett ett eget test', observation: 'Sofia planerade och genomförde ett andra test av påminnelser om lånetid utan stöd.' },
+      ],
     }),
   ];
 }

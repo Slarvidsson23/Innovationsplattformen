@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
 import { answerExercise, INTERVALS, learningPaths, nextStep, pickExercise } from '../domain/learning';
 import { lensFor } from '../domain/adapt';
+import { allActions, type Action } from '../domain/actions';
 import { METHODS, methodById } from '../content/methods';
 import { formatDate } from '../domain/util';
 import { Icon } from '../components/ui';
@@ -11,7 +12,9 @@ export default function Learning() {
   const { db, me, prefs } = useStore();
   if (!me) return <div className="page page-narrow"><h1 className="h1">Lärande</h1><p className="lead">Logga in uppe till höger för att se din lärresa.</p></div>;
   const paths = learningPaths(db, me.id, prefs);
-  const next = nextStep(paths);
+  const lens0 = lensFor(db, me.id, prefs);
+  const next = nextStep(paths, lens0);
+  const work = allActions(db, me.id)[0];
   const lessons = db.needs.filter((n) => n.assignment?.nextTimeAnswer);
   const lens = lensFor(db, me.id, prefs);
   const forMe = METHODS.filter((m) => m.for.includes(lens));
@@ -24,7 +27,14 @@ export default function Learning() {
       </div>
       <div className="split">
         <div className="main stack-lg">
-          {next && (
+          {work ? (
+            <section className="card card-dark stack" aria-labelledby="nasta">
+              <p className="eyebrow">Ditt nästa steg i arbetet · {work.kind}</p>
+              <h2 id="nasta" className="h2" style={{ fontSize: 22, color: '#fff' }}>{work.title}</h2>
+              <p className="small" style={{ color: '#D5DEE8' }}>{work.needTitle}. {TOPIC_PATH[work.topic ?? ''] ? `Det bygger erfarenhet i ”${TOPIC_PATH[work.topic ?? '']}”.` : 'Lärresan nedan visar vad du har gjort hittills.'}</p>
+              <Link to={`/behov/${work.needId}?till=${work.anchor}`} className="btn" style={{ alignSelf: 'flex-start' }}>Gör det nu</Link>
+            </section>
+          ) : next && (
             <section className="card card-dark stack" aria-labelledby="nasta">
               <p className="eyebrow">Nästa steg i din lärresa · {next.path.title}</p>
               <h2 id="nasta" className="h2" style={{ fontSize: 22, color: '#fff' }}>{next.step.text}</h2>
@@ -63,7 +73,7 @@ export default function Learning() {
             {lessons.map((n) => (
               <blockquote key={n.id} className="card card-tight lesson">
                 <p style={{ fontSize: 17 }}>”{n.assignment!.nextTimeAnswer}”</p>
-                <footer className="xs muted" style={{ marginTop: 8 }}>{n.title} · {n.unit}</footer>
+                <footer className="xs muted" style={{ marginTop: 8 }}>{n.title} · {n.unit} · <Link to={`/fall/${n.id}`}>Läs hela fallet</Link></footer>
               </blockquote>
             ))}
           </section>
@@ -81,13 +91,23 @@ export default function Learning() {
   );
 }
 
-/** Dagens övning: en fråga, med repetition efter 1, 3, 7, 14 och 30 dagar. */
-export function Exercise({ compact }: { compact?: boolean }) {
-  const { prefs, setPrefs, me } = useStore();
-  const [picked] = useState(() => pickExercise(METHODS.map((m) => m.id), prefs));
+const TOPIC_PATH: Record<string, string> = { test: 'Pröva i liten skala', aterblick: 'Lära tillsammans', beslut: 'Lära tillsammans', intervju: 'Förstå problemet', infor: 'Pröva i liten skala', overlamning: 'Hålla ihop arbetet' };
+const TOPIC_METHODS: Record<NonNullable<Action['topic']>, string[]> = { test: ['test', 'styrdiagram', 'premortem'], aterblick: ['beslutsanteckning'], beslut: ['beslutsanteckning', 'trygghet'], intervju: ['intervju'], infor: ['oversikt', 'nytta'], overlamning: ['omdaplan'] };
+
+/** Dagens övning: en fråga, med repetition efter 1, 3, 7, 14 och 30 dagar. Väljs efter roll och det arbete personen har framför sig. */
+export function Exercise({ compact, topic }: { compact?: boolean; topic?: Action['topic'] }) {
+  const { prefs, setPrefs, me, db } = useStore();
+  const [picked] = useState(() => {
+    if (!me) return undefined;
+    const lens = lensFor(db, me.id, prefs);
+    const forRole = METHODS.filter((m) => m.for.includes(lens)).map((m) => m.id);
+    const fromWork = topic ? TOPIC_METHODS[topic].filter((id) => forRole.includes(id) || lens === 'ledare' || lens === 'chef') : [];
+    return pickExercise(fromWork, prefs) ?? pickExercise(forRole, prefs);
+  });
   const [chosen, setChosen] = useState<number | null>(null);
   const m = picked ? methodById(picked) : undefined;
   if (!me) return null;
+  if (!prefs.exercises) return compact ? null : <section className="card card-tight stack"><p className="eyebrow">Dagens övning</p><p className="small">Övningarna är avstängda. Du kan slå på dem i <Link to="/profil">din profil</Link>.</p></section>;
   if (!m) {
     const upcoming = Object.entries(prefs.practice).sort((a, b) => a[1].due.localeCompare(b[1].due))[0];
     return (
@@ -103,7 +123,7 @@ export function Exercise({ compact }: { compact?: boolean }) {
   const box = prefs.practice[m.id]?.box ?? 0;
   return (
     <section className="card card-tight stack" aria-labelledby="ovning" style={{ borderColor: '#C8DAF1' }}>
-      <p className="eyebrow" style={{ color: 'var(--action)' }}>Dagens övning · en minut</p>
+      <p className="eyebrow" style={{ color: 'var(--action)' }}>Frivillig övning · en minut</p>
       <h2 id="ovning" style={{ fontSize: 16, fontWeight: 700 }}>{m.quiz.q}</h2>
       <div className="stack" style={{ gap: 8 }}>
         {m.quiz.options.map((o, i) => (

@@ -48,7 +48,12 @@ export default function Profile() {
         )}
         <p className="xs muted">Slutsatserna bygger bara på dina egna val i verktyget. De visas för dig och ingen annan.</p>
       </section>
-      <section className="card stack"><h2 className="h2">Tips och handledning</h2>{radio('tips', [['manga', 'Visa tips när de passar'], ['fa', 'Visa färre tips'], ['av', 'Inga tips']])}</section>
+      <section className="card stack"><h2 className="h2">Tips i arbetet</h2><p className="small muted">Tips visas där du arbetar, kopplade till det du gör just då.</p>{radio('tips', [['manga', 'Visa tips när de passar'], ['fa', 'Visa färre tips'], ['av', 'Inga tips']])}</section>
+      <section className="card stack">
+        <h2 className="h2">Frivillig övning</h2>
+        <p className="small muted">En fråga om dagen som tar en minut, vald efter din roll och det du arbetar med. Den är skild från tipsen och kan stängas av för sig.</p>
+        <label className={`checkbox ${prefs.exercises ? 'checked' : ''}`}><input type="checkbox" checked={prefs.exercises} onChange={(e) => setPrefs({ exercises: e.target.checked })} /> <span>Visa dagens övning</span></label>
+      </section>
       <section className="card stack"><h2 className="h2">Detaljnivå</h2>{radio('detail', [['kort', 'Kort: visa det viktigaste först'], ['utforlig', 'Utförlig: visa mer direkt']])}</section>
       <section className="card stack"><h2 className="h2">Notiser</h2>{radio('digest', [['direkt', 'Direkt'], ['dagligen', 'Samlat en gång om dagen'], ['veckovis', 'Samlat en gång i veckan']])}</section>
       <section className="card stack">

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
 import { QUESTIONS, adviseNextStep, suggestTitle } from '../domain/guide';
 import type { Answer, Need } from '../domain/types';
@@ -19,9 +19,20 @@ export default function Guide() {
   const store = useStore();
   const { me, saveDraft, submitNeed, shareDraft, db } = store;
   const nav = useNavigate();
+  const [params] = useSearchParams();
   const existing = id ? store.need(id) : undefined;
-  const [draft, setDraft] = useState<Need>(() => existing ?? newDraft(me?.id ?? 'enhet'));
-  const [step, setStep] = useState(() => (existing ? QUESTIONS.length : 0));
+  // Utan adress till ett visst utkast fortsätter guiden där personen slutade, om hen inte bett om ett nytt.
+  const resumed = !id && params.get('ny') !== '1'
+    ? (me ? db.needs.filter((n) => n.status === 'utkast' && n.authorId === me.id) : store.deviceDrafts).slice().sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0]
+    : undefined;
+  const [draft, setDraft] = useState<Need>(() => existing ?? resumed ?? newDraft(me?.id ?? 'enhet'));
+  const [step, setStep] = useState(() => {
+    const d = existing ?? resumed;
+    if (!d) return 0;
+    const i = QUESTIONS.findIndex((q) => !d.answers[q.id]?.text.trim() && !d.answers[q.id]?.unknown);
+    return existing || i < 0 ? QUESTIONS.length : i;
+  });
+  const [showResumed, setShowResumed] = useState(!!resumed);
   const [submitted, setSubmitted] = useState<Need | null>(null);
   const [shareWith, setShareWith] = useState('');
   const first = useRef(true);
@@ -66,6 +77,12 @@ export default function Guide() {
           <button className="btn btn-small" onClick={() => (step === 0 ? nav(-1) : setStep(step - 1))}>← Tillbaka</button>
           <span className="xs muted" role="status">{Object.keys(draft.answers).length ? (me ? 'Sparas i ditt konto' : 'Sparas på den här enheten') : 'Inget sparat än'}</span>
         </div>
+        {showResumed && (
+          <div className="card card-tight card-tint row between" role="status">
+            <span className="small">Du fortsätter där du slutade, med ”{draft.title || suggestTitle(draft.answers)}”.</span>
+            <span className="row" style={{ gap: 6 }}><button className="btn btn-small btn-ghost" onClick={() => setShowResumed(false)}>Okej</button><button className="btn btn-small" onClick={() => { nav('/guide?ny=1'); window.location.reload(); }}>Börja ett nytt behov</button></span>
+          </div>
+        )}
         <div className="dots" aria-hidden="true">{QUESTIONS.map((x, i) => <span key={x.id} className={i <= step ? 'on' : ''} />)}</div>
         <div className="stack">
           <p className="small" style={{ fontWeight: 600, color: 'var(--action)' }}>Fråga {step + 1} av {QUESTIONS.length}</p>
@@ -89,6 +106,12 @@ export default function Guide() {
 
   return (
     <div className="page page-narrow stack-lg">
+        {showResumed && (
+          <div className="card card-tight card-tint row between" role="status">
+            <span className="small">Du fortsätter där du slutade, med ”{draft.title || suggestTitle(draft.answers)}”.</span>
+            <span className="row" style={{ gap: 6 }}><button className="btn btn-small btn-ghost" onClick={() => setShowResumed(false)}>Okej</button><button className="btn btn-small" onClick={() => { nav('/guide?ny=1'); window.location.reload(); }}>Börja ett nytt behov</button></span>
+          </div>
+        )}
       <div>
         <h1 className="h1" style={{ fontSize: 28 }}>Det här är ditt utkast. Du har ännu inte skickat det till någon.</h1>
         <p className="small muted" style={{ marginTop: 6 }}>{savedWhere}</p>

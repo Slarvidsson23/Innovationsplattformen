@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
 import { metrics, signals, visibleInOverview, waitingBySupport, weeklySeries, type Signal } from '../domain/insights';
@@ -72,6 +73,7 @@ export default function Overview() {
                 <p className="small"><b>Det vi ser:</b> {s.seen}</p>
                 <p className="small"><b>Varför det spelar roll:</b> {s.why}</p>
                 <p className="small"><b>Förslag:</b> {s.suggestion}</p>
+                <Watch signalId={s.id} />
                 <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
                   {s.needIds.map((id) => { const n = db.needs.find((x) => x.id === id)!; return <li key={id}>{visibleInOverview(n, me) ? <Link to={`/behov/${id}`}>{n.title}</Link> : <span className="muted">Ett behov i {n.unit}</span>}</li>; })}
                 </ul>
@@ -84,6 +86,32 @@ export default function Overview() {
       {t === 'matning' && <Measures />}
     </div>
   );
+}
+
+/** Bevakning: från signal till vem som bevakar, vad som skulle få oss att agera och vilket beslut den kan påverka. */
+function Watch({ signalId }: { signalId: string }) {
+  const { db, me, person, watchSignal } = useStore();
+  const w = db.signalWatches?.[signalId];
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ trigger: '', decision: '' });
+  if (w) {
+    return (
+      <div className="card card-tight stack" style={{ background: 'var(--sunk)', gap: 4 }}>
+        <p className="xs" style={{ fontWeight: 700 }}>Bevakas av {person(w.ownerId)?.name}</p>
+        <p className="small"><b>Vi agerar om:</b> {w.trigger}</p>
+        <p className="small"><b>Kan påverka beslutet:</b> {w.decision}</p>
+        {me?.id === w.ownerId && <button className="btn btn-small btn-ghost" style={{ alignSelf: 'flex-start', padding: 0 }} onClick={() => watchSignal(signalId, null)}>Sluta bevaka</button>}
+      </div>
+    );
+  }
+  if (!me) return null;
+  return open ? (
+    <div className="card card-tight stack" style={{ background: 'var(--sunk)' }}>
+      <div className="field"><label htmlFor={`trig-${signalId}`}>Vad skulle få oss att agera?</label><input id={`trig-${signalId}`} type="text" value={f.trigger} onChange={(e) => setF({ ...f, trigger: e.target.value })} placeholder="Till exempel: ett fjärde behov om samma sak" /></div>
+      <div className="field"><label htmlFor={`dec-${signalId}`}>Vilket beslut kan signalen påverka?</label><input id={`dec-${signalId}`} type="text" value={f.decision} onChange={(e) => setF({ ...f, decision: e.target.value })} placeholder="Till exempel: om temat blir ett strategiskt uppdrag" /></div>
+      <div className="row"><button className="btn btn-small btn-primary" onClick={() => { watchSignal(signalId, f); if (f.trigger.trim() && f.decision.trim()) setOpen(false); }}>Bevaka</button><button className="btn btn-small btn-ghost" onClick={() => setOpen(false)}>Avbryt</button></div>
+    </div>
+  ) : <button className="btn btn-small" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(true)}>Bevaka signalen</button>;
 }
 
 function Measures() {

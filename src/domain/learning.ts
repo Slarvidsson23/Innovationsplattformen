@@ -1,7 +1,7 @@
 // Lärresan och övningar. Milstolpar visar vad man har gjort, aldrig poäng, nivåer eller topplistor.
 // Övningarna bygger på hämtningsövning och utspridd repetition.
 
-import type { Database, ISODate, Preferences } from './types';
+import type { Database, ISODate, Preferences, RoleLens } from './types';
 import { addDays, todayISO } from './util';
 
 export interface Step { id: string; text: string; done: boolean; how: string; link?: string }
@@ -23,6 +23,10 @@ export function learningPaths(db: Database, personId: string, prefs: Preferences
   const gaveBesked = live.some((n) => n.besked?.givenBy === personId);
   const answeredInTime = live.some((n) => n.handovers.some((h) => h.toId === personId && h.history.some((e) => e.by === personId && e.action !== 'skickad' && e.at.slice(0, 10) <= h.due)));
   const firstMyNeed = live.find((n) => n.participants.some((p) => p.personId === personId));
+  const predicted = live.some((n) => (n.tests ?? []).some((t) => t.createdBy === personId || t.ownerId === personId));
+  const decidedTest = live.some((n) => (n.tests ?? []).some((t) => t.decidedBy === personId));
+  const retro = live.some((n) => n.decisions.some((d) => d.by === personId && d.kind === 'aterblick'));
+  const testNeed = live.find((n) => n.participants.some((p) => p.personId === personId && (p.role === 'lokal' || p.role === 'helhetsagare')) && n.status === 'pagar');
 
   const paths: Path[] = [
     {
@@ -37,13 +41,16 @@ export function learningPaths(db: Database, personId: string, prefs: Preferences
       id: 'prova', title: 'Pröva i liten skala', why: 'Små tester med en förutsägelse visar mer än stora planer, och det går att ångra sig.',
       steps: [
         { id: 'atagande', text: 'Slutfört ett åtagande som någon väntade på', done: doneCommitment, how: 'Markera ett åtagande som klart.', link: '/idag' },
+        { id: 'forutsagelse', text: 'Skrivit en förutsägelse innan ett test', done: predicted, how: 'Planera ett test och skriv vad ni tror kommer att hända.', link: testNeed ? `/behov/${testNeed.id}?till=tester` : undefined },
+        { id: 'testbeslut', text: 'Fattat ett beslut utifrån ett test', done: decidedTest, how: 'Besluta om testet: fortsätta, justera, avsluta eller gå mot införande.', link: testNeed ? `/behov/${testNeed.id}?till=tester` : undefined },
         { id: 'egettest', text: 'Lett ett eget test och skrivit vad ni såg', done: ownTest, how: 'Registrera testet i uppdragsöverenskommelsen.', link: firstMyNeed ? `/behov/${firstMyNeed.id}` : undefined },
       ],
     },
     {
       id: 'lara', title: 'Lära tillsammans', why: 'Strukturerad reflektion efter verkliga händelser förbättrar teams resultat.',
       steps: [
-        { id: 'beslut', text: 'Gjort en beslutsanteckning', done: decision, how: 'Skriv vad ni trodde, såg, ändrade och gör härnäst.', link: firstMyNeed ? `/behov/${firstMyNeed.id}` : undefined },
+        { id: 'beslut', text: 'Gjort en beslutsanteckning', done: decision, how: 'Skriv vad ni trodde, såg, ändrade och gör härnäst.', link: firstMyNeed ? `/behov/${firstMyNeed.id}?till=aterblick` : undefined },
+        { id: 'aterblick', text: 'Frågat om ni behöver ompröva antagandet, inte bara arbetssättet', done: retro, how: 'Gör en återblick efter ett test och svara på dubbelloopsfrågan.', link: firstMyNeed ? `/behov/${firstMyNeed.id}?till=aterblick` : undefined },
         { id: 'ovning', text: 'Gjort tre korta övningar', done: practised >= 3, how: 'Dagens övning tar en minut.', link: '/larande' },
         { id: 'lardom', text: 'Delat en lärdom vid avslut', done: lessonShared, how: 'Svara på ”vad gör ni annorlunda nästa gång?” när stödet avslutas.' },
       ],
@@ -61,8 +68,15 @@ export function learningPaths(db: Database, personId: string, prefs: Preferences
   return paths;
 }
 
-export function nextStep(paths: Path[]): { path: Path; step: Step } | undefined {
-  for (const path of paths) {
+const PATH_ORDER: Record<RoleLens, string[]> = {
+  ledare: ['prova', 'lara', 'forsta', 'hallaihop'], chef: ['prova', 'lara', 'forsta', 'hallaihop'],
+  samordnare: ['hallaihop', 'lara', 'prova', 'forsta'], specialist: ['hallaihop', 'lara', 'prova', 'forsta'], medarbetare: ['forsta', 'prova', 'lara', 'hallaihop'],
+};
+
+/** Nästa steg i lärresan, i den ordning som passar personens arbete. */
+export function nextStep(paths: Path[], lens: RoleLens = 'medarbetare'): { path: Path; step: Step } | undefined {
+  const ordered = [...paths].sort((a, b) => PATH_ORDER[lens].indexOf(a.id) - PATH_ORDER[lens].indexOf(b.id));
+  for (const path of ordered) {
     const step = path.steps.find((s) => !s.done);
     if (step) return { path, step };
   }

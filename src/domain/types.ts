@@ -76,6 +76,10 @@ export interface Commitment {
   due?: ISODate;
   prepares?: string;
   reason?: string;
+  /** Steg i vägvalet för införandebeslut, eller återkoppling efter stödet. */
+  kind?: 'moment' | 'infor' | 'uppfoljning';
+  /** Svar eller underlag när ett steg i vägvalet är klart. */
+  answer?: string;
 }
 
 export type HandoverStatus = 'skickad' | 'bekraftad' | 'inte_nu' | 'inte_vi' | 'tillbakalamnad' | 'klar';
@@ -112,6 +116,7 @@ export interface Handover {
   history: HandoverEvent[];
 }
 
+/** Beslutsanteckningen och återblicken är samma sak, så att ingen skriver samma sak två gånger. */
 export interface DecisionNote {
   id: string;
   at: ISODate;
@@ -121,7 +126,49 @@ export interface DecisionNote {
   saw: string;
   changed: string;
   next: string;
+  /** De fem frågorna: vilka andra förklaringar finns, vad kan ändra beslutet, vem behöver vara med eller veta. */
+  otherExplanations?: string;
+  canChange?: string;
+  whoNeedsToKnow?: string;
+  /** Dubbelloopsfrågan: justera arbetssättet, eller ompröva antagandet, regeln eller målet bakom det? */
+  doubleLoop?: 'justera' | 'ompröva';
+  doubleLoopText?: string;
+  testId?: string;
+  kind?: 'beslut' | 'aterblick' | 'infor';
+  level?: 'verksamheten' | 'ledningen';
+  basis?: string;
 }
+
+export interface TestPoint { at: ISODate; value: number; note?: string }
+
+export type TestStatus = 'planerat' | 'pagar' | 'klart' | 'beslutat';
+export type TestDecision = 'fortsatt' | 'justera' | 'avsluta' | 'infor';
+
+/** Ett litet test med förutsägelse. Förutsägelsen låses när testet startar. */
+export interface Test {
+  id: string;
+  change: string;
+  prediction: string;
+  measure: string;
+  confidenceBefore: number;
+  ownerId: string;
+  createdBy: string;
+  createdAt: ISODate;
+  plannedEnd: ISODate;
+  startedAt?: ISODate;
+  baseline: TestPoint[];
+  points: TestPoint[];
+  status: TestStatus;
+  result?: string;
+  predictionHeld?: 'ja' | 'delvis' | 'nej';
+  confidenceAfter?: number;
+  decision?: TestDecision;
+  decisionText?: string;
+  decidedBy?: string;
+  decidedAt?: ISODate;
+}
+
+export type CapabilityState = 'ovar' | 'med_stod' | 'sjalva';
 
 export type ClosureState = 'pagar' | 'foreslaget' | 'avslutat';
 
@@ -148,6 +195,11 @@ export interface Assignment {
   nextTimeAnswer?: string;
   observations: string[];
   moreSupport?: SupportRequest;
+  /** Vilket konkret arbete som ska visa att verksamheten kan göra mer själv. */
+  proofWork?: string;
+  /** Uppföljning per avtalad förmåga. Inget betyg, bara vad som visar det. */
+  capabilityStatus?: Record<string, { state: CapabilityState; evidence?: string; at: ISODate; by: string }>;
+  certificateAt?: ISODate;
 }
 
 export interface Need {
@@ -171,6 +223,11 @@ export interface Need {
   pause?: { condition: string; ownerId: string; until: ISODate };
   nextDecision?: { what: string; byId: string; due: ISODate };
   milestones: { at: ISODate; text: string; observation?: string }[];
+  tests?: Test[];
+  /** Vägvalet för införandebeslut. Stegen är åtaganden av typen 'infor'. */
+  implementation?: { startedAt: ISODate; startedBy: string; testId?: string; decisionId?: string };
+  /** Den som tagit emot ett besked och tagit nästa steg själv. */
+  beskedAck?: { by: string; at: ISODate; asCommitment: boolean };
 }
 
 export interface AppEvent {
@@ -200,6 +257,8 @@ export interface Preferences {
   inferenceOff: string[];
   /** Övningar med utspridd repetition (Leitner-lådor). */
   practice: Record<string, { box: number; due: ISODate; answered: number; correct: number }>;
+  /** Frivillig träning, en fråga om dagen. Skild från tipsen i arbetet. */
+  exercises: boolean;
 }
 
 export type RoleLens = 'samordnare' | 'specialist' | 'chef' | 'ledare' | 'medarbetare';
@@ -211,4 +270,6 @@ export interface Database {
   needs: Need[];
   events: AppEvent[];
   preferences: Record<string, Preferences>;
+  /** Bevakning av signaler: vem bevakar, vad som skulle få oss att agera och vilket beslut det kan påverka. */
+  signalWatches?: Record<string, { ownerId: string; trigger: string; decision: string; at: ISODate }>;
 }

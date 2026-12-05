@@ -1,0 +1,119 @@
+// Casebanken: avslutade behov som andra kan lära av.
+// Varje fall visar första problembilden, vad som ändrade den, vad teamet prövade och vad det sedan kunde göra självt.
+import { Link, useParams } from 'react-router-dom';
+import { useStore } from '../store/StoreContext';
+import type { Need } from '../domain/types';
+import { tests } from '../domain/stage2';
+import { formatDate } from '../domain/util';
+import { RunChart, DECISION_LABEL } from './Stage2';
+import { Icon } from '../components/ui';
+
+export function isCase(n: Need) {
+  return n.status === 'avslutad' && !!n.assignment?.nextTimeAnswer;
+}
+
+export default function Cases() {
+  const { db } = useStore();
+  const { id } = useParams();
+  const cases = db.needs.filter(isCase);
+  const c = id ? cases.find((x) => x.id === id) : undefined;
+  if (id && c) return <CaseView n={c} />;
+  return (
+    <div className="page stack-lg">
+      <div>
+        <h1 className="h1">Se hur andra gjort</h1>
+        <p className="lead" style={{ marginTop: 6 }}>Fall från verksamheter i regionen. Varje fall visar vad som hände, vad verksamheten lärde sig och vad nästa team kan pröva.</p>
+      </div>
+      <div className="grid">
+        {cases.map((n) => {
+          const t = tests(n).find((x) => x.status === 'beslutat');
+          return (
+            <Link key={n.id} to={`/fall/${n.id}`} className="card card-link stack case-card">
+              <span className="eyebrow">{n.unit} · {n.theme}</span>
+              <h2 className="h2" style={{ fontSize: 20 }}>{n.title}</h2>
+              <p className="small"><span className="muted">Först trodde de:</span> {n.formulations[0]?.text}</p>
+              <p className="small"><span className="muted">Sedan såg de:</span> {n.formulations.at(-1)?.text}</p>
+              {t && <p className="small"><span className="muted">De testade:</span> {t.change}</p>}
+              <p className="small" style={{ fontWeight: 600, color: 'var(--good-ink)' }}>Lärdom: ”{n.assignment!.nextTimeAnswer}”</p>
+            </Link>
+          );
+        })}
+      </div>
+      <p className="xs muted">Fallen är påhittade exempel i demonstrationen. I en riktig version publiceras ett fall först när verksamheten har granskat det.</p>
+    </div>
+  );
+}
+
+function CaseView({ n }: { n: Need }) {
+  const { me, person } = useStore();
+  const a = n.assignment!;
+  const done = tests(n).filter((t) => t.status === 'beslutat');
+  const retro = n.decisions.find((d) => d.kind === 'aterblick');
+  const infor = n.decisions.find((d) => d.kind === 'infor');
+  const lead = a.localLeadId;
+  const owner = n.participants.find((p) => p.role === 'helhetsagare')?.personId;
+  const selfShown = [...Object.entries(a.capabilityStatus ?? {}).filter(([, v]) => v.state === 'sjalva').map(([, v]) => v.evidence ?? ''), ...a.observations].filter(Boolean);
+  return (
+    <div className="page page-narrow stack-lg">
+      <Link to="/fall" className="small">← Alla fall</Link>
+      <div>
+        <p className="eyebrow">{n.unit} · {n.theme} · avslutat för stödets del</p>
+        <h1 className="h1" style={{ marginTop: 6 }}>{n.title}</h1>
+      </div>
+
+      <ol className="case-story">
+        <li>
+          <h2 className="h2" style={{ fontSize: 18 }}>Första problembilden</h2>
+          <p>{n.formulations[0]?.text}</p>
+        </li>
+        <li>
+          <h2 className="h2" style={{ fontSize: 18 }}>Det som ändrade bilden</h2>
+          {n.formulations.slice(1).map((f, i) => <p key={i}>{f.reason} <strong>Ny bild:</strong> {f.text}</p>)}
+          {retro?.otherExplanations && <p className="small muted">Andra förklaringar de prövade: {retro.otherExplanations}</p>}
+        </li>
+        <li>
+          <h2 className="h2" style={{ fontSize: 18 }}>Det de prövade</h2>
+          {done.length === 0 && <p className="muted">Inget test registrerat.</p>}
+          {done.map((t) => (
+            <div key={t.id} className="stack" style={{ gap: 8 }}>
+              <p><strong>{t.change}.</strong> Förutsägelse: {t.prediction} <span className="muted">Säkerhet före {t.confidenceBefore} %, efter {t.confidenceAfter} %.</span></p>
+              <RunChart t={t} />
+              <p>{t.result}</p>
+              <p className="small"><strong>Beslut:</strong> {DECISION_LABEL[t.decision!]}. {t.decisionText}</p>
+            </div>
+          ))}
+          {infor && <p className="small"><strong>Införandebeslut:</strong> {infor.decision} <span className="muted">({infor.level === 'ledningen' ? 'ledningen' : 'inom eget mandat'}, {formatDate(infor.at)})</span></p>}
+        </li>
+        <li>
+          <h2 className="h2" style={{ fontSize: 18 }}>Det verksamheten sedan kunde göra själv</h2>
+          {selfShown.length ? <ul style={{ margin: 0, paddingLeft: 18 }}>{selfShown.map((x, i) => <li key={i}>{x}</li>)}</ul> : <p className="muted">Inte registrerat.</p>}
+        </li>
+        <li>
+          <h2 className="h2" style={{ fontSize: 18 }}>Lärdomen</h2>
+          <blockquote className="card card-tight lesson" style={{ fontSize: 18 }}>”{a.nextTimeAnswer}”</blockquote>
+          {retro?.doubleLoop === 'ompröva' && <p className="small"><Icon name="spark" size={16} /> De omprövade ett antagande, inte bara arbetssättet: {retro.doubleLoopText}</p>}
+        </li>
+      </ol>
+
+      <section className="card card-tint stack" aria-labelledby="prova">
+        <h2 id="prova" className="h2" style={{ fontSize: 18 }}>Det här kan nästa team pröva</h2>
+        <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+          {done.map((t) => <li key={t.id}>Samma test i er verksamhet: {t.change.charAt(0).toLowerCase() + t.change.slice(1)}. Mät {t.measure.toLowerCase()} i minst sex veckor före.</li>)}
+          {retro?.canChange && <li>Bestäm i förväg vad som skulle ändra ert beslut. De bestämde: {retro.canChange.charAt(0).toLowerCase() + retro.canChange.slice(1)}</li>}
+          <li>Börja med att pröva er egen problembild. Deras första formulering visade sig vara fel.</li>
+        </ul>
+      </section>
+
+      <section className="card stack" aria-labelledby="kollega">
+        <h2 id="kollega" className="h2" style={{ fontSize: 18 }}>Hitta en kollega</h2>
+        {me ? (
+          <>
+            <p className="small">De här personerna ledde arbetet och kan berätta mer:</p>
+            {[lead, owner].filter((x, i, arr) => x && arr.indexOf(x) === i).map((pid) => <p key={pid} className="small"><strong>{person(pid)?.name}</strong>, {person(pid)?.title}</p>)}
+            <p className="xs muted">I en riktig version kan du skicka en fråga direkt härifrån. Personerna väljer själva om de vill synas här.</p>
+          </>
+        ) : <p className="small">Logga in för att se vem som ledde arbetet och kan berätta mer.</p>}
+      </section>
+    </div>
+  );
+}

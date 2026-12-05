@@ -13,6 +13,7 @@ import Profile from './pages/Profile';
 import About from './pages/About';
 import Overview from './pages/Overview';
 import Learning from './pages/Learning';
+import Cases from './pages/Cases';
 
 function Header() {
   const { db, me, login } = useStore();
@@ -31,12 +32,14 @@ function Header() {
               {me.isCoordinator && <NavLink to="/samordning">Samordning</NavLink>}
               <NavLink to="/oversikt">Översikt</NavLink>
               <NavLink to="/larande">Lärande</NavLink>
+              <NavLink to="/fall">Fall</NavLink>
               <NavLink to="/stod">Metoder</NavLink>
               <NavLink to="/profil">Min profil</NavLink>
             </>
           ) : (
             <>
               <NavLink to="/" end>Start</NavLink>
+              <NavLink to="/fall">Se hur andra gjort</NavLink>
               <NavLink to="/stod">Stöd och metoder</NavLink>
               <NavLink to="/om">Om demonstrationen</NavLink>
             </>
@@ -87,6 +90,8 @@ export default function App() {
           <Route path="/oversikt" element={<Overview />} />
           <Route path="/oversikt/:tab" element={<Overview />} />
           <Route path="/larande" element={<Learning />} />
+          <Route path="/fall" element={<Cases />} />
+          <Route path="/fall/:id" element={<Cases />} />
           <Route path="/metod/:id" element={<MethodPage />} />
           <Route path="/profil" element={<Profile />} />
           <Route path="/om" element={<About />} />
