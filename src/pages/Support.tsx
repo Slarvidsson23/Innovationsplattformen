@@ -49,7 +49,7 @@ export default function Support() {
 
       <section className="stack" aria-labelledby="stod">
         <SectionHead id="stod" icon="users" title="Vem kan hjälpa till" sub="Välj vad du behöver hjälp med. Varje funktion visar var den finns i regionen och vad som krävs av er." />
-        <FilterBar label="Filtrera stödfunktioner" state={state} set={set} facets={facets} total={db.supportActors.length} shown={shown.length} placeholder="Sök, till exempel upphandling, personuppgifter eller test" />
+        <FilterBar label="Filtrera stödfunktioner" state={state} set={set} facets={facets} total={supportCatalog(db).length} shown={shown.length} placeholder="Sök, till exempel upphandling, personuppgifter eller test" />
         <div className="grid stagger">
           {shown.map((s) => (
             <article key={s.id} className="card stack ncard" style={tagStyle(SITUATION[s.id]?.[0] ?? s.id) as CSSProperties}>

@@ -25,12 +25,12 @@ export function Coach() {
   const page = PAGES.find((x) => x.match(pathname));
   const [open, setOpen] = useState(false);
   const off = prefs.tips === 'av';
-  // Öppnas själv första gången på en sorts sida, om tipsen inte är avstängda.
+  // Öppnas själv bara första gången personen är inne, om tipsen inte är avstängda. Sedan bara när man ber om det.
   useEffect(() => {
     // Öppnas inte av sig själv när webbläsaren styrs av ett testprogram.
     if (!me || !page || off || navigator.webdriver) { setOpen(false); return; }
     const seen = prefs.coachSeen ?? [];
-    setOpen(!seen.includes(page.key));
+    setOpen(seen.length === 0);
   }, [page?.key, me?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const f = () => setOpen(true); window.addEventListener('innov-coach', f); return () => window.removeEventListener('innov-coach', f); }, []);
   if (!me) return null;
@@ -40,7 +40,7 @@ export function Coach() {
     <>
       {!open && (
         <button className="coach-fab" onClick={() => setOpen(true)} aria-label={`Nästa steg${next.length ? `, ${next.length} saker väntar på dig` : ''}`}>
-          <Icon name="bulb" size={18} /> Nästa steg{next.length > 0 && <span className="badge" aria-hidden="true">{next.length}</span>}
+          <Icon name="bulb" size={20} /><span className="coach-fab-label">Nästa steg</span>{next.length > 0 && <span className="badge" aria-hidden="true">{next.length}</span>}
         </button>
       )}
       {open && (

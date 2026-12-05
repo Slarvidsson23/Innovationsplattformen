@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { termById } from '../content/glossary';
+import { useStore } from '../store/StoreContext';
 
 function useTip() {
   const [open, setOpen] = useState(false);
@@ -42,4 +43,10 @@ export function Hint({ children, label = 'Mer information' }: { children: ReactN
 /** Länk till sidan om stödformer och begrepp. */
 export function GlossaryLink({ id, children = 'Läs mer om stödformerna' }: { id?: string; children?: ReactNode }) {
   return <Link to={`/stodformer${id ? `?visa=${id}` : ''}`} className="link-tertiary">{children}</Link>;
+}
+
+/** Hur man kommer in: i demonstrationen väljer man en roll, i drift loggar man in. */
+export function LoginHint() {
+  const { mode } = useStore();
+  return <>{mode === 'server' ? 'Logga in uppe till höger' : 'Välj en roll under Prova en roll uppe till höger'}</>;
 }

@@ -52,7 +52,7 @@ with sync_playwright() as pw:
     k=p.locator('#kontroll'); expect(k).to_contain_text('Mottagningen'); expect(k).to_contain_text('besked senast'.split()[0])
     expect(k.locator('button:has-text("Skicka till mottagningen")')).to_be_disabled()
     k.locator('button:has-text("Tillgänglighet")').click(); k.locator('button:has-text("Skicka till mottagningen")').click(); p.wait_for_timeout(300)
-    expect(p.locator('h1:has-text("Skickat till mottagningen")')).to_be_visible(); print('5 guiden')
+    expect(p.locator('h1:has-text("Simulerat inskick")')).to_be_visible(); expect(p.locator('text=Ingenting har skickats till regionen')).to_be_visible(); print('5 guiden')
 
     # 6 Kapacitet: vad teamet kan göra när det är fullt
     login(p,'erik'); p.goto(B+'/samordning/kapacitet'); p.wait_for_timeout(300)
@@ -69,7 +69,7 @@ with sync_playwright() as pw:
     print('7 specialistfrågan')
 
     # 8 Övningen går att göra om, och den rätta ger en egen intervjufråga
-    login(p,'jonas'); p.goto(B+'/idag'); p.wait_for_timeout(300)
+    login(p,'jonas'); p.goto(B+'/idag'); p.wait_for_timeout(300); p.click('summary:has-text("För dig")'); p.wait_for_timeout(200)
     ex=p.locator('section[aria-labelledby="ovning"]')
     if ex.count():
         opts=ex.locator('button.quiz-opt'); n=opts.count()

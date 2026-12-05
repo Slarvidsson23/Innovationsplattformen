@@ -146,7 +146,7 @@ function baseSeed(now: Date, withScale: boolean): Database {
     version: DB_VERSION,
     people,
     supportActors: SUPPORT_ACTORS,
-    needs: allNeeds.map(withWorkers),
+    needs: withFollowUp(allNeeds, iso).map(withWorkers),
     events: scaleEvents(scale, iso),
     challenges: fs.challenges,
     scenarios: fs.scenarios,
@@ -155,6 +155,9 @@ function baseSeed(now: Date, withScale: boolean): Database {
     obstacles: [{
       id: 'hinder-ombokning', description: 'Tidboken i primärvården och specialistvården saknar digital ombokning. Invånare måste ringa, och de som inte kommer fram uteblir.',
       owningFunction: 'IT-centrum, systemförvaltningen för vårdens tidbok', level: 'forvaltning', status: 'nytt', needIds: ['behov-ombokning', 'behov-kallelser'], createdBy: 'nora', at: iso(-2),
+    }, {
+      id: 'hinder-trafikinfo', description: 'Trafikinformationen kan inte visa vilka byten som fortfarande fungerar vid en störning. Behov hos UL och kundservice stannar här.',
+      owningFunction: 'Systemförvaltningen för trafikinformation', level: 'forvaltning', forvaltningId: 'trafik', status: 'nytt', needIds: ['behov-trafik'], createdBy: 'erik', at: iso(-3),
     }, ...(withScale ? scaleObstacles(iso, scale) : [])],
     externalSignals: [{
       id: 'sig-kommun', by: 'samir', at: iso(-6), seen: 'Uppsala kommun har låtit föreningar boka lokaler direkt i en öppen kalender sedan i våras. Antalet samtal till bokningen halverades enligt deras egen uppföljning.',
@@ -164,4 +167,32 @@ function baseSeed(now: Date, withScale: boolean): Database {
     }, ...fs.signals],
     themeWatches: {},
   };
+}
+
+/** Uppföljning av stödet i exemplen: de flesta avslutade behov har ett svar, och ett behov har väckts igen. */
+function withFollowUp(needs: Need[], iso: (days: number) => string): Need[] {
+  const SVAR: { rating: number; got: 'ja' | 'delvis' | 'nej'; why: string; better?: string }[] = [
+    { rating: 5, got: 'ja', why: 'Vi fick hjälp att pröva i liten skala i stället för att beställa ett system. Det sparade månader.' },
+    { rating: 4, got: 'ja', why: 'Tydligt besked inom en vecka och en namngiven person att prata med.', better: 'Mer stöd i hur vi mäter.' },
+    { rating: 3, got: 'delvis', why: 'Vägledningen var bra, men vi saknade någon som kunde hjälpa till med data.', better: 'Koppla in ekonomi eller IT tidigare.' },
+    { rating: 4, got: 'ja', why: 'Överlämningen till juridik gick snabbt, och vi slapp leta själva.' },
+    { rating: 2, got: 'nej', why: 'Stödet slutade innan vi hade hunnit pröva. Vi blev ensamma med mätningen.', better: 'Ett uppföljningssamtal efter en månad.' },
+  ];
+  let k = 0; let reopened = false;
+  return needs.map((n) => {
+    if (n.status !== 'avslutad') return n;
+    const owner = n.participants.find((p) => p.role === 'helhetsagare')?.personId ?? n.authorId;
+    const closedAt = n.closedAt ?? (n.assignment?.endDate ? `${n.assignment.endDate}T15:00:00.000Z` : iso(-10));
+    const i = k++;
+    if (i % 4 === 3) return { ...n, closedAt };
+    const svar = SVAR[i % SVAR.length];
+    const fb = [{ ...svar, at: new Date(Date.parse(closedAt) + 3 * 86400000).toISOString(), by: owner, beskedType: n.besked?.type }];
+    // Ett behov där stödet inte räckte har väckts igen och ligger hos mottagningen.
+    if (svar.got === 'nej' && !reopened) {
+      reopened = true;
+      return { ...n, status: 'inskickat', submittedAt: iso(-2), closedAt, supportFeedback: fb, beskedHistory: n.besked ? [n.besked] : [], besked: undefined,
+        reopenings: [{ at: iso(-2), by: owner, reason: 'stodet_rackte_inte', text: 'Vi kom inte vidare med mätningen på egen hand. Vi behöver hjälp att sätta upp den, en eller två träffar.' }] };
+    }
+    return { ...n, closedAt, supportFeedback: fb };
+  });
 }

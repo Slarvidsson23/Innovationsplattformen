@@ -1,4 +1,5 @@
 import { CoordinationNav } from '../components/SubNav';
+import { feedbackSummary } from '../domain/followup';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { useStore } from '../store/StoreContext';
@@ -16,7 +17,7 @@ import type { Need } from '../domain/types';
 import { ShareActions } from '../components/share';
 import { AiAdvice } from '../components/ai';
 
-type Tab = 'tur' | 'paminn' | 'kapacitet' | 'mina' | 'genomgang';
+type Tab = 'tur' | 'paminn' | 'kapacitet' | 'mina' | 'genomgang' | 'uppfoljning';
 
 export default function Coordination() {
   const { db, me } = useStore();
@@ -25,7 +26,7 @@ export default function Coordination() {
   if (!me?.isCoordinator) {
     return <div className="page page-narrow"><h1 className="h1">Samordning</h1><p className="lead">Den här sidan är för mottagning och stödsamordnare. Logga in som Erik Nord, Nora Lind eller Samir Aziz för att se den.</p></div>;
   }
-  const t = (['tur', 'paminn', 'kapacitet', 'mina', 'genomgang'].includes(tab) ? tab : 'tur') as Tab;
+  const t = (['tur', 'paminn', 'kapacitet', 'mina', 'genomgang', 'uppfoljning'].includes(tab) ? tab : 'tur') as Tab;
   const inflow = inflowQueue(db);
   const follow = followUpQueue(db);
   const late = inflow.filter((x) => x.daysLeft < 0).length;
@@ -45,13 +46,14 @@ export default function Coordination() {
         <button className="qkpi" onClick={() => nav('/samordning/mina')}><b>{mine.length}</b><span>behov du samordnar</span></button>
       </div>
       <div role="tablist" aria-label="Samordningens delar" className="lens-tabs">
-        {([['tur', 'Står på tur'], ['paminn', 'Påminnelser'], ['kapacitet', 'Kapacitet'], ['mina', 'Mina behov'], ['genomgang', 'Veckans genomgång']] as [Tab, string][]).map(([k, l]) => (
+        {([['tur', 'Står på tur'], ['paminn', 'Påminnelser'], ['kapacitet', 'Kapacitet'], ['mina', 'Mina behov'], ['uppfoljning', 'Nöjdhet'], ['genomgang', 'Veckans genomgång']] as [Tab, string][]).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={t === k} className="lens-tab" onClick={() => nav(`/samordning/${k}`)}>{l}</button>
         ))}
       </div>
       {t === 'tur' && <Inflow items={inflow} />}
       {t === 'paminn' && <FollowUp items={follow} />}
       {t === 'kapacitet' && <Capacity />}
+      {t === 'uppfoljning' && <Satisfaction />}
       {t === 'mina' && <Mine needs={mine} />}
       {t === 'genomgang' && <WeeklyReview inflow={inflow} follow={follow} />}
     </div>
@@ -92,7 +94,7 @@ function Inflow({ items }: { items: InflowItem[] }) {
               <span className="queue-n" aria-hidden="true">{i + 1}</span>
               <input type="checkbox" checked={pick.includes(x.need.id)} onChange={() => toggle(x.need.id)} aria-label={`Jämför ${x.need.title}`} />
               <div className="queue-main">
-                <Link to={`/behov/${x.need.id}`} style={{ fontWeight: 600 }}>{x.need.title}</Link>
+                <Link to={`/behov/${x.need.id}`} style={{ fontWeight: 600 }}>{x.need.title}</Link>{x.need.reopenings?.length ? <span className="chip chip-wait" style={{ marginLeft: 6 }}>Väckt igen</span> : null}{x.need.viaEmail ? <span className="chip" style={{ marginLeft: 6 }}>Via e-post</span> : null}
                 <div className="row" style={{ gap: 6, marginTop: 4 }}><Tag value={x.need.unit} /><span className="xs muted">skickat {formatDate(x.need.submittedAt)} · {x.assessments ? `${x.assessments} bedömning${x.assessments > 1 ? 'ar' : ''}` : 'ingen bedömning ännu'}</span></div>
               </div>
               <span className={`chip ${x.daysLeft < 0 ? 'chip-late' : x.daysLeft <= 2 ? 'chip-wait' : ''}`}>{dueText(x.daysLeft)}</span>
@@ -344,6 +346,47 @@ function CapacityLevers() {
           {l.lateSupport.length === 0 && <p className="xs muted">Inga åtaganden krockar just nu.</p>}
         </section>
       </div>
+    </section>
+  );
+}
+
+const BESKED_NAMN: Record<string, string> = { vagledning: 'Vägledning', vagvisning: 'Vägvisning', overlamning: 'Överlämning', utforskning: 'Kort utforskning', coachning: 'Tidsatt coachning', strategiskt: 'Strategiskt uppdrag', paus: 'Paus', inget_stod: 'Inget stöd just nu', okand: 'Okänd' };
+
+/** Hur nöjda behovsägarna var med stödet, och varför. Underlag för att innovationsenheten ska bli bättre. */
+function Satisfaction() {
+  const { db, person } = useStore();
+  const s = feedbackSummary(db.needs);
+  return (
+    <section className="stack" aria-labelledby="nojd-h">
+      <div>
+        <h2 id="nojd-h" className="h2">Nöjdhet med stödet</h2>
+        <p className="small muted">Behovsägarna följer upp när ett behov avslutas, eller två veckor efter ett kort besked. Tre frågor: hur väl stödet hjälpte, om de fick det de behövde och varför.</p>
+      </div>
+      <div className="grid">
+        <div className="card card-tight stack" style={{ gap: 2 }}><b style={{ fontSize: 28 }}>{s.count ? `${s.average} av 5` : '–'}</b><span className="small">snitt av {s.count} svar</span></div>
+        <div className="card card-tight stack" style={{ gap: 2 }}><b style={{ fontSize: 28 }}>{s.responseRate} %</b><span className="small">av avslutade behov har följts upp</span></div>
+        <div className="card card-tight stack" style={{ gap: 2 }}><b style={{ fontSize: 28 }}>{s.got.ja} / {s.got.delvis} / {s.got.nej}</b><span className="small">fick det de behövde: ja, delvis, nej</span></div>
+        <div className="card card-tight stack" style={{ gap: 2 }}><b style={{ fontSize: 28 }}>{s.reopened}</b><span className="small">behov har väckts igen</span></div>
+      </div>
+      {s.byType.length > 0 && (
+        <div className="table-wrap"><table className="table">
+          <caption className="sr-only">Nöjdhet per stödform</caption>
+          <thead><tr><th>Stödform</th><th>Snitt</th><th>Antal svar</th></tr></thead>
+          <tbody>{s.byType.map((x) => <tr key={x.type}><td>{BESKED_NAMN[x.type] ?? x.type}</td><td className="tabular">{x.average} av 5</td><td className="tabular">{x.count}</td></tr>)}</tbody>
+        </table></div>
+      )}
+      {s.lowest.length > 0 && (
+        <section className="stack" aria-labelledby="lagst-h">
+          <h3 id="lagst-h" className="h2" style={{ fontSize: 19 }}>Det som inte fungerade</h3>
+          <p className="small muted">Svar med 1 eller 2. Fråga behovsägaren, och ta det som går igen till veckans genomgång.</p>
+          {s.lowest.map(({ n, f }) => <Link key={n.id + f.at} to={`/behov/${n.id}`} className="lever"><b className="small">{n.title} · {f.rating} av 5</b><span className="xs">{f.why}{f.better ? ` Bättre: ${f.better}` : ''}</span><span className="xs muted">{person(f.by)?.name}, {formatDate(f.at)}</span></Link>)}
+        </section>
+      )}
+      <section className="stack" aria-labelledby="senast-h">
+        <h3 id="senast-h" className="h2" style={{ fontSize: 19 }}>Senaste svaren</h3>
+        {s.recent.length === 0 && <p className="small muted">Inga svar ännu.</p>}
+        {s.recent.map(({ n, f }) => <Link key={n.id + f.at} to={`/behov/${n.id}`} className="lever"><b className="small">{n.title} · {f.rating} av 5 · {f.got === 'ja' ? 'fick det de behövde' : f.got === 'delvis' ? 'delvis' : 'fick inte det de behövde'}</b><span className="xs">{f.why}</span><span className="xs muted">{person(f.by)?.name}, {formatDate(f.at)}</span></Link>)}
+      </section>
     </section>
   );
 }

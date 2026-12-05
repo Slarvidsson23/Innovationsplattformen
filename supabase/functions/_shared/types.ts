@@ -277,6 +277,18 @@ export interface Need {
   participants: Participation[];
   sharedWith: string[];
   besked?: Besked;
+  /** När behovet avslutades, av vem och varför. */
+  closedAt?: ISODate;
+  closedBy?: string;
+  closedNote?: string;
+  /** Tidigare besked, om behovet har väckts igen. */
+  beskedHistory?: Besked[];
+  /** När behovsägaren väckte behovet igen, och varför. */
+  reopenings?: Reopening[];
+  /** Behovsägarens uppföljning av stödet: hur nöjd och varför. */
+  supportFeedback?: SupportFeedback[];
+  /** Behovet kom in med e-post. Avsändaren har ännu inget konto, eller har inte loggat in. */
+  viaEmail?: EmailIntake;
   commitments: Commitment[];
   handovers: Handover[];
   decisions: DecisionNote[];
@@ -533,3 +545,28 @@ export interface AuditEntry {
 }
 
 export interface Gallring { utkastManader: number; notiserManader: number; loggManader: number }
+
+export type ReopenReason = 'nya_omstandigheter' | 'stodet_rackte_inte' | 'problemet_kom_tillbaka';
+export interface Reopening { at: ISODate; by: string; reason: ReopenReason; text: string }
+
+export interface SupportFeedback {
+  at: ISODate; by: string;
+  /** 1–5: hur väl stödet hjälpte. */
+  rating: number;
+  /** Fick ni det ni behövde? */
+  got: 'ja' | 'delvis' | 'nej';
+  why: string;
+  better?: string;
+  /** Vilket besked och vilken stödform uppföljningen gäller. */
+  beskedType?: BeskedType;
+}
+
+export interface EmailIntake {
+  from: string; receivedAt: ISODate; subject: string; body: string;
+  /** Hur mejlet gjordes om till behovets form: av plattformens AI-stöd eller av dess regler. */
+  convertedBy: 'server' | 'regler';
+  /** Svaret som skickades till avsändaren. */
+  reply: string;
+  /** Mottagningen har läst och godkänt tolkningen. */
+  reviewedBy?: string;
+}

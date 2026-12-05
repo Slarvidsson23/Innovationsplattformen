@@ -32,7 +32,7 @@ with sync_playwright() as pw:
             if focused!=m.group(1): fel.append(f'{label}: fokus på {focused}, inte {m.group(1)} ({kind})')
             text=el.first.inner_text()
             short=title[:40]
-            if kind not in ('Välj hur ni går vidare','Lämna besked','Lämna beskedet vidare') and short.split('.')[0][:25] not in text:
+            if kind.lower() not in ('välj hur ni går vidare','lämna besked','lämna beskedet vidare','är ni klara?','hur gick det?') and short.split('.')[0][:25] not in text:
                 fel.append(f'{label}: målet visar inte uppgiften ”{short}” ({kind})')
             # Det ska gå att agera där: någon knapp, något fält eller en länk i målet.
             if el.first.locator('button, input, textarea, select, a').count()==0: fel.append(f'{label}: ingen åtgärd vid målet ({kind})')

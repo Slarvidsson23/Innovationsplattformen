@@ -24,7 +24,7 @@ with sync_playwright() as p:
     shot(page, '01-start')
 
     # 1. Lina, utan inloggning först: utkast på enheten
-    page.click('text=Beskriv vad som behöver fungera bättre')
+    page.click('text=Beskriv ett problem')
     page.fill('textarea', 'Besökare som kommer till kvällsarrangemang för första gången')
     page.click('text=Nästa fråga')
     page.fill('textarea', 'De hittar inte ingången och kommer för sent.')
@@ -35,7 +35,7 @@ with sync_playwright() as p:
     if page.locator('text=Visa mitt utkast').count():
         page.click('text=Visa mitt utkast')
     expect(page.locator('h1')).to_contain_text('Du har ännu inte skickat det till någon')
-    expect(page.locator('text=Sparat på den här enheten')).to_be_visible()
+    expect(page.locator('text=Sparat i den här webbläsaren').first).to_be_visible()
     advice = page.locator('section[aria-labelledby=rad]').inner_text()
     assert 'tvekar' in advice.lower() and 'kvällsarrangemang' in advice.lower(), advice
     assert 'byte' not in advice.lower()
@@ -48,7 +48,7 @@ with sync_playwright() as p:
     k=page.locator('#kontroll')
     if k.locator('button:has-text("Övrigt")').count(): k.locator('button:has-text("Övrigt")').click()
     page.click('button:has-text("Skicka till mottagningen")'); page.wait_for_timeout(300)
-    expect(page.locator('h1')).to_contain_text('Skickat till mottagningen')
+    expect(page.locator('h1')).to_contain_text('Simulerat inskick')
     shot(page, '03-kvitto')
 
     # 2. Erik ger besked

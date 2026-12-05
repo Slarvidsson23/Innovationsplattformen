@@ -1,4 +1,5 @@
 import { LearnNav } from '../components/SubNav';
+import { LoginHint } from '../components/hint';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
@@ -30,7 +31,7 @@ export default function Colleagues() {
         <LearnNav />
         <LearnTabs current="kollegor" />
         <h1 className="h1">Hitta en kollega</h1>
-        <p className="lead">Hitta någon som redan har prövat något liknande, och fråga hur det gick. Logga in uppe till höger för att söka.</p>
+        <p className="lead">Hitta någon som redan har prövat något liknande, och fråga hur det gick. <LoginHint /> för att söka.</p>
       </div>
     );
   }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LoginHint } from '../components/hint';
 import { Link } from 'react-router-dom';
 import { ResetButton } from '../components/ResetButton';
 import { useStore } from '../store/StoreContext';
@@ -16,7 +17,7 @@ const KIND_METHOD: Record<string, string> = { test: 'test', aterblick: 'beslutsa
 export default function Profile() {
   const { me, prefs, setPrefs, resetDemo, db, toast } = useStore();
   const [showExport, setShowExport] = useState(false);
-  if (!me) return <div className="page page-narrow"><h1 className="h1">Min profil</h1><p className="lead">Logga in uppe till höger för att se din profil.</p></div>;
+  if (!me) return <div className="page page-narrow"><h1 className="h1">Min profil</h1><p className="lead"><LoginHint /> för att se din profil.</p></div>;
 
   const radio = <K extends 'detail' | 'tips' | 'digest' | 'representation' | 'language' | 'channel'>(k: K, options: [Preferences[K], string][]) => (
     <div className="stack" role="radiogroup">

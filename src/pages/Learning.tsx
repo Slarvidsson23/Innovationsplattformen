@@ -1,4 +1,5 @@
 import { LearnNav } from '../components/SubNav';
+import { LoginHint } from '../components/hint';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
@@ -12,7 +13,7 @@ import { Icon } from '../components/ui';
 
 export default function Learning() {
   const { db, me, prefs } = useStore();
-  if (!me) return <div className="page page-narrow"><h1 className="h1">Mitt lärande</h1><p className="lead">Logga in uppe till höger för att se din lärresa.</p></div>;
+  if (!me) return <div className="page page-narrow"><h1 className="h1">Mitt lärande</h1><p className="lead"><LoginHint /> för att se din lärresa.</p></div>;
   const paths = learningPaths(db, me.id, prefs);
   const lens0 = lensFor(db, me.id, prefs);
   const next = nextStep(paths, lens0);

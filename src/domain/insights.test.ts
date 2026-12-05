@@ -38,7 +38,11 @@ describe('signaler', () => {
   });
   test('olika slags signaler tas fram och grupper slås ihop', () => {
     const s = signals(db, now);
-    expect(s.filter((x) => x.kind === 'liknande')).toHaveLength(1);
+    // Grupper av liknande behov slås ihop, så att samma behov inte syns i flera grupper.
+    const lik = s.filter((x) => x.kind === 'liknande');
+    expect(lik.length).toBeGreaterThanOrEqual(1);
+    // Ingen grupp ryms helt i en annan.
+    for (const a of lik) for (const b of lik) if (a !== b) expect(a.needIds.every((id) => b.needIds.includes(id))).toBe(false);
     expect(s.some((x) => x.kind === 'flaskhals')).toBe(true);
     expect(s.some((x) => x.kind === 'larande')).toBe(true);
   });

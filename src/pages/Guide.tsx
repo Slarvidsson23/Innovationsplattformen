@@ -1,4 +1,5 @@
 import { beskedDue } from '../domain/actions';
+import { LoginHint } from '../components/hint';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
@@ -134,7 +135,8 @@ export default function Guide() {
   const setAnswer = (qid: string, a: Answer) => setDraft((d) => ({ ...d, answers: { ...d.answers, [qid]: a } }));
   const advice = useMemo(() => adviseNextStep(draft.answers), [draft.answers]);
   const title = draft.title || suggestTitle(draft.answers);
-  const savedWhere = me ? 'Sparat i ditt konto. Du har ännu inte skickat det till någon.' : 'Sparat på den här enheten. Ingen annan ser det.';
+  const demo = store.mode !== 'server';
+  const savedWhere = demo ? 'Sparat i den här webbläsaren. Det är en demonstration, inget skickas till regionen.' : me ? 'Sparat i ditt konto. Du har ännu inte skickat det till någon.' : 'Sparat på den här enheten. Ingen annan ser det.';
   const colleagues = db.people.filter((p) => p.id !== me?.id);
   const draftText = [title, '', ...QUESTIONS.map((x) => `${x.short}: ${draft.answers[x.id]?.unknown ? 'Det vet vi inte ännu' : draft.answers[x.id]?.text || '–'}`), '', `${advice.title}: ${advice.text}`].join('\n');
 
@@ -142,7 +144,8 @@ export default function Guide() {
     return (
       <div className="page page-narrow stack-lg">
         <span className="icon-box" style={{ background: 'var(--good-tint)', width: 56, height: 56, borderRadius: '50%' }}><Icon name="check" color="var(--good)" size={28} /></span>
-        <h1 className="h1">Skickat till mottagningen</h1>
+        <h1 className="h1">{demo ? 'Simulerat inskick' : 'Skickat till mottagningen'}</h1>
+        {demo && <p className="card card-tight card-wait small" role="status"><b>Det här är en demonstration. Ingenting har skickats till regionen.</b> Diarienumret och datumet är simulerade. Vill du ha hjälp med ett verkligt behov? Kontakta <a href="https://regionuppsala.se/det-har-gor-vi/regional-utveckling/innovation/" target="_blank" rel="noreferrer">Region Uppsala Innovation på regionuppsala.se</a>.</p>}
         <dl className="card stack" style={{ margin: 0 }}>
           <div><dt className="xs muted">Behov</dt><dd style={{ margin: 0, fontWeight: 600 }}>{submitted.title}</dd></div>
           <div><dt className="xs muted">Skickat</dt><dd style={{ margin: 0 }}>{formatDateTime(submitted.submittedAt)}</dd></div>
@@ -162,7 +165,7 @@ export default function Guide() {
       <div className="page page-narrow stack-lg">
         <div className="row between">
           <button className="btn btn-small" onClick={() => (step === 0 ? nav(-1) : setStep(step - 1))}>← Tillbaka</button>
-          <span className="xs muted" role="status">{Object.keys(draft.answers).length ? (me ? 'Sparas i ditt konto' : 'Sparas på den här enheten') : 'Inget sparat än'}</span>
+          <span className="xs muted" role="status">{Object.keys(draft.answers).length ? (demo ? 'Sparas i den här webbläsaren' : me ? 'Sparas i ditt konto' : 'Sparas på den här enheten') : 'Inget sparat än'}</span>
         </div>
         {showResumed && (
           <div className="card card-tight card-tint row between" role="status">
@@ -253,7 +256,7 @@ export default function Guide() {
           </>
         ) : (
           <div className="card card-tight card-wait">
-            <p className="small"><strong>Vill du ha besked från stödet?</strong> Logga in uppe till höger. Ditt utkast flyttas då till ditt konto.</p>
+            <p className="small"><strong>Vill du ha besked från stödet?</strong> <LoginHint />. Ditt utkast flyttas då till ditt konto.</p>
           </div>
         )}
         <div className="row">

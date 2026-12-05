@@ -15,6 +15,17 @@ Det här är en **fungerande demonstrationsversion**. Den bygger på design- och
 | Lokal arbetsledare | Ta på sig föreslagna steg, registrera ett eget test med observation, bekräfta avslut eller be om mer stöd |
 | Alla | Idag-vy med det som väntar på ens svar, notiser, beslutsanteckningar, hur bilden av problemet ändrats, metodkort med tipstrappa och en profil med egna inställningar |
 
+### En roll per funktion, efter stödet och e-post
+
+- **Prova en roll:** 20 roller, en per roll, enhet och kompetens (`src/content/demoRoles.ts`): medarbetare, lokal arbetsledare, verksamhetschef, mottagningen, innovationsledaren, en person per stödfunktion, förvaltningsdirektör och politiker. Övriga personer finns kvar i exemplen men går inte att välja.
+- **Tre stabila ingångar** på startsidan: *Beskriv ett problem*, *Följ mina behov* och *Hitta stöd*.
+- **Efter stödet** (`src/domain/followup.ts`): behovsägaren avslutar när stödet är klart, följer upp hur nöjd hen var och varför, och kan väcka behovet igen vid nya omständigheter eller om stödet inte räckte. Behovet går då tillbaka till samma samordnare med en ny frist. *Mina behov* delas i Pågående och Avslutade. Innovationsenheten ser nöjdheten under *Samordning → Nöjdhet*.
+- **Mejla in ett behov** (`/epost`, `src/domain/emailIntake.ts`, funktionen `inbound-email`): mejlet görs om till behovets sex frågor av plattformens AI-stöd eller regler. Avsändaren får diarienummer, datum för besked, tolkningen och en inbjudan att logga in med samma adress. Mottagningen granskar tolkningen.
+- **Tydligt vad som är demonstration:** *Sparat i den här webbläsaren*, *Simulerat inskick* och *simulerat i demonstrationen* vid besked.
+- **Varje besked säger vem som kontaktar vem.**
+- **Lugnare Idag och Lära:** tips, övning och medaljer i en hopfälld ruta, Lära med sex val och *Mer*. Startturen och Nästa steg öppnas inte av sig själva.
+- **Ledningen** börjar i tre frågor med period, källa och antal. Diariet läses bara av registrator, stödteamet och den som skrev behovet.
+
 ### Efter användartestet med alla 70 demopersoner
 
 - **Gör först öppnar rätt uppgift.** Länken går till just det åtagande, den fråga eller det test som kortet lovar, och fokus hamnar där. Den som får ett åtagande blir deltagare i behovet, så att ingen länk leder till *Du har inte tillgång*. Den som både deltar och har fått en specialistfråga ser frågan i behovet. `e2e/rollfloden.py` klickar på varje demopersons Gör först och körs före varje publicering.
@@ -216,7 +227,7 @@ Kräver [Node.js](https://nodejs.org) 20 eller senare.
 ```bash
 npm install
 npm run dev      # startar på http://localhost:5173
-npm test         # kör domäntesterna (141 tester)
+npm test         # kör domäntesterna (152 tester)
 npm run build    # bygger till mappen dist/
 ```
 

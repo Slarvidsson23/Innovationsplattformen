@@ -40,7 +40,7 @@ export default function Today() {
     return (
       <div className="page page-narrow stack">
         <h1 className="h1">Logga in för att se det som väntar på dig</h1>
-        <p className="lead">Välj en person uppe till höger. Det här är en demonstration, så ingen inloggning krävs.</p>
+        <p className="lead">Välj en roll under Prova en roll uppe till höger. Det här är en demonstration, så ingen inloggning krävs.</p>
       </div>
     );
   }
@@ -156,13 +156,10 @@ export default function Today() {
                 ))}
               </ul>
             </section>
-            <Exercise compact topic={first?.topic} />
           </div>
         </div>
 
         <aside className="side stack">
-          <NewMedal />
-          <Suggestions />
           <LensWidget lens={lens} />
           {db.needs.filter((n) => roleOf(n, me.id) && n.status !== 'avslutad' && n.handovers.some((h) => h.toId !== me.id && ['skickad', 'bekraftad', 'inte_nu'].includes(h.status))).slice(0, 2).map((n) => (
             <section key={n.id} className="card card-tight stack" aria-label="Överlämningar du följer">
@@ -170,7 +167,17 @@ export default function Today() {
               {n.handovers.filter((h) => ['skickad', 'bekraftad', 'inte_nu'].includes(h.status)).map((h) => <div key={h.id} className="stack" style={{ gap: 4 }}><span className="small">{h.question}</span><HandoverChip h={h} explain={false} /></div>)}
             </section>
           ))}
-          {first?.topic && TOPIC_METHOD[first.topic] && <TipCard methodId={TOPIC_METHOD[first.topic]!} context={`idag-${first.topic}`} />}
+          {/* Tips, övning, medaljer och frågor om inställningar samlas här, så att de inte konkurrerar med det som ska göras. */}
+          <details className="fold card card-tight for-you">
+            <summary><span className="row" style={{ gap: 8 }}><Icon name="bulb" size={16} /> För dig: tips, övning och lärande</span></summary>
+            <div className="fold-body stack">
+              {first?.topic && TOPIC_METHOD[first.topic] && <TipCard methodId={TOPIC_METHOD[first.topic]!} context={`idag-${first.topic}`} />}
+              <Exercise compact topic={first?.topic} />
+              <NewMedal />
+              <Suggestions />
+              <Link to="/larande" className="small">Mitt lärande →</Link>
+            </div>
+          </details>
         </aside>
       </div>
     </div>

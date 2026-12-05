@@ -11,11 +11,12 @@ with sync_playwright() as pw:
 
     # 1 Samtycke krävs innan något lärs in
     login(p,'jonas'); p.goto(B+'/idag'); p.wait_for_timeout(300)
+    p.click('summary:has-text("För dig")'); p.wait_for_timeout(200)
     expect(p.locator('text=Får verktyget lära sig vilka vyer du föredrar')).to_be_visible(); shot(p,'01-samtycke')
     p.goto(B+'/behov/behov-trafik'); p.wait_for_timeout(300)
     for i in range(3): p.click('#atagande button:has-text("Tidslinje")'); p.wait_for_timeout(80); p.click('#atagande button:has-text("Lista")'); p.wait_for_timeout(80)
     assert p.locator('text=Du använder oftast tidslinjen').count()==0
-    p.goto(B+'/idag'); p.wait_for_timeout(200); p.click('aside button:has-text("Ja") >> nth=0'); p.wait_for_timeout(200)
+    p.goto(B+'/idag'); p.wait_for_timeout(200); p.click('summary:has-text("För dig")'); p.click('aside button:has-text("Ja") >> nth=0'); p.wait_for_timeout(200)
     p.goto(B+'/behov/behov-trafik'); p.wait_for_timeout(300)
     for i in range(3): p.click('#atagande button:has-text("Tidslinje")'); p.wait_for_timeout(120)
     expect(p.locator('text=Du använder oftast tidslinjen')).to_be_visible(); shot(p,'02-forslag')

@@ -1,4 +1,7 @@
 import { useState, type ReactNode } from 'react';
+import { REOPEN_LABEL, canClose, feedbackDue, isNeedOwner } from '../domain/followup';
+import type { ReopenReason } from '../domain/types';
+import { LoginHint } from '../components/hint';
 import { Link, useParams } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
 import { answerSuggestion, pendingSuggestions, preferredView, rememberChoice } from '../domain/adapt';
@@ -23,7 +26,7 @@ import { useSearchParams } from 'react-router-dom';
 import type { BeskedType, Handover, Need } from '../domain/types';
 import { accessTo, coordinatorId, ownerId, roleOf } from '../domain/access';
 import { allowedActions, isUnanswered } from '../domain/handover';
-import { BESKED, beskedDef } from '../domain/besked';
+import { BESKED, beskedDef, whoContacts } from '../domain/besked';
 import { blockersForClosure } from '../domain/closure';
 import { situation } from '../domain/situation';
 import { QUESTIONS } from '../domain/guide';
@@ -41,7 +44,7 @@ export default function NeedPage() {
       <div className="page page-narrow stack">
         <h1 className="h1">Du har inte tillgång till det här behovet</h1>
         <p className="lead">Behov syns bara för dem som deltar. Den som tagit emot en överlämning ser bara sin fråga.</p>
-        {!me && <p>Logga in uppe till höger för att se dina behov.</p>}
+        {!me && <p><LoginHint /> för att se dina behov.</p>}
       </div>
     );
   }
@@ -185,14 +188,14 @@ function RecipientHandover({ need: n, h, meId, embedded = false }: { need: Need;
 
 type Lens = 'nasta' | 'helheten' | 'testa' | 'risk' | 'larande';
 
-const ANCHOR_ID: Record<Anchor, string> = { besked: 'besked-sek', val: 'val-sek', atagande: 'atagande', overlamningar: 'overlamningar', tester: 'tester', aterblick: 'larande-sek', uppdrag: 'uppdrag', mottagare: 'fragor-till-dig', inforande: 'inforande' };
+const ANCHOR_ID: Record<Anchor, string> = { besked: 'besked-sek', val: 'val-sek', atagande: 'atagande', overlamningar: 'overlamningar', tester: 'tester', aterblick: 'larande-sek', uppdrag: 'uppdrag', mottagare: 'fragor-till-dig', inforande: 'inforande', efter: 'efter-stodet' };
 
 function FullView({ need: n }: { need: Need }) {
-  const { me, person, db, ackBesked } = useStore();
+  const { me, person, db, ackBesked, mode } = useStore();
   const role = roleOf(n, me?.id ?? null);
   const [params, setParams] = useSearchParams();
   // Förvald lins efter roll i behovet. Den som har behörighet kan alltid byta.
-  const [lens, setLens] = useState<Lens>(params.get('till') ? 'helheten' : n.status === 'avslutad' ? 'larande' : role === 'samordnare' ? 'risk' : role === 'helhetsagare' ? 'helheten' : 'nasta');
+  const [lens, setLens] = useState<Lens>(params.get('till') ? 'helheten' : n.status === 'avslutad' ? (n.closedAt && Date.now() - Date.parse(n.closedAt) < 14 * 86400000 ? 'helheten' : 'larande') : role === 'samordnare' ? 'risk' : role === 'helhetsagare' ? 'helheten' : 'nasta');
   const { prefs } = useStore();
   const detailed = prefs.detail === 'utforlig';
   const actions = me ? actionsFor(db, n, me.id) : [];
@@ -240,6 +243,9 @@ function FullView({ need: n }: { need: Need }) {
         ))}
       </div>
 
+      {n.viaEmail && <EmailOrigin need={n} />}
+      <AfterSupport need={n} />
+
       {myQuestions.length > 0 && lens !== 'larande' && (
         <section id="fragor-till-dig" tabIndex={-1} className="stack" aria-labelledby="fragor-h">
           <h2 id="fragor-h" className="h2">{myQuestions.length === 1 ? 'En fråga till dig' : `${myQuestions.length} frågor till dig`}</h2>
@@ -248,6 +254,13 @@ function FullView({ need: n }: { need: Need }) {
         </section>
       )}
 
+      {n.status === 'inskickat' && n.reopenings?.length ? (
+        <div className="card card-wait stack" style={{ gap: 4 }}>
+          <p className="small"><b>Väckt igen {formatDate(n.reopenings.at(-1)!.at)}:</b> {REOPEN_LABEL[n.reopenings.at(-1)!.reason].toLowerCase()}. {n.reopenings.at(-1)!.text}</p>
+          {n.beskedHistory?.length ? <p className="xs muted">Förra beskedet: {BESKED_LABEL_SHORT[n.beskedHistory.at(-1)!.type] ?? n.beskedHistory.at(-1)!.type}, {formatDate(n.beskedHistory.at(-1)!.at)}. {n.beskedHistory.at(-1)!.reason}</p> : null}
+          {(n.supportFeedback ?? []).at(-1) && <p className="xs muted">Uppföljningen: {n.supportFeedback!.at(-1)!.rating} av 5. {n.supportFeedback!.at(-1)!.why}</p>}
+        </div>
+      ) : null}
       {n.status === 'inskickat' && me?.isCoordinator && <AssessmentPanel need={n} />}
       {n.status === 'inskickat' && (me?.isCoordinator ? <BeskedForm need={n} /> : <div className="card card-wait"><p><strong>Skickat till mottagningen.</strong> Du får ett besked med en namngiven mottagare senast {formatDate(beskedDue(n), true)}.</p></div>)}
 
@@ -300,7 +313,7 @@ function FullView({ need: n }: { need: Need }) {
       {n.besked && ((lens !== 'larande' && lens !== 'testa') || needsBeskedAction(n)) && (
         <section id="besked-sek" className={`card card-tight stack ${needsBeskedAction(n) && (n.authorId === me?.id || ownerId(n) === me?.id) ? 'card-accent' : ''}`} aria-label="Besked">
           <div className="row between">
-            <div><p className="eyebrow">Besked · <Term id={n.besked.type}>{beskedDef(n.besked.type).label}</Term></p><p className="small" style={{ marginTop: 4 }}>{n.besked.reason} <strong>Nästa steg:</strong> {n.besked.nextStep}</p></div>
+            <div><p className="eyebrow">Besked · <Term id={n.besked.type}>{beskedDef(n.besked.type).label}</Term>{mode !== 'server' && <span className="xs muted" style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}> · simulerat i demonstrationen</span>}</p><p className="small" style={{ marginTop: 4 }}>{n.besked.reason} <strong>Nästa steg:</strong> {n.besked.nextStep}</p>{whoContacts(n.besked.type, person(n.besked.givenBy)?.name.split(' ')[0] ?? 'Stödsamordnaren') && <p className="small" style={{ marginTop: 4 }}><strong>Vem kontaktar vem:</strong> {whoContacts(n.besked.type, person(n.besked.givenBy)?.name.split(' ')[0] ?? 'Stödsamordnaren')}</p>}</div>
             <span className="xs muted">{person(n.besked.givenBy)?.name}, {formatDate(n.besked.at)}</span>
           </div>
           {n.besked.nextStepOwnerId && <p className="small"><strong>{person(n.besked.nextStepOwnerId)?.name} äger nästa steg.</strong>{n.besked.nextStepOwnerId !== me?.id ? ' Du behöver inte göra något mer än att läsa beskedet.' : ''}</p>}
@@ -853,5 +866,99 @@ function SelfLeadEvidence({ need: n }: { need: Need }) {
       ) : <p className="small muted">Ingen förmåga är markerad som något ni gör själva ännu.</p>}
       {rest.length > 0 && <p className="small"><b>Behöver fortfarande stöd:</b> {rest.join(', ')}. Säg det om ni vill ha stöd lite till.</p>}
     </div>
+  );
+}
+
+/** Efter stödet: avsluta när ni fått det ni behövde, följ upp hur det gick och väck behovet igen om något ändras. */
+function AfterSupport({ need: n }: { need: Need }) {
+  const { me, person, afterSupport } = useStore();
+  const [rating, setRating] = useState(0);
+  const [got, setGot] = useState<'ja' | 'delvis' | 'nej' | ''>('');
+  const [why, setWhy] = useState('');
+  const [better, setBetter] = useState('');
+  const [note, setNote] = useState('');
+  const [wake, setWake] = useState<{ reason: ReopenReason; text: string } | null>(null);
+  if (!me) return null;
+  const owner = isNeedOwner(n, me.id) || n.authorId === me.id;
+  const close = canClose(n, me.id);
+  const due = feedbackDue(n, me.id);
+  const mine = (n.supportFeedback ?? []).filter((f) => f.by === me.id).at(-1);
+  const canWake = owner && (n.status === 'avslutad' || (!!n.besked && ['vagledning', 'vagvisning', 'overlamning', 'inget_stod'].includes(n.besked.type) && !n.assignment));
+  if (!close && !due && !canWake && !n.reopenings?.length) return null;
+  return (
+    <section id="efter-stodet" tabIndex={-1} className="card stack" aria-labelledby="efter-h">
+      <h2 id="efter-h" className="h2">{n.status === 'avslutad' ? 'Behovet är avslutat' : 'Efter stödet'}</h2>
+      {n.status === 'avslutad' && <p className="small">Avslutat {formatDate(n.closedAt ?? n.assignment?.endDate)}{n.closedBy ? ` av ${person(n.closedBy)?.name}` : ''}.{n.closedNote ? ` ${n.closedNote}` : ''} Det finns kvar bland dina avslutade behov.</p>}
+      {(n.reopenings ?? []).map((r) => <p key={r.at} className="xs muted">Väckt igen {formatDate(r.at)} av {person(r.by)?.name}: {REOPEN_LABEL[r.reason].toLowerCase()}. {r.text}</p>)}
+
+      {close && (
+        <div className="stack" style={{ gap: 8 }}>
+          <p className="small"><b>Har ni fått det ni behövde?</b> Avsluta behovet, så hamnar det bland dina avslutade. Du kan alltid väcka det igen.</p>
+          <div className="field"><label htmlFor="avsl-not">Kort om hur det slutade <span className="muted">(valfritt)</span></label><input id="avsl-not" type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Till exempel: vi testar själva enligt vägledningen" /></div>
+          <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => afterSupport(n.id, { type: 'avsluta', note })}>Avsluta behovet</button>
+        </div>
+      )}
+
+      {due && (
+        <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 10 }}>
+          <legend className="small" style={{ fontWeight: 700 }}>Hur fungerade stödet? Tre frågor, en minut.</legend>
+          <div className="stack" style={{ gap: 4 }}>
+            <span className="small">Hur väl hjälpte stödet er?</span>
+            <div className="row" role="radiogroup" aria-label="Hur väl hjälpte stödet er, från 1 till 5" style={{ gap: 6 }}>
+              {[1, 2, 3, 4, 5].map((x) => <button key={x} role="radio" aria-checked={rating === x} className={`btn btn-small ${rating === x ? 'btn-primary' : ''}`} onClick={() => setRating(x)}>{x}</button>)}
+              <span className="xs muted">1 = inte alls, 5 = mycket väl</span>
+            </div>
+          </div>
+          <div className="stack" style={{ gap: 4 }}>
+            <span className="small">Fick ni det ni behövde?</span>
+            <div className="row" role="radiogroup" aria-label="Fick ni det ni behövde?" style={{ gap: 6 }}>
+              {(['ja', 'delvis', 'nej'] as const).map((x) => <button key={x} role="radio" aria-checked={got === x} className={`btn btn-small ${got === x ? 'btn-primary' : ''}`} onClick={() => setGot(x)}>{x === 'ja' ? 'Ja' : x === 'delvis' ? 'Delvis' : 'Nej'}</button>)}
+            </div>
+          </div>
+          <div className="field"><label htmlFor="nojd-varfor">Varför?</label><textarea id="nojd-varfor" rows={2} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Det som gjorde mest skillnad, eller det som saknades" /></div>
+          <div className="field"><label htmlFor="nojd-battre">Vad kunde vi ha gjort annorlunda? <span className="muted">(valfritt)</span></label><input id="nojd-battre" type="text" value={better} onChange={(e) => setBetter(e.target.value)} /></div>
+          <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} disabled={!rating || !got} onClick={() => got && afterSupport(n.id, { type: 'nojd', rating, got, why, better })}>Skicka uppföljningen</button>
+          <p className="xs muted">Svaret syns för innovationsenheten med ditt namn, så att de kan fråga mer. Det syns inte för andra.</p>
+        </fieldset>
+      )}
+      {mine && !due && <p className="small card card-tight card-good">Din uppföljning: {mine.rating} av 5, {mine.got === 'ja' ? 'fick det ni behövde' : mine.got === 'delvis' ? 'fick delvis det ni behövde' : 'fick inte det ni behövde'}. {mine.why}</p>}
+
+      {canWake && (
+        wake ? (
+          <div className="stack" style={{ gap: 8 }}>
+            <div className="row" role="radiogroup" aria-label="Varför väcker du behovet?" style={{ gap: 6 }}>
+              {(Object.keys(REOPEN_LABEL) as ReopenReason[]).map((r) => <button key={r} role="radio" aria-checked={wake.reason === r} className={`btn btn-small ${wake.reason === r ? 'btn-primary' : ''}`} onClick={() => setWake({ ...wake, reason: r })}>{REOPEN_LABEL[r]}</button>)}
+            </div>
+            <div className="field"><label htmlFor="vack-text">Vad har hänt?</label><textarea id="vack-text" rows={2} value={wake.text} onChange={(e) => setWake({ ...wake, text: e.target.value })} placeholder="Till exempel: ett nytt system ska införas, och samma problem kommer tillbaka" /></div>
+            <p className="xs muted">Behovet går tillbaka till mottagningen{coordinatorId(n) ? `, till ${person(coordinatorId(n))?.name},` : ''} som lämnar ett nytt besked inom sju dagar. Det gamla beskedet sparas.</p>
+            <div className="row"><button className="btn btn-primary" onClick={() => afterSupport(n.id, { type: 'vack', ...wake })}>Väck behovet igen</button><button className="btn" onClick={() => setWake(null)}>Avbryt</button></div>
+          </div>
+        ) : (
+          <p className="small">Har något ändrats, eller räckte inte stödet? <button className="btn btn-small" onClick={() => setWake({ reason: got === 'nej' || got === 'delvis' ? 'stodet_rackte_inte' : 'nya_omstandigheter', text: '' })}>Väck behovet igen</button></p>
+        )
+      )}
+    </section>
+  );
+}
+
+const BESKED_LABEL_SHORT: Record<string, string> = { vagledning: 'Vägledning', vagvisning: 'Vägvisning', overlamning: 'Överlämning', utforskning: 'Kort utforskning', coachning: 'Tidsatt coachning', strategiskt: 'Strategiskt uppdrag', paus: 'Paus', inget_stod: 'Inget stöd just nu' };
+
+/** Behovet kom in med e-post: originalet, hur det tolkades, svaret som skickades och mottagningens granskning. */
+function EmailOrigin({ need: n }: { need: Need }) {
+  const { me, person, reviewEmail } = useStore();
+  const m = n.viaEmail!;
+  return (
+    <details className="fold card" open={!!me?.isCoordinator && !m.reviewedBy}>
+      <summary><span className="row" style={{ gap: 8 }}><Icon name="mail" size={18} /> Kom in med e-post från {m.from} {formatDate(m.receivedAt)}</span>{m.reviewedBy ? <span className="chip chip-good">Tolkningen granskad</span> : <span className="chip chip-wait">Tolkningen behöver granskas</span>}</summary>
+      <div className="fold-body stack">
+        <p className="small">Mejlet gjordes om till behovets frågor av {m.convertedBy === 'server' ? 'plattformens AI-stöd' : 'plattformens regler'}. Jämför med originalet. Ändra svaren i behovet om något blev fel, eller fråga avsändaren.</p>
+        <div className="grid">
+          <div className="stack" style={{ gap: 4 }}><p className="eyebrow">Originalet · {m.subject}</p><pre className="mail-reply" tabIndex={0} aria-label="Originalmejlet">{m.body}</pre></div>
+          <div className="stack" style={{ gap: 4 }}><p className="eyebrow">Svaret som skickades</p><pre className="mail-reply" tabIndex={0} aria-label="Svaret som skickades">{m.reply}</pre></div>
+        </div>
+        {me?.isCoordinator && !m.reviewedBy && <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => reviewEmail(n.id)}>Tolkningen stämmer</button>}
+        {m.reviewedBy && <p className="xs muted">Granskad av {person(m.reviewedBy)?.name}.</p>}
+      </div>
+    </details>
   );
 }

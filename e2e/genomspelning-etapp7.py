@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     expect(p.locator(f'td:has-text("{dnr}")').first).to_be_visible()
     with p.expect_download() as d: p.click('button:has-text("Exportera för diariet")')
     assert d.value.suggested_filename=='arendeforteckning.csv'; print('2 diarium och export')
-    login(p,'david'); p.goto(B+'/diarium'); p.wait_for_timeout(200); expect(p.locator('text=För registrator, stödteam och ledning')).to_be_visible()
+    login(p,'david'); p.goto(B+'/diarium'); p.wait_for_timeout(200); expect(p.locator('text=För registrator och stödteamet')).to_be_visible()
 
     # 3 Verifierat fall: Erik begär granskning, granskarna godkänner
     login(p,'erik'); p.goto(B+'/fall/behov-bibliotek'); p.wait_for_timeout(300)

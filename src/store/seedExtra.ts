@@ -1,5 +1,7 @@
 // Fler påhittade behov så att översikter, signaler och mätning har något att visa.
 // Alla personer och behov är påhittade. Inga patient- eller personuppgifter.
+import { convertEmail, emailReply } from '../domain/emailIntake';
+import { formatDate } from '../domain/util';
 import type { Need, Person, TestPoint } from '../domain/types';
 
 export const extraPeople: Person[] = [];
@@ -85,6 +87,33 @@ export function extraNeeds(d: D, iso: D): Need[] {
       participants: [{ personId: 'lars', role: 'helhetsagare' }, { personId: 'erik', role: 'samordnare' }],
       besked: { type: 'vagvisning', reason: 'Samma problem som arbetet med byten vid störning. Bäst att ni pratar med varandra först.', nextStep: 'Erik bokar ett samtal med Sara Lind och Jonas Ahl.', givenBy: 'erik', at: d(-15), nextStepOwnerId: 'erik' },
       commitments: [{ id: 'ks-1', what: 'Boka ett samtal mellan kundservice och arbetet om byten vid störning', ownerId: 'erik', status: 'bekraftat', due: d(5) }],
+    }),
+    // Ett behov som kom in med e-post i morse. Mottagningen har inte granskat tolkningen ännu.
+    (() => {
+      const subject = 'Anhöriga vet inte när patienten kan hämtas';
+      const body = 'Hej!\n\nPå hjärtavdelningen ringer anhöriga flera gånger om dagen och frågar när patienten skrivs ut. Vi får ungefär 20 sådana samtal per dag. Sjuksköterskorna avbryts mitt i arbetet. Vi har provat att säga en ungefärlig tid vid morgonens samtal men den ändras ofta. Vi skulle vilja att anhöriga vet när de kan komma utan att behöva ringa. Vi behöver hjälp att komma fram till vad vi kan testa.\n\nMed vänlig hälsning\nHelena';
+      const c = convertEmail(subject, body);
+      return base({
+        id: 'behov-epost', title: c.title, status: 'inskickat', authorId: 'helena', unit: 'Akademiska sjukhuset', theme: 'Frigöra tid', createdAt: iso(0), submittedAt: iso(0),
+        answers: c.answers, formulations: [{ text: c.title, at: iso(0), by: 'helena' }], participants: [{ personId: 'helena', role: 'helhetsagare' }],
+        viaEmail: { from: 'helena.vik@regionuppsala.se', receivedAt: iso(0), subject, body, convertedBy: 'regler', reply: emailReply({ title: c.title, due: formatDate(d(7), true), answers: c.answers, siteUrl: 'https://slarvidsson23.github.io/Innovationsplattformen/', hasAccount: true }) },
+      });
+    })(),
+    // Linas tidigare behov: ett kort besked för tre veckor sedan. Nu kan hon avsluta, följa upp eller väcka det igen.
+    base({
+      id: 'behov-ingang', title: 'Besökare hittar inte ingången vid kvällsevenemang', status: 'besked', authorId: 'lina',
+      unit: 'Kultur och bildning', theme: 'Tillgänglighet', createdAt: d(-30), submittedAt: d(-29),
+      answers: {
+        vem: { text: 'Besökare som kommer till kvällsevenemang på Wiks slott för första gången.', unknown: false },
+        idag: { text: 'De går till huvudentrén, som är stängd på kvällen, och kommer för sent.', unknown: false },
+        sett: { text: 'Fem besökare förra veckan, och flera samtal till receptionen.', unknown: false },
+        provat: { text: 'En lapp på huvudentrén.', unknown: false },
+        battre: { text: 'Att alla hittar rätt ingång utan att ringa.', unknown: false },
+        hjalp: { text: '', unknown: true },
+      },
+      formulations: [{ text: 'Besökare hittar inte ingången vid kvällsevenemang', at: iso(-30), by: 'lina' }],
+      participants: [{ personId: 'erik', role: 'samordnare' }],
+      besked: { type: 'vagledning', reason: 'Ett avgränsat problem som ni kan pröva själva. Vi ger vägledning om hur ni testar en enkel skyltning och mäter.', nextStep: 'Pröva skyltning vid två evenemang och räkna hur många som ringer.', givenBy: 'erik', at: d(-21) },
     }),
     base({
       id: 'behov-ombokning', title: 'Invånare kan inte boka om sin tid digitalt', status: 'inskickat', authorId: 'fatima',

@@ -22,3 +22,18 @@ export const BESKED: BeskedDef[] = [
 ];
 
 export const beskedDef = (t: BeskedType) => BESKED.find((b) => b.type === t)!;
+
+/** Vem som kontaktar vem efter beskedet, med enkla ord. Visas i varje besked. */
+export function whoContacts(type: string, coord: string): string {
+  switch (type) {
+    case 'vagledning': return `Ni tar nästa steg själva. ${coord} har gett vägledning och svarar om ni hör av er.`;
+    case 'vagvisning': return `Ni kontaktar själva den som nämns i beskedet. ${coord} har berättat vem, men ingen överlämning görs.`;
+    case 'overlamning': return `${coord} kontaktar mottagaren åt er och bevakar tills hen har bekräftat. Ni behöver inte göra något förrän ni får svar.`;
+    case 'utforskning': return `${coord} hör av sig och bokar ett första samtal med er.`;
+    case 'coachning': return `${coord} bokar första träffen. Ni leder arbetet, ${coord} stöttar under en bestämd tid.`;
+    case 'strategiskt': return 'Innovationsenheten och ledningen hör av sig om upplägget.';
+    case 'paus': return 'Ingen gör något förrän villkoret i beskedet är uppfyllt. Då prövas pausen igen.';
+    case 'inget_stod': return 'Ingen kontaktar er. Ni kan väcka behovet igen om något ändras.';
+    default: return '';
+  }
+}

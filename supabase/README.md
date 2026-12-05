@@ -112,3 +112,24 @@ supabase secrets set AI_URL=https://<regionens-modell>/v1/chat/completions AI_KE
 ```
 
 Slå sedan på den i klienten genom att sätta `ai: true` i `src/store/serverConfig.ts`. Utan funktionen används verktygets egna regler, så inget går sönder. **Nyckeln läggs bara som hemlighet i Supabase, aldrig i klienten eller i GitHub.**
+
+## Mejla in behov
+
+Funktionen `inbound-email` tar emot behov som mejlas in. Låt regionens e-post skicka varje mejl till innovationsadressen vidare som JSON `{ "from", "subject", "text" }`, till exempel med en regel i Exchange eller en tjänst för inkommande e-post.
+
+```bash
+npm run sync:functions
+supabase functions deploy inbound-email --no-verify-jwt
+supabase secrets set INTAKE_SECRET=<slumpad> ALLOWED_EMAIL_DOMAIN=regionuppsala.se
+```
+
+E-posttjänsten skickar hemligheten i rubriken `x-intake-secret`. Funktionen:
+
+- tar bara emot mejl från `ALLOWED_EMAIL_DOMAIN`. Andra får ett svar om var de kan vända sig.
+- registrerar inte mejl som ser ut att innehålla personnummer, och ber avsändaren skicka igen utan dem.
+- tar emot högst fem behov per timme och avsändare.
+- gör om mejlet med AI-funktionens modell om `AI_URL`, `AI_KEY` och `AI_MODEL` finns, annars med samma regler som i webbläsaren.
+- skapar ett konto för avsändaren om det saknas, så att behovet finns där när hen loggar in med samma adress.
+- svarar avsändaren med diarienummer, datum för besked, tolkningen och hur man loggar in.
+
+Migreringen `20261207000000_beslutsmandat.sql` begränsar också diariet till registrator, stödteamet och den som skrev behovet.

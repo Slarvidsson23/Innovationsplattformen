@@ -34,3 +34,7 @@ verify_jwt = false
 [functions.ai]
 # Inbyggt i webbplatsen: kräver ingen inloggning. Funktionen begränsar själv ursprung och antal anrop.
 verify_jwt = false
+
+[functions.inbound-email]
+# Anropas av e-posttjänsten med en delad hemlighet, inte av en inloggad användare.
+verify_jwt = false

@@ -4,6 +4,8 @@ import { useStore } from './store/StoreContext';
 import { Icon } from './components/ui';
 import { serverConfigured, supabase, useDemo } from './store/supabase';
 import { HelpMenu } from './components/TourMenu';
+import { DEMO_ROLES, DEMO_ROLE_IDS, demoRoleOf } from './content/demoRoles';
+const automated = typeof navigator !== 'undefined' && navigator.webdriver;
 const Tour = lazy(() => import('./components/Tour'));
 import { Coach } from './components/Coach';
 import Start from './pages/Start';
@@ -28,6 +30,7 @@ const MedalsPage = lazy(() => import('./pages/MedalsPage'));
 const DiariumPage = lazy(() => import('./pages/DiariumPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
 const ForesightPage = lazy(() => import('./pages/ForesightPage'));
+const EmailIntakePage = lazy(() => import('./pages/EmailIntakePage'));
 const EditorPage = lazy(() => import('./pages/EditorPage'));
 const PrintPage = lazy(() => import('./pages/PrintPage'));
 const AccessibilityPage = lazy(() => import('./pages/AccessibilityPage'));
@@ -37,7 +40,6 @@ const ToolsPage = lazy(() => import('./pages/ToolsPage'));
 const PlanPage = lazy(() => import('./pages/PlanPage'));
 const InboxPage = lazy(() => import('./pages/InboxPage'));
 import { canSeeOverview } from './domain/org';
-import { ALL_ORGS_FOR_FORM } from './content/organisation';
 import { OrgForm } from './components/OrgForm';
 import { PageHeader } from './components/kit';
 
@@ -86,10 +88,12 @@ function Header() {
           ) : (
             <>
               <span className="demo-user">
-                <label htmlFor="login" className="demo-user-label">Demonstration: visa som</label>
-              <select id="login" value={me?.id ?? ''} onChange={(e) => login(e.target.value || null)}>
-                <option value="">Inte inloggad</option>
-                {ALL_ORGS_FOR_FORM.map((o) => { const ps = db.people.filter((p) => (p.forvaltningId ?? '') === o.id); return ps.length ? <optgroup key={o.id} label={o.name}>{ps.map((p) => <option key={p.id} value={p.id}>{p.name} – {p.title}</option>)}</optgroup> : null; })}
+                <label htmlFor="login" className="demo-user-label">Prova en roll</label>
+              <select id="login" value={me?.id ?? ''} onChange={(e) => login(e.target.value || null)} title={demoRoleOf(me?.id)?.sees ?? 'Välj en roll för att se vad den ser och gör'}>
+                <option value="">Ingen roll vald</option>
+                {DEMO_ROLES.map((g) => <optgroup key={g.group} label={g.group}>{g.roles.map((r) => { const p = db.people.find((x) => x.id === r.personId); return p ? <option key={p.id} value={p.id}>{r.role} – {p.name}</option> : null; })}</optgroup>)}
+                {/* Övriga personer i exemplen går att välja bara i automatiska tester, så att rollflödestestet kan gå igenom alla. */}
+                {(automated || (me && !DEMO_ROLE_IDS.includes(me.id))) && <optgroup label="Övriga personer i exemplen">{db.people.filter((p) => !DEMO_ROLE_IDS.includes(p.id) && (automated || p.id === me?.id)).map((p) => <option key={p.id} value={p.id}>{p.name} – {p.title}</option>)}</optgroup>}
               </select>
               </span>
               {serverConfigured && <button className="btn btn-small btn-login" onClick={() => useDemo(false)}>Logga in på riktigt</button>}
@@ -152,6 +156,7 @@ export default function App() {
           <Route path="/behov/:id/utskrift/:typ" element={<PrintPage />} />
           <Route path="/samordning" element={<Coordination />} />
           <Route path="/samordning/:tab" element={<Coordination />} />
+          <Route path="/epost" element={<EmailIntakePage />} />
           <Route path="/framsyn" element={<ForesightPage />} />
           <Route path="/framsyn/:tab" element={<ForesightPage />} />
           <Route path="/redaktion" element={<EditorPage />} />
@@ -196,6 +201,7 @@ export default function App() {
           <Link to="/stodformer">Stödformer och begrepp</Link>
           <Link to="/styrdokument">Styrdokumenten</Link>
           <Link to="/om">Om demonstrationen och dina uppgifter</Link>
+          <Link to="/epost">Mejla in ett behov</Link>
           <Link to="/oppna-data">Öppna data</Link>
           <Link to="/tillganglighet">Tillgänglighet</Link>
         </div>

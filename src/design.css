@@ -691,3 +691,20 @@ tr.is-target td { background: var(--lilja-tt); }
 .lever-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
 .lever { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; color: inherit; }
 .lever:hover { border-color: var(--lilja); }
+.seg button[aria-selected="true"] { background: var(--surface, #fff); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(21,32,43,.12); } .seg .count { font-size: .8rem; color: var(--muted); }
+.mail-reply { white-space: pre-wrap; font: inherit; font-size: .9rem; background: var(--sunk); border-radius: 10px; padding: 12px 14px; margin: 0; max-height: 360px; overflow: auto; }
+/* Nästa steg-knappen är en rund knapp, så att den inte täcker innehållet. Texten visas när man håller över den. */
+.coach-fab { padding: 0; width: 48px; height: 48px; justify-content: center; left: 16px; bottom: 16px; }
+.coach-fab .coach-fab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.coach-fab:hover .coach-fab-label, .coach-fab:focus-visible .coach-fab-label { position: absolute; left: 56px; width: auto; height: auto; clip: auto; background: var(--ink); color: var(--surface, #fff); padding: 6px 10px; border-radius: 8px; font-size: .85rem; }
+.coach-fab .badge { position: absolute; top: -4px; right: -4px; }
+@media (max-width: 720px) { .coach-fab { padding: 0; } }
+.subnav-more { position: relative; }
+.subnav-more > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 8px 12px; border-radius: 10px; font-weight: 600; color: var(--ink-2); }
+.subnav-more > summary::-webkit-details-marker { display: none; }
+.subnav-more > summary.active { color: var(--lilja); }
+.subnav-more-list { position: absolute; z-index: 40; top: 100%; right: 0; min-width: 240px; background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-2); padding: 6px; display: flex; flex-direction: column; }
+.subnav-more-list a { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; }
+.subnav-more-list a:hover, .subnav-more-list a.active { background: var(--lilja-tt); }
+@media (max-width: 720px) { .subnav-more-list { position: static; box-shadow: none; } }
+.start-progress-link { color: var(--progress-ink, var(--progress)); }

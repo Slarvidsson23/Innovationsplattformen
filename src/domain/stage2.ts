@@ -144,7 +144,8 @@ export function afterClosure(n: Need, now = new Date()): Need {
     id: uid('uppf'), kind: 'uppfoljning', what: 'Kort återkoppling: vad har ni gjort sedan stödet avslutades, och vem gjorde det?',
     ownerId: coord, status: 'bekraftat', due: addDays(todayISO(now), 90), reason: 'Ett samtal bokas bara när beslutet eller lärandet motiverar det.',
   };
-  return { ...n, assignment: { ...n.assignment, certificateAt: now.toISOString() }, commitments: coord ? [...n.commitments, follow] : n.commitments };
+  // Stödets del är klar. Behovet hamnar bland de avslutade, och behovsägaren kan väcka det igen.
+  return { ...n, status: 'avslutad', closedAt: now.toISOString(), assignment: { ...n.assignment, certificateAt: now.toISOString() }, commitments: coord ? [...n.commitments, follow] : n.commitments };
 }
 
 // ---------- Besked som verksamheten ska agera på ----------

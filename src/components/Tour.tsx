@@ -7,7 +7,7 @@ import { useStore } from '../store/StoreContext';
 import type { Database, Need } from '../domain/types';
 import { Icon } from './ui';
 import { serverConfigured, useDemo } from '../store/supabase';
-import { load, useTour } from './TourMenu';
+import { useTour } from './TourMenu';
 
 type Store = ReturnType<typeof useStore>;
 interface Step {
@@ -74,7 +74,7 @@ const STEPS: Step[] = [
     title: 'Ledningen ställer frågor framåt',
     body: <>Malin ser sammanställningar under <b>Översikt</b>, men aldrig enskilda medarbetare. Under <b>Idékraft och framsyn</b> ställer hon <b>utmaningsfrågor</b>, och kollegor kopplar signaler och scenarier till dem.</> },
   { route: () => '/kurser', title: 'Nu kan du fortsätta själv',
-    body: <>Välj person uppe till höger för att se verktyget från en annan roll. Gå en <b>kort kurs</b>, prova ett <b>verktyg</b> eller läs om <b>stödformerna</b>. Knappen <b>?</b> i sidhuvudet startar handledningen igen.</> },
+    body: <>Välj en roll under Prova en roll uppe till höger för att se verktyget från en annan roll. Gå en <b>kort kurs</b>, prova ett <b>verktyg</b> eller läs om <b>stödformerna</b>. Knappen <b>?</b> i sidhuvudet startar handledningen igen.</> },
 ];
 
 /** Inbjudan första gången, och själva turen när den pågår. */
@@ -85,7 +85,8 @@ export default function Tour() {
   const loc = useLocation();
   const { st, start, set } = useTour();
   const panel = useRef<HTMLDivElement>(null);
-  const [invite, setInvite] = useState(() => mode === 'lokal' && !load() && !sessionStorage.getItem('innov-tur-nej') && !navigator.webdriver);
+  // Inbjudan visas inte längre ovanpå startsidan. Startsidan har en egen knapp, och frågetecknet uppe till höger startar turen.
+  const [invite, setInvite] = useState(false);
   const step = st && st.open && !st.done ? STEPS[st.step] : undefined;
   const need = st ? findNeed(db, st.startedAt) : undefined;
 

@@ -7,13 +7,15 @@
 
 import { QUESTIONS, looksLikePersonalId } from './guide';
 import { solutionLanguage } from './ai';
+import { EMAIL_AI_PROMPT, EMAIL_QUESTIONS, convertEmail } from './emailIntake';
 
-export type AiTask = 'problemformulering' | 'foljdfragor' | 'guidesvar' | 'utkast' | 'bedomning' | 'overlamningsfraga' | 'lattlast' | 'scenarier' | 'veckobrev';
+export type AiTask = 'epost' | 'problemformulering' | 'foljdfragor' | 'guidesvar' | 'utkast' | 'bedomning' | 'overlamningsfraga' | 'lattlast' | 'scenarier' | 'veckobrev';
 export interface AiResult { text: string; source: 'server' | 'regler' }
 export const SOURCE_LABEL: Record<AiResult['source'], string> = { server: 'Förslag från plattformens AI-stöd', regler: 'Förslag från plattformens inbyggda regler' };
 
 const BASE = 'Du är ett stöd i Region Uppsalas innovationsplattform. Skriv på svensk klarspråk, kort och konkret. Hitta aldrig på fakta om personer eller regionen. Skriv inga personuppgifter. Föreslå, bestäm inte.';
 const PROMPTS: Record<AiTask, string> = {
+  epost: EMAIL_AI_PROMPT,
   problemformulering: 'Formulera om texten till en problemformulering utan lösningsord: vem behöver kunna göra vad, i vilken situation, och vad händer i dag. Högst tre meningar. Lägg till en rad som börjar med "Att ta reda på:" med den viktigaste öppna frågan.',
   foljdfragor: 'Föreslå fyra följdfrågor till en intervjuguide om en konkret händelse. En fråga per rad, utan numrering. Frågorna ska vara öppna och inte leda mot en lösning.',
   guidesvar: 'Du läser ett svar i en behovsguide. Ge högst tre korta råd, en per rad: 1) en följdfråga som gör svaret mer konkret, 2) om svaret beskriver en lösning i stället för ett problem, säg det, 3) om något verkar vara en gissning, föreslå hur man kan ta reda på det. Skriv "Svaret är tydligt." om det inte behövs något.',
@@ -51,6 +53,11 @@ export function rules(task: AiTask, input: string): string {
   const t = input.toLowerCase();
   const sol = solutionLanguage(input);
   switch (task) {
+    case 'epost': {
+      const [subject, ...rest] = input.split('\n');
+      const c = convertEmail(subject.replace(/^Ämne:\s*/, ''), rest.join('\n'));
+      return [`Rubrik: ${c.title}`, ...EMAIL_QUESTIONS.map((q) => `${q.label}: ${c.answers[q.id].unknown ? 'Okänt' : c.answers[q.id].text}`)].join('\n');
+    }
     case 'problemformulering':
       return `${sol ? `Texten beskriver en lösning (”${sol}”). ` : ''}Skriv vem som behöver kunna göra vad, och i vilken situation. Till exempel: ”Resenärer som ska byta vid en störning behöver veta vilket byte som fungerar.”\nAtt ta reda på: hur ofta det händer, och för vilka.`;
     case 'foljdfragor':

@@ -11,7 +11,7 @@ import { exploredMethods } from '../domain/engagement';
 
 export type IconName = 'pen' | 'search' | 'book' | 'check' | 'flag' | 'arrow' | 'up' | 'down' | 'x' | 'hub' | 'map' | 'spark' | 'chart' | 'link'
   | 'home' | 'inbox' | 'users' | 'layers' | 'filter' | 'sort' | 'grid' | 'list' | 'board' | 'tag' | 'medal' | 'target' | 'ai' | 'route'
-  | 'doc' | 'bell' | 'plus' | 'clock' | 'shield' | 'building' | 'bulb' | 'star' | 'user' | 'chevron' | 'save' | 'compass' | 'trend';
+  | 'mail' | 'doc' | 'bell' | 'plus' | 'clock' | 'shield' | 'building' | 'bulb' | 'star' | 'user' | 'chevron' | 'save' | 'compass' | 'trend';
 
 export function Icon({ name, size = 22, color = 'currentColor' }: { name: IconName; size?: number; color?: string }) {
   const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: color, strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
@@ -30,6 +30,7 @@ export function Icon({ name, size = 22, color = 'currentColor' }: { name: IconNa
     case 'chart': return <svg {...p}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>;
     case 'link': return <svg {...p}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>;
     case 'home': return <svg {...p}><path d="M3 11 12 4l9 7" /><path d="M5 10v10h14V10" /><path d="M10 20v-6h4v6" /></svg>;
+    case 'mail': return <svg {...p}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>;
     case 'inbox': return <svg {...p}><path d="M3 13h5l2 3h4l2-3h5" /><path d="M5 5h14l2 8v6H3v-6Z" /></svg>;
     case 'users': return <svg {...p}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6" /></svg>;
     case 'layers': return <svg {...p}><path d="m12 3 9 5-9 5-9-5Z" /><path d="m3 13 9 5 9-5" /></svg>;

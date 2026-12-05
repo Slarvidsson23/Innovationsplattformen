@@ -5,10 +5,11 @@ import type { Database, Need, RoleLens } from './types';
 import { accessTo, coordinatorId, ownerId, roleOf } from './access';
 import { isUnanswered } from './handover';
 import { needsBeskedAction, tests } from './stage2';
-import { addDays, formatDate, isPast } from './util';
+import { addDays, formatDate, isPast, todayISO } from './util';
+import { canClose, feedbackDue } from './followup';
 
 /** Var på behovets sida handlingen görs. */
-export type Anchor = 'besked' | 'val' | 'atagande' | 'overlamningar' | 'tester' | 'aterblick' | 'uppdrag' | 'mottagare' | 'inforande';
+export type Anchor = 'besked' | 'val' | 'atagande' | 'overlamningar' | 'tester' | 'aterblick' | 'uppdrag' | 'mottagare' | 'inforande' | 'efter';
 
 export interface Action {
   key: string;
@@ -56,6 +57,10 @@ export function actionsFor(db: Database, n: Need, me: string, now: Date = new Da
   const base = { needId: n.id, needTitle: n.title };
   const out: Action[] = [];
   if (n.status === 'utkast') return out;
+
+  // Efter stödet: avsluta när stödet är klart, och följ upp hur det gick.
+  if (canClose(n, me)) out.push({ ...base, key: `${n.id}-avsluta`, kind: 'Är ni klara?', title: `Avsluta ”${n.title}” när ni har fått det ni behövde`, meta: 'Behovet hamnar bland dina avslutade. Du kan väcka det igen om något ändras.', tone: 'progress', group: 'svar', anchor: 'efter', target: 'efter-stodet' });
+  if (feedbackDue(n, me, todayISO(now))) out.push({ ...base, key: `${n.id}-nojd`, kind: 'Hur gick det?', title: `Berätta hur stödet fungerade i ”${n.title}”`, meta: 'Tre frågor, en minut. Innovationsenheten använder svaren för att bli bättre.', tone: 'action', group: 'atagande', anchor: 'efter', target: 'efter-stodet' });
 
   // Inflödet: den i mottagningen som tagit eller fått behovet lämnar beskedet. Kollegorna ser vem som håller i det
   // i Samordning, och behov som ingen tagit samlas på ett kort i allActions.

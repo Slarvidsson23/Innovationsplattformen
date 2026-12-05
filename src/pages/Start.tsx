@@ -1,11 +1,13 @@
 import { Link, useNavigate } from 'react-router-dom';
+import { useTour } from '../components/TourMenu';
 import { useStore } from '../store/StoreContext';
 import { Icon } from '../components/ui';
 import { ProcessMap, Tag } from '../components/kit';
 import { isCase } from './Cases';
 
 export default function Start() {
-  const { deviceDrafts, login, me, db } = useStore();
+  const { deviceDrafts, login, me, db, mode } = useStore();
+  const tour = useTour();
   const featured = db.needs.find((n) => isCase(n) && !['Akademiska sjukhuset', 'Lasarettet i Enköping', 'Nära vård och hälsa', 'Folktandvården'].includes(n.unit));
   const nav = useNavigate();
   const as = (id: string, to: string) => { login(id); nav(to); };
@@ -31,23 +33,24 @@ export default function Start() {
       <section className="grid" aria-label="Välj hur du vill börja">
         <Link to="/guide" className="card card-link choice-primary">
           <span className="icon-box" style={{ background: 'rgba(255,255,255,.16)' }}><Icon name="pen" color="#fff" /></span>
-          <h2 style={{ fontSize: 22, marginTop: 18, color: '#fff' }}>Beskriv vad som behöver fungera bättre</h2>
+          <h2 style={{ fontSize: 22, marginTop: 18, color: '#fff' }}>Beskriv ett problem</h2>
           <p className="muted" style={{ marginTop: 8 }}>En fråga i taget. Det går bra att svara ”det vet vi inte ännu”.</p>
           <p style={{ marginTop: 18, fontWeight: 600 }}>Börja här · ungefär 5 minuter →</p>
         </Link>
         <Link to="/stod" className="card card-link">
           <span className="icon-box" style={{ background: 'var(--action-tint)' }}><Icon name="search" color="var(--action)" /></span>
           <h2 style={{ fontSize: 22, marginTop: 18 }}>Hitta stöd</h2>
-          <p className="muted" style={{ marginTop: 8 }}>Se vem som kan hjälpa till med vad, hur länge och vad det kräver av er.</p>
-          <p style={{ marginTop: 18, fontWeight: 600, color: 'var(--action)' }}>Stöd och metoder →</p>
+          <p className="muted" style={{ marginTop: 8 }}>Se vem som kan hjälpa till med vad, hur länge och vad det kräver av er. Läs också fall från andra verksamheter.</p>
+          <p style={{ marginTop: 18, fontWeight: 600, color: 'var(--action)' }}>Stöd, metoder och fall →</p>
         </Link>
-        <Link to="/fall" className="card card-link">
-          <span className="icon-box" style={{ background: 'var(--progress-tint)' }}><Icon name="book" color="var(--progress)" /></span>
-          <h2 style={{ fontSize: 22, marginTop: 18 }}>Fall</h2>
-          <p className="muted" style={{ marginTop: 8 }}>Fall: vad som hände, vad verksamheten lärde sig och vad nästa team kan pröva. Varje fall visar om det är dokumenterat eller ett demoexempel.</p>
-          <p style={{ marginTop: 18, fontWeight: 600, color: 'var(--progress)' }}>Läs fallen →</p>
+        <Link to="/behov" className="card card-link">
+          <span className="icon-box" style={{ background: 'var(--progress-tint)' }}><Icon name="layers" color="var(--progress)" /></span>
+          <h2 style={{ fontSize: 22, marginTop: 18 }}>Följ mina behov</h2>
+          <p className="muted" style={{ marginTop: 8 }}>Se beskedet, vem som gör nästa steg och vad som väntar på dig. Avslutade behov finns kvar och kan väckas igen.</p>
+          <p className="start-progress-link" style={{ marginTop: 18, fontWeight: 600 }}>Mina behov →</p>
         </Link>
       </section>
+      <p className="small" style={{ marginTop: -12 }}><Icon name="mail" size={16} /> Hellre mejla? Skriv till <b>innovation@regionuppsala.se</b>, så gör vi det till ett behov och svarar direkt. <Link to="/epost">Så går det till</Link></p>
 
       <section className="card stack-lg" aria-labelledby="loftet">
         <div className="section-h">
@@ -74,7 +77,8 @@ export default function Start() {
 
       <section className="card card-tint" aria-labelledby="prova">
         <h2 id="prova" className="h2">Prova hela fallet i demonstrationen</h2>
-        <p className="small" style={{ marginTop: 6 }}>Logga in som olika personer och se följden av varandras handlingar. Byt person när som helst uppe till höger.</p>
+        <p className="small" style={{ marginTop: 6 }}>Prova olika roller och se följden av varandras handlingar. Byt roll när som helst under Prova en roll uppe till höger.</p>
+        {mode !== 'server' && <p style={{ marginTop: 10 }}><button className="btn btn-primary btn-small" onClick={() => tour.start()}>Låt en guidad tur visa dig, fem minuter</button> <span className="xs muted">Turen byter roll åt dig och kan göra varje steg.</span></p>}
         <ol className="stack small" style={{ marginTop: 14, paddingLeft: 18 }}>
           <li><button className="btn btn-small" onClick={() => as('lina', '/guide')}>Lina, medarbetare</button> beskriver ett problem med egna ord och ber om besked.</li>
           <li><button className="btn btn-small" onClick={() => as('erik', '/samordning')}>Erik, stödsamordnare</button> ger besked och lämnar över frågor.</li>

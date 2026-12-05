@@ -1,10 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { AppEvent, BeskedType, Commitment, Database, DecisionNote, Gallring, Need, OwnerChoice, Person, Preferences } from '../domain/types';
+import { demoEmailOf, emailReply, type ConvertedEmail } from '../domain/emailIntake';
+import { REOPEN_LABEL, addFeedback, closeNeed, reopenNeed } from '../domain/followup';
+import type { ReopenReason, AppEvent, BeskedType, Commitment, Database, DecisionNote, Gallring, Need, OwnerChoice, Person, Preferences } from '../domain/types';
 import { applyHandoverAction, createHandover, type HandoverAction } from '../domain/handover';
 import { confirmClosure, decideMoreSupport, proposeClosure, requestMoreSupport } from '../domain/closure';
 import { beskedDef } from '../domain/besked';
 import { coordinatorId, ownerId, roleOf, withWorkers } from '../domain/access';
-import { DomainError, addDays, todayISO, uid } from '../domain/util';
+import { DomainError, addDays, formatDate, todayISO, uid } from '../domain/util';
+import { beskedDue } from '../domain/actions';
 import { LocalRepository, type Repository } from './repository';
 import { chooseChallenge, completeChallenge, milestonesOf, thank } from '../domain/engagement';
 import { ackBesked, addPoint, afterClosure, createTest, decideTest, finishTest, implementationBlockers, setCapability, startImplementation, startTest } from '../domain/stage2';
@@ -80,6 +83,12 @@ interface Store {
   addDecision: (needId: string, note: Omit<DecisionNote, 'id' | 'at' | 'by'>, newFormulation?: string) => void;
   registerOwnTest: (needId: string, observation: string) => void;
   closure: (needId: string, action: 'foresla' | 'bekrafta' | 'mer_stod' | 'bevilja' | 'avsla', text?: string, date?: string, answers?: { selfLead: string; nextStepBy: string; returnWhen: string }) => void;
+  /** Ett behov som kom in med e-post, redan omgjort till behovets form. Returnerar behovet och svaret till avsändaren. */
+  receiveEmail: (mail: { from: string; subject: string; body: string }, conv: ConvertedEmail, convertedBy: 'server' | 'regler') => { need: Need; reply: string } | null;
+  /** Mottagningen har granskat hur mejlet tolkades. */
+  reviewEmail: (needId: string) => void;
+  /** Efter stödet: avsluta, följa upp och väcka igen. */
+  afterSupport: (needId: string, a: { type: 'avsluta'; note: string } | { type: 'nojd'; rating: number; got: 'ja' | 'delvis' | 'nej'; why: string; better?: string } | { type: 'vack'; reason: ReopenReason; text: string }) => void;
   /** Läsmarkerar notiser: alla, eller bara de angivna. */
   markRead: (ids?: string[]) => void;
   testAction: (needId: string, a: TestAct) => void;
@@ -295,7 +304,7 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
           const h = { ...h0, ...(ctx ? { context: ctx } : {}), ...(extra?.affects?.trim() ? { affects: extra.affects.trim() } : {}), ...(extra?.basis?.trim() ? { basis: extra.basis.trim() } : {}) };
           return {
             need: { ...n, handovers: [...n.handovers, h] },
-            event: { text: `${m.name} lämnar över en fråga till dig: ”${h.question}”. Svar önskas senast ${due}.`, notify: [toId] },
+            event: { text: `${m.name} lämnar över en fråga till dig: ”${h.question}”. Svar önskas senast ${due}. Öppna länken för att bekräfta, svara eller säga inte nu, direkt.`, notify: [toId], href: `/behov/${needId}?till=mottagare&mal=ov-${h.id}` },
             ok: `Överlämnad till ${name(toId)}. Den visas som ”väntar på besked” tills ${name(toId)} bekräftat.`,
           };
         }),
@@ -411,6 +420,52 @@ export function StoreProvider({ children, repository }: { children: ReactNode; r
             need: { ...n, assignment: { ...n.assignment, observations: [...n.assignment.observations, observation.trim()] }, milestones: [...n.milestones, { at: new Date().toISOString(), text: 'Verksamheten har lett ett eget test', observation: observation.trim() }] },
             ok: 'Registrerat, med observationen som underlag.',
           };
+        }),
+
+      receiveEmail: (mail, conv, convertedBy) => {
+        const from = mail.from.trim().toLowerCase();
+        if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(from)) { toast('Ange en giltig e-postadress.', 'fel'); return null; }
+        if (!mail.body.trim()) { toast('Mejlet är tomt.', 'fel'); return null; }
+        const at = new Date().toISOString();
+        const known = db.people.find((p) => demoEmailOf(p.name) === from);
+        const author: Person = known ?? { id: `epost-${from.replace(/[^a-z0-9]/g, '-')}`, name: from, initials: from.slice(0, 2).toUpperCase(), title: 'Har mejlat in ett behov', unit: '' };
+        const people = known || db.people.some((p) => p.id === author.id) ? db.people : [...db.people, author];
+        const coords = db.people.filter((p) => p.isCoordinator).map((p) => p.id);
+        const base: Need = {
+          id: uid('behov'), title: conv.title, status: 'inskickat', authorId: author.id, unit: author.unit, theme: suggestTheme({ title: conv.title, answers: conv.answers }).find((x) => x.sure)?.theme || 'Övrigt',
+          createdAt: at, submittedAt: at, answers: conv.answers, formulations: [{ text: conv.title, at, by: author.id }],
+          participants: [{ personId: author.id, role: 'helhetsagare' }], sharedWith: [], commitments: [], handovers: [], decisions: [], milestones: [],
+        };
+        const reg = diaryHooks({ ...db, people }, undefined, base, author.id);
+        const due = formatDate(beskedDue(reg.need), true);
+        const reply = emailReply({ title: conv.title, dnr: reg.need.registry?.dnr, due, answers: conv.answers, siteUrl: 'https://slarvidsson23.github.io/Innovationsplattformen/', hasAccount: !!known });
+        const need: Need = { ...reg.need, viaEmail: { from, receivedAt: at, subject: mail.subject.trim(), body: mail.body.trim(), convertedBy, reply } };
+        const ev: AppEvent = { id: uid('h'), at, actorId: author.id, needId: need.id, text: `Nytt behov via e-post från ${from}: ”${need.title}”. Granska tolkningen.`, notify: coords, read: [] };
+        commit({ ...reg.db, people, needs: [...db.needs, need], events: [...db.events, ev] });
+        toast('Mejlet har blivit ett behov i inflödet, och avsändaren har fått ett svar.');
+        return { need, reply };
+      },
+
+      reviewEmail: (needId) =>
+        mutateNeed(needId, (n) => {
+          const m = require();
+          if (!m.isCoordinator) throw new DomainError('Mottagningen granskar tolkningen.');
+          if (!n.viaEmail) throw new DomainError('Behovet kom inte in med e-post.');
+          return { need: { ...n, viaEmail: { ...n.viaEmail, reviewedBy: m.id } }, ok: 'Tolkningen är granskad.' };
+        }),
+
+      afterSupport: (needId, a) =>
+        mutateNeed(needId, (n) => {
+          const m = require();
+          const coord = coordinatorId(n);
+          if (a.type === 'avsluta') return { need: closeNeed(n, m.id, a.note), event: coord ? { text: `${m.name} har avslutat ”${n.title}”. Stödet är klart.`, notify: [coord] } : undefined, ok: 'Behovet är avslutat. Du hittar det under Avslutade, och kan väcka det igen om något ändras.' };
+          if (a.type === 'nojd') {
+            const next = addFeedback(n, m.id, { rating: a.rating, got: a.got, why: a.why, better: a.better });
+            return { need: next, event: coord ? { text: `${m.name} har följt upp stödet i ”${n.title}”: ${a.rating} av 5. ${a.why.trim()}`, notify: [coord] } : undefined, ok: 'Tack. Svaret går till innovationsenheten.' };
+          }
+          const next = reopenNeed(n, m.id, a.reason, a.text);
+          const notify = coord ? [coord] : db.people.filter((p) => p.isCoordinator && p.supportActorId === 'innovation').map((p) => p.id);
+          return { need: next, event: { text: `${m.name} har väckt ”${n.title}” igen: ${REOPEN_LABEL[a.reason].toLowerCase()}. ${a.text.trim()}`, notify }, ok: `Behovet är väckt igen. ${coord ? `${name(coord)} får det och` : 'Mottagningen'} lämnar ett nytt besked senast om sju dagar.` };
         }),
 
       closure: (needId, action, text = '', date, answers) =>

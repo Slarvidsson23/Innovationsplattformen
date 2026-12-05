@@ -31,3 +31,10 @@ end $$;
 drop trigger if exists obstacle_decision_guard on public.shared_items;
 create trigger obstacle_decision_guard before insert or update on public.shared_items
   for each row execute function app.obstacle_decision_guard();
+
+-- Diariet med rubriker och namn läses av registrator och stödteamet, och av den som skrev behovet.
+-- Ledningen ser sammanställningar utan enskilda ärenden, och kan begära ut handlingar som alla andra.
+drop policy if exists diarium_read on public.diarium;
+create policy diarium_read on public.diarium for select to authenticated using (
+  app.is_coordinator(auth.uid()) or app.is_archivist(auth.uid())
+  or exists (select 1 from public.needs n where n.id = need_id and n.author_id = auth.uid()));

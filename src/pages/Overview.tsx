@@ -1,5 +1,6 @@
 import { CoordinationNav } from '../components/SubNav';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { beskedDue } from '../domain/actions';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
 import { metrics, signals, visibleInOverview, waitingBySupport, weeklySeries, type Signal } from '../domain/insights';
@@ -14,13 +15,13 @@ import { tests } from '../domain/stage2';
 import { DECISION_LABEL } from './Stage2';
 import type { TestDecision } from '../domain/types';
 
-type Tab = 'landskap' | 'vantar' | 'signaler' | 'hinder' | 'matning' | 'paverkan';
+type Tab = 'beslut' | 'landskap' | 'vantar' | 'signaler' | 'hinder' | 'matning' | 'paverkan';
 
 const SIGNAL_LABEL: Record<Signal['kind'], string> = { liknande: 'Liknande behov', flaskhals: 'Väntar hos stödet', tema: 'Återkommande tema', larande: 'Lärdom att dela' };
 
 export default function Overview() {
   const { db, me } = useStore();
-  const { tab = 'landskap' } = useParams();
+  const { tab = 'beslut' } = useParams();
   const nav = useNavigate();
   const [rep, setRep] = useRepresentation();
   const live = db.needs.filter((n) => n.status !== 'utkast');
@@ -29,7 +30,7 @@ export default function Overview() {
     const hit = (x: Signal) => x.needIds.some((id) => prefs.interests.includes(db.needs.find((n) => n.id === id)?.theme ?? ''));
     return Number(hit(b)) - Number(hit(a));
   });
-  const t = (['landskap', 'vantar', 'signaler', 'hinder', 'matning', 'paverkan'].includes(tab) ? tab : 'landskap') as Tab;
+  const t = (['beslut', 'landskap', 'vantar', 'signaler', 'hinder', 'matning', 'paverkan'].includes(tab) ? tab : 'beslut') as Tab;
   const [theme, setTheme] = useState('');
   const [unit, setUnit] = useState('');
   const shown = live.filter((n) => (!theme || n.theme === theme) && (!unit || n.unit === unit));
@@ -55,6 +56,7 @@ export default function Overview() {
         <RepToggle value={rep} onChange={setRep} />
       </div>
       <Tabs<Tab> label="Översiktens delar" value={t} onChange={(v) => nav(`/oversikt/${v}`)} options={[
+        ['beslut', <><Icon name="target" size={18} /> Tre frågor</>],
         ['landskap', <><Icon name="map" size={18} /> Landskap</>],
         ['vantar', <><Icon name="hub" size={18} /> Var det väntar</>],
         ['signaler', <><Icon name="spark" size={18} /> Signaler {sigs.length > 0 && <span className="badge">{sigs.length}</span>}</>],
@@ -62,6 +64,8 @@ export default function Overview() {
         ['matning', <><Icon name="chart" size={18} /> Mätning</>],
         ['paverkan', <><Icon name="flag" size={18} /> Påverkan</>],
       ]} />
+
+      {t === 'beslut' && <ThreeQuestions />}
 
       {t === 'landskap' && (
         <section className="card stack" aria-labelledby="ls">
@@ -348,5 +352,58 @@ function Measures() {
         </ul>
       </section>
     </div>
+  );
+}
+
+/** Ledningens beslutsunderlag i tre frågor. Varje svar visar period, källa och antal bakom siffran. Landskapet är en fördjupning. */
+function ThreeQuestions() {
+  const { db, me } = useStore();
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  const in14 = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+  const wait = waitingBySupport(db, now).sort((a, b) => b.overdue - a.overdue || b.open - a.open);
+  const totalOpen = wait.reduce((s, r) => s + r.open, 0);
+  const inflow = db.needs.filter((n) => n.status === 'inskickat');
+  const lateInflow = inflow.filter((n) => (beskedDue(n) ?? '9999') < today).length;
+  const obstacles = (db.obstacles ?? []).filter((o) => o.status !== 'lost' && !o.decision).sort((a, b) => b.needIds.length - a.needIds.length);
+  const decisions = db.needs.filter((n) => n.nextDecision && n.nextDecision.due <= in14 && n.status !== 'avslutad');
+  const roleOfPerson = (id: string) => { const p = db.people.find((x) => x.id === id); return p ? `${p.title.split(',')[0]}, ${p.unit}` : 'okänd'; };
+  const byRole = [...decisions.reduce((m, n) => m.set(roleOfPerson(n.nextDecision!.byId), (m.get(roleOfPerson(n.nextDecision!.byId)) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
+  const Foot = ({ children }: { children: ReactNode }) => <p className="xs muted" style={{ borderTop: '1px solid var(--line)', paddingTop: 6, marginTop: 'auto' }}>{children}</p>;
+  return (
+    <section className="stack" aria-labelledby="tre-h">
+      <div>
+        <h2 id="tre-h" className="h2">Tre frågor för ledningen</h2>
+        <p className="small muted">Det som går att besluta om nu. Siffrorna gäller flödet i plattformen, aldrig enskilda medarbetare. Under Landskap och Mätning finns fördjupningen.</p>
+      </div>
+      <div className="grid-3q">
+        <section className="card stack" aria-labelledby="q-vantar">
+          <h3 id="q-vantar" className="eyebrow">1. Var väntar arbetet?</h3>
+          <p><b style={{ fontSize: 26 }}>{inflow.length}</b> behov väntar på besked, varav <b>{lateInflow}</b> efter fristen på sju dagar.</p>
+          <p><b style={{ fontSize: 26 }}>{totalOpen}</b> frågor väntar hos stödfunktionerna. Mest hos:</p>
+          <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{wait.slice(0, 3).map((r) => <li key={r.id}>{r.label}: {r.open} öppna, {r.overdue} efter fristen, äldsta {r.oldestDays} dagar</li>)}</ul>
+          <Link to="/oversikt/vantar" className="small">Var det väntar →</Link>
+          <Foot>Period: just nu, {formatDate(today)}. Källa: behov och överlämningar i plattformen. Antal: {inflow.length} inskickade behov, {totalOpen} öppna frågor.</Foot>
+        </section>
+        <section className="card stack" aria-labelledby="q-hinder">
+          <h3 id="q-hinder" className="eyebrow">2. Vilket hinder kan vi undanröja?</h3>
+          {obstacles.length === 0 ? <p className="small">Inga öppna hinder utan beslut.</p> : obstacles.slice(0, 3).map((o) => (
+            <div key={o.id} className="stack" style={{ gap: 2 }}>
+              <span className="small"><b>{o.description}</b></span>
+              <span className="xs">Stoppar {o.needIds.length} behov · beslutas av {obstacleDecider(db, o).label}{canDecideObstacle(db, o, me?.id) ? ' · du har mandat' : ''}</span>
+            </div>
+          ))}
+          <Link to="/oversikt/hinder" className="small">Alla hinder →</Link>
+          <Foot>Period: öppna hinder just nu. Källa: hinder som stödteamet och verksamheterna registrerat. Antal: {obstacles.length} utan beslut.</Foot>
+        </section>
+        <section className="card stack" aria-labelledby="q-beslut">
+          <h3 id="q-beslut" className="eyebrow">3. Vem behöver fatta beslut?</h3>
+          <p><b style={{ fontSize: 26 }}>{decisions.length}</b> beslut i behoven inom två veckor.</p>
+          <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{byRole.slice(0, 4).map(([r, c]) => <li key={r}>{r}: {c}</li>)}</ul>
+          <p className="small">{obstacles.filter((o) => obstacleDecider(db, o).personIds.length).length} hinder väntar på beslut av en direktör.</p>
+          <Foot>Period: {formatDate(today)} till {formatDate(in14)}. Källa: beslut som verksamheterna planerat i behoven. Antal: {decisions.length}.</Foot>
+        </section>
+      </div>
+    </section>
   );
 }

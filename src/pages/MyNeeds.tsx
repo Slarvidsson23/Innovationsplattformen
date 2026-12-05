@@ -1,4 +1,5 @@
-import { useCallback, useMemo, type CSSProperties } from 'react';
+import { useCallback, useMemo, useState, type CSSProperties } from 'react';
+import { LoginHint } from '../components/hint';
 import { Link } from 'react-router-dom';
 import { useStore } from '../store/StoreContext';
 import { accessTo, roleOf, searchableText, type Access } from '../domain/access';
@@ -20,7 +21,9 @@ export default function MyNeeds() {
   const { db, me, person, deviceDrafts } = useStore();
   const [state, set] = useViewState('behov', { q: '', sel: {}, sort: 'senast', group: 'ingen', view: 'kort' });
   const actions = useMemo(() => (me ? allActions(db, me.id) : []), [db, me]);
-  const rows: Row[] = useMemo(() => {
+  // Pågående och avslutade hålls isär. Avslutade kan öppnas, följas upp och väckas igen.
+  const [closed, setClosed] = useState(false);
+  const allRows: Row[] = useMemo(() => {
     if (!me) return [];
     return db.needs.map((n) => {
       const a = accessTo(n, me.id, { isReception: me.isCoordinator });
@@ -33,6 +36,8 @@ export default function MyNeeds() {
       return { n, a, step: processStepOf(n), role, mine: actions.some((x) => x.needId === n.id), last: dates.sort().at(-1) ?? n.createdAt, next };
     }).filter(Boolean) as Row[];
   }, [db, me, actions]);
+  const rows = useMemo(() => allRows.filter((r) => (r.n.status === 'avslutad') === closed), [allRows, closed]);
+  const closedCount = allRows.filter((r) => r.n.status === 'avslutad').length;
 
   const defs = useMemo(() => [
     { id: 'steg', label: 'Steg', icon: 'route' as const, get: (r: Row) => [r.step], labelOf: (v: string) => step(v as ProcessStep).label, order: STEPS.map((s) => s.id), color: true },
@@ -47,7 +52,8 @@ export default function MyNeeds() {
   if (!me) {
     return (
       <div className="page page-narrow stack">
-        <PageHeader eyebrow="Behov" icon="layers" title="Logga in för att se dina behov" lead={<>Du kan också <Link to="/guide">beskriva ett behov</Link> utan att logga in. Det sparas då bara på den här enheten.</>} />
+        <PageHeader eyebrow="Mina behov" icon="layers" title="Här följer du dina behov" lead={<><LoginHint /> för att se dina behov, besked och det som väntar på dig. Du kan också <Link to="/guide">beskriva ett behov</Link> utan att logga in, eller <Link to="/epost">mejla in det</Link>.</>} />
+        {deviceDrafts.length > 0 && <div className="card card-tight stack"><p className="eyebrow">Utkast i den här webbläsaren</p>{deviceDrafts.map((d) => <Link key={d.id} to={`/guide/${d.id}`}>{d.title || 'Nytt behov'}</Link>)}</div>}
       </div>
     );
   }
@@ -77,20 +83,26 @@ export default function MyNeeds() {
         primary={<Link to="/guide?ny=1" className="btn btn-primary"><Icon name="plus" size={18} /> Beskriv ett nytt behov</Link>}
         secondary={waitingCount > 0 && !(state.sel.att ?? []).includes('ja') ? <button className="btn" onClick={() => set({ sel: { ...state.sel, att: ['ja'] } })}><Icon name="bell" size={18} /> Visa det som väntar på mig</button> : undefined} />
 
-      <section className="card stack" aria-label="Var behoven är i processen">
+      <div className="seg" role="tablist" aria-label="Pågående eller avslutade behov">
+        <button role="tab" aria-selected={!closed} className="seg-btn" onClick={() => setClosed(false)}>Pågående <span className="count">{allRows.length - closedCount}</span></button>
+        <button role="tab" aria-selected={closed} className="seg-btn" onClick={() => setClosed(true)}>Avslutade <span className="count">{closedCount}</span></button>
+      </div>
+      {closed && <p className="small muted" style={{ marginTop: -12 }}>Avslutade behov finns kvar här. Öppna ett för att se beskedet, följa upp hur stödet fungerade eller väcka det igen.</p>}
+
+      {!closed && rows.length > 0 && <section className="card stack" aria-label="Var behoven är i processen">
         <div className="section-h"><span className="eyebrow"><Icon name="route" size={16} /> Var i processen</span><Link to="/process" className="link-tertiary">Om processen <Icon name="arrow" size={14} /></Link></div>
         <ProcessMap compact counts={counts} selected={(state.sel.steg ?? [])[0] as ProcessStep | undefined} label="Filtrera på steg i processen"
           onSelect={(s) => set({ sel: { ...state.sel, steg: (state.sel.steg ?? []).includes(s) ? [] : [s] } })} />
         {(state.sel.steg ?? [])[0] && <p className="small card card-tight card-tint row between"><span>Visar bara behov i steget <b>{STEPS.find((x) => x.id === state.sel.steg[0])?.label}</b>.</span><button className="btn btn-small" onClick={() => set({ sel: { ...state.sel, steg: [] } })}>Visa alla steg</button></p>}
-      </section>
+      </section>}
 
-      <FilterBar label="Sök och filtrera behov" state={state} set={set} facets={facets} total={rows.length} shown={shown.length}
+ {(rows.length > 5 || !!state.q || Object.values(state.sel).some((v) => v?.length)) && <FilterBar label="Sök och filtrera behov" state={state} set={set} facets={facets} total={rows.length} shown={shown.length}
         placeholder="Sök på titel, förvaltning, tema eller innehåll"
         sorts={[['senast', 'Senast ändrad'], ['datum', 'Närmaste datum för mig'], ['steg', 'Steg i processen'], ['titel', 'Titel A–Ö'], ['forv', 'Förvaltning']]}
         groups={[['ingen', 'Ingen gruppering'], ['steg', 'Steg'], ['forv', 'Förvaltning'], ['tema', 'Tema'], ['roll', 'Min roll']]}
-        views={[['kort', 'Kort', 'grid'], ['lista', 'Lista', 'list'], ['tavla', 'Tavla', 'board']]} />
+        views={[['kort', 'Kort', 'grid'], ['lista', 'Lista', 'list'], ['tavla', 'Tavla', 'board']]} />}
 
-      {shown.length === 0 && <Empty>{rows.length ? 'Inga behov matchar sökningen eller filtren.' : 'Du har inga behov ännu.'}</Empty>}
+      {shown.length === 0 && <Empty>{rows.length ? 'Inga behov matchar sökningen eller filtren.' : closed ? 'Du har inga avslutade behov.' : 'Du har inga pågående behov.'}</Empty>}
 
       {state.view === 'tavla' && shown.length > 0 && (
         <div className="board" aria-label="Behoven som tavla per steg">

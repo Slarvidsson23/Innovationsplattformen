@@ -6,12 +6,13 @@ import { CoordinationNav } from '../components/SubNav';
 import { FilterBar, PageHeader, Tag, useFacets, useViewState } from '../components/kit';
 import { Icon } from '../components/ui';
 import { DNR_PREFIX, diaryCsv } from '../domain/diarium';
-import { canSeeOverview } from '../domain/org';
 import { formatDate } from '../domain/util';
 import type { DiaryEntry, Person } from '../domain/types';
 
+/** Diariet med rubriker och namn: registrator och stödteamet. Ledningen ser sammanställningar, inte enskilda ärenden,
+ *  och kan begära ut handlingar som alla andra. */
 export function canSeeDiary(p: Person | null | undefined) {
-  return !!p && (canSeeOverview(p) || p.stodrollId === 'arkivarie');
+  return !!p && (!!p.isCoordinator || p.stodrollId === 'arkivarie');
 }
 
 function download(name: string, text: string, type: string) {
@@ -33,7 +34,7 @@ export default function DiariumPage() {
   const { shown, facets } = useFacets(entries, state, defs, text);
 
   if (!canSeeDiary(me)) {
-    return <div className="page page-narrow"><PageHeader eyebrow="Diarium" icon="doc" title="För registrator, stödteam och ledning" lead="Diariet visar registrerade handlingar. Ditt eget behov visar sitt diarienummer i behovet och i kvittensen." /></div>;
+    return <div className="page page-narrow"><PageHeader eyebrow="Diarium" icon="doc" title="För registrator och stödteamet" lead="Diariet visar registrerade handlingar med rubriker och namn. Ditt eget behov visar sitt diarienummer i behovet och i kvittensen. Ledningen ser sammanställningar under Översikt, och kan begära ut handlingar som alla andra." /></div>;
   }
   const cases = new Set(entries.map((e) => e.dnr)).size;
   const nameOf = (id: string) => person(id)?.name ?? (id === 'system' ? 'Verktyget' : id);
